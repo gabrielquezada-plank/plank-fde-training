@@ -9,7 +9,7 @@ Commits are read to verify each course day, so keep them small and their message
 | Command          | What it does                                            |
 | ---------------- | ------------------------------------------------------- |
 | `pnpm dev`       | Start the dev server at http://localhost:3000           |
-| `pnpm lint`      | Run ESLint                                              |
+| `pnpm lint`      | Run ESLint; any warning fails                           |
 | `pnpm format`    | Format every file with Prettier                         |
 | `pnpm typecheck` | Generate Next.js route types, then run `tsc --noEmit`   |
 | `pnpm build`     | Production build                                        |
