@@ -12,6 +12,7 @@ import { commit, environment } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Settings",
+  description: "The environment and commit this copy of WorkBot runs.",
 };
 
 const environmentBadge = {

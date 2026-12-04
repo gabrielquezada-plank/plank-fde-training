@@ -14,7 +14,13 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: "WorkBot", template: "%s · WorkBot" },
-  description: "WorkBot is an enterprise workflow platform.",
+  description:
+    "WorkBot is an enterprise workflow platform that automates the approvals, requests and handoffs teams run every day.",
+  applicationName: "WorkBot",
+  openGraph: {
+    siteName: "WorkBot",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
