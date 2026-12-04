@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Page not found",
+  description: "This page doesn't exist in WorkBot.",
 };
 
 export default function NotFound() {
