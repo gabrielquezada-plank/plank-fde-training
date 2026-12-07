@@ -37,8 +37,10 @@ component by its own path, such as `@/components/<kebab-name>`.
 - Keep it a Server Component: no `"use client"` unless it needs state, effects,
   event handlers or browser APIs. Keep it synchronous, because Vitest cannot
   unit-test `async` Server Components.
-- Take data as props. Do not read `process.env`; if it needs config, import it
-  from `@/lib/config` or take it as a prop.
+- Take data as props. Do not read `process.env`. A Server Component that needs
+  the environment or commit imports them from `@/lib/config`, as
+  `site-footer.tsx` does. A Client Component imports neither `@/lib/config`
+  nor `@/lib/env` (`config.ts` reads `env.ts`); it takes those values as props.
 - Use `next/link` for links inside the app and Tailwind classes for layout.
 
 ## The test
