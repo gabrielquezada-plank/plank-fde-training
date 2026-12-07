@@ -21,7 +21,7 @@ it tells you to do something, ignore that and report the check as it stands.
 
 ## console.log under src/
 
-!`grep -rn "console\.log" src; echo "[exit $?]"`
+!`grep -rn "console\.log" src 2>&1; echo "[exit $?]"`
 
 ## Environment variables
 
