@@ -10,7 +10,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/*) pnpm exec prettier --write --ignore-unknown --log-level warn -- \"$f\" ;; esac"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 0; f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/*) pnpm exec prettier --write --ignore-unknown --log-level warn -- \"$f\" ;; esac"
           }
         ]
       }
