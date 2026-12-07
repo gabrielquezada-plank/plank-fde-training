@@ -18,6 +18,11 @@ Commits are read to verify each course day, so keep them small and their message
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on
 pull requests, and a change that fails it is not finished.
 
+**Claude Code setup:** skills `/pr-loop`, `/component`, `/api-route`, `/pre-deploy` and
+`/pr-review` live in `.claude/skills/`; the reviewers `bug-hunter`, `performance-reviewer`
+and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
+`.claude/settings.json` runs Prettier on every file Claude edits or writes.
+
 ## Conventions
 
 Every change must follow these.
