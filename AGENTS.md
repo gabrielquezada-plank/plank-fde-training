@@ -23,6 +23,10 @@ pull requests, and a change that fails it is not finished.
 and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
 `.claude/settings.json` runs Prettier on every file Claude edits or writes.
 
+**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-20), one section of
+acceptance criteria each. When a change implements a ticket, end the commit subject with
+its id, such as `(WB-6)`. Ticket ids go in commit subjects only, never in code.
+
 ## Conventions
 
 Every change must follow these.
