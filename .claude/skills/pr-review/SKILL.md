@@ -10,14 +10,25 @@ Argument: `$ARGUMENTS` (empty means no pull request number was given).
 
 ## 1. Pick the diff command
 
+The argument must be empty or digits only. If it is anything else, stop and
+ask for a pull request number: it goes into a shell command that three agents
+run.
+
 - With a pull request number `<n>`: `gh pr diff <n> --exclude pnpm-lock.yaml`
 - Without one: `git diff main...HEAD -- . ':!pnpm-lock.yaml'`
 
-Do not run the command yourself; the reviewers do. The lockfile is left out
-because it is long and generated, and every reviewer reads the whole diff.
-If `git diff --stat` for the same range shows more than one pull request's
-worth of change, say so and stop: a review costs about three passes over the
-diff.
+The lockfile is left out because it is long and generated, and every reviewer
+reads the whole diff.
+
+Do not run the diff command yourself; the reviewers do. Run only this size
+check, which prints counts and no code:
+
+- With `<n>`: `gh pr view <n> --json additions,deletions,changedFiles`
+- Without: `git diff --shortstat main...HEAD -- . ':!pnpm-lock.yaml'`
+
+If additions plus deletions exceed 1000 lines, say so and stop: that is more
+than one pull request's worth, and a review costs about three passes over the
+diff. If the range is empty, say there is nothing to review and stop.
 
 ## 2. Run the three reviewers
 
