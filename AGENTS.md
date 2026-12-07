@@ -21,7 +21,8 @@ pull requests, and a change that fails it is not finished.
 **Claude Code setup:** skills `/pr-loop`, `/component`, `/api-route`, `/pre-deploy` and
 `/pr-review` live in `.claude/skills/`; the reviewers `bug-hunter`, `performance-reviewer`
 and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
-`.claude/settings.json` runs Prettier on every file Claude edits or writes.
+`.claude/settings.json` runs Prettier on every file Claude edits or writes. `.mcp.json`
+connects the Linear, GitHub and Figma MCP servers; sign-in tokens stay outside the repo.
 
 **Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-20), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
