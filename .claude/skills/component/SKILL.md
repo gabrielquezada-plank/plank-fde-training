@@ -6,9 +6,14 @@ argument-hint: <Name> [what it shows]
 
 # Component
 
-Create the shared component `$0`. Anything after the name in `$ARGUMENTS`
-describes what it shows; if there is nothing after the name, ask the user what
-it should render before writing files.
+Arguments: `$ARGUMENTS` (empty means none were given).
+
+The first word is the component name, in PascalCase, such as `PageHeader`; the
+rest describes what it shows. If there is no name, or it is not PascalCase
+letters and digits only, ask for one before anything else. If there is nothing
+after the name, ask what it should render before writing files.
+
+Create the shared component `$0`.
 
 ## Match the existing pattern
 

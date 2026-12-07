@@ -6,12 +6,21 @@ argument-hint: <name> [GET|POST|PUT|PATCH|DELETE ...]
 
 # API route
 
-Create the API route `/api/$0`. `$0` is the first word of `$ARGUMENTS` and
-names the route; the remaining words are the HTTP methods to support, such as
-`/api-route echo POST`. With no methods given, use `GET`. If what the route
-should do is unclear from the name and the conversation, ask before writing.
+Arguments: `$ARGUMENTS` (empty means none were given).
+
+The first word names the route; the remaining words are the HTTP methods to
+support, such as `/api-route echo POST`. With no methods given, use `GET`.
+
+The route name goes into file paths and URLs, so it must be lowercase letters,
+digits and dashes only (`^[a-z0-9-]+$`). If it is missing or anything else,
+stop and ask for a valid name. If what the route should do is unclear from the
+name and the conversation, ask before writing.
+
+Create the API route `/api/$0`.
 
 Read `src/app/api/health/route.ts` first and match its style. Read
+`src/lib/config.ts` and `src/lib/env.ts` before importing from them, and use
+only what they export. Read
 `node_modules/next/dist/docs/app/api-reference/file-conventions/route.md` if a
 handler needs more than the request body or query string.
 
@@ -55,7 +64,9 @@ Write these three files in `src/app/api/$0/`, and nothing else:
 - Import the handlers from `@/app/api/$0/route` and call them with a
   `new Request("http://localhost/api/$0", ...)`; no server is needed.
 - One test per method: send valid input, assert the status is 200 and parse the
-  body with the response schema from `types.ts`.
+  body with the response schema from `types.ts`. If a method needs existing
+  data, such as a record to update, create it in the test first.
+- If the route has 404 or 409 cases, add a test for each.
 - One more test with invalid input: assert the status is 400 and that the body
   has a non-empty `issues` array.
 
