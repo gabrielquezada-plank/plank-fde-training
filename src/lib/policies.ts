@@ -1,0 +1,117 @@
+import { readdir, readFile } from "node:fs/promises";
+import { cacheLife } from "next/cache";
+import path from "node:path";
+import { z } from "zod";
+
+/** Where the policy Markdown files live, one file per policy. */
+export const POLICIES_DIR = path.join(process.cwd(), "content", "policies");
+
+/** The front matter every policy file starts with. */
+export const PolicyFrontMatter = z.strictObject({
+  title: z.string().trim().min(1, "Give the policy a title."),
+  slug: z
+    .string()
+    .regex(
+      /^[a-z0-9]+(-[a-z0-9]+)*$/,
+      "Use lowercase letters, digits and hyphens for the slug.",
+    ),
+  summary: z.string().trim().min(1, "Give the policy a one-line summary."),
+  updated: z.iso.date("Write the updated date as YYYY-MM-DD."),
+});
+export type PolicyFrontMatter = z.infer<typeof PolicyFrontMatter>;
+
+/** A policy: its front matter plus the Markdown body below it. */
+export type Policy = PolicyFrontMatter & { body: string };
+
+/** Thrown when a policy file can't be read as a policy. Names the file. */
+export class InvalidPolicyError extends Error {
+  constructor(file: string, problem: string) {
+    super(`Invalid policy file ${file}:\n${problem}`);
+    this.name = "InvalidPolicyError";
+  }
+}
+
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+
+/**
+ * Parses one policy file. The front matter is a block of `key: value` lines
+ * between `---` fences; values may be wrapped in quotes. The slug must match
+ * the file name, so /policies/<slug> and the file can't drift apart.
+ */
+export function parsePolicy(source: string, file: string): Policy {
+  const match = FRONT_MATTER.exec(source);
+  if (!match) {
+    throw new InvalidPolicyError(
+      file,
+      "It must start with front matter between --- lines.",
+    );
+  }
+
+  const fields: Record<string, string> = {};
+  for (const [index, line] of match[1].split(/\r?\n/).entries()) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    const pair = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (!pair) {
+      throw new InvalidPolicyError(
+        file,
+        `Front matter line ${index + 1} is not "key: value": ${line}`,
+      );
+    }
+    fields[pair[1]] = unquote(pair[2].trim());
+  }
+
+  const result = PolicyFrontMatter.safeParse(fields);
+  if (!result.success) {
+    throw new InvalidPolicyError(file, z.prettifyError(result.error));
+  }
+
+  const expected = path.basename(file, ".md");
+  if (result.data.slug !== expected) {
+    throw new InvalidPolicyError(
+      file,
+      `The slug "${result.data.slug}" must match the file name "${expected}".`,
+    );
+  }
+
+  return { ...result.data, body: source.slice(match[0].length).trim() };
+}
+
+function unquote(value: string): string {
+  const quoted = /^(["'])(.*)\1$/.exec(value);
+  return quoted ? quoted[2] : value;
+}
+
+/** Parses every file and sorts the policies by title. Throws on the first invalid file. */
+export function parsePolicies(
+  files: { name: string; source: string }[],
+): Policy[] {
+  return files
+    .map(({ name, source }) => parsePolicy(source, name))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** Every policy in content/policies, sorted by title. Throws if any file is invalid. */
+export async function listPolicies(): Promise<Policy[]> {
+  "use cache";
+  // The files only change with a deploy.
+  cacheLife("max");
+  const names = (await readdir(POLICIES_DIR)).filter((name) =>
+    name.endsWith(".md"),
+  );
+  const files = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      source: await readFile(
+        path.join(process.cwd(), "content", "policies", name),
+        "utf8",
+      ),
+    })),
+  );
+  return parsePolicies(files);
+}
+
+/** The policy with this slug, or undefined when there is none. */
+export async function getPolicy(slug: string): Promise<Policy | undefined> {
+  const policies = await listPolicies();
+  return policies.find((policy) => policy.slug === slug);
+}
