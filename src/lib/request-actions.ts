@@ -1,9 +1,15 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
-import { createRequest, RequestInput } from "@/lib/requests";
+import {
+  createRequest,
+  RequestInput,
+  RequestStatus,
+  setRequestStatus,
+} from "@/lib/requests";
 
 type Field = "title" | "details" | "team" | "priority";
 
@@ -39,4 +45,26 @@ export async function submitRequest(
 
   await createRequest(parsed.data);
   redirect("/requests");
+}
+
+/**
+ * The status buttons' Server Action. The detail page binds the request id and
+ * the clicked button sends its status. Anyone can POST to an action, so both
+ * are checked here: an invalid status throws before anything changes, and an
+ * unknown id answers with a 404. refresh() re-renders the page in the same
+ * response, so it shows the new badge and buttons.
+ */
+export async function changeRequestStatus(
+  id: string,
+  formData: FormData,
+): Promise<void> {
+  const status = RequestStatus.safeParse(formData.get("status"));
+  if (!status.success) {
+    throw new Error("Invalid status.");
+  }
+
+  const updated = await setRequestStatus(id, status.data);
+  if (!updated) notFound();
+
+  refresh();
 }

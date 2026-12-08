@@ -18,14 +18,21 @@ even when CI, the tests and the review all pass. Do not run `gh pr merge`, do
 not enable auto-merge, and do not push to `main`.
 
 Time every run: at the end of each step below, append `$(date +%s) <step>` to
-`.git/pr-loop.log` (it lives in `.git/`, so it is never committed). Each command
-runs in a fresh shell, so write the path out every time rather than keeping it
-in a variable, and run from the repository root.
+`"$(git rev-parse --git-dir)/pr-loop.log"`. That is `.git/pr-loop.log` in the
+main checkout and the worktree's own folder inside `.git/` in a worktree, so it
+is never committed and parallel worktrees keep separate logs. Each command runs
+in a fresh shell, so write the path out every time rather than keeping it in a
+variable, and run from the repository root.
 
-1. **branch**: `git switch main && git pull --ff-only`, then
-   `git switch -c <short-kebab-name>`. If switching or pulling fails, for
-   example over uncommitted changes, stop and report. Empty the log with
-   `: > .git/pr-loop.log` and log `branch`.
+1. **branch**: if `git rev-parse --git-dir` and `git rev-parse --git-common-dir`
+   differ, this is a linked worktree: `main` is checked out elsewhere and cannot
+   be switched to here. If the worktree is on a branch other than `main`, stay
+   on it and bring it up to date with
+   `git fetch origin main && git merge --ff-only origin/main`. Otherwise, in
+   the main checkout, `git switch main && git pull --ff-only`, then
+   `git switch -c <short-kebab-name>`. If switching, pulling or merging fails,
+   for example over uncommitted changes, stop and report. Empty the log with
+   `: > "$(git rev-parse --git-dir)/pr-loop.log"` and log `branch`.
 2. **build**: make the change, following AGENTS.md. Read the relevant guide in
    `node_modules/next/dist/docs/` first.
 3. **check**: `pnpm check`. Fix and rerun until it passes.
@@ -53,10 +60,12 @@ Then append to the PR description, keeping the body `--fill` wrote:
 ```
 ## Time from branch to ready: <total>
 
-- <step>: <duration>   (one line per step, from .git/pr-loop.log)
+- <step>: <duration>   (one line per step, from the log)
 ```
 
 Report the PR link and the time, and tell the user the PR is ready for them to
 merge on GitHub. Once they have merged it, they can run
-`git switch main && git pull --ff-only` (or ask you to). The preview is behind
+`git switch main && git pull --ff-only` in the main checkout (or ask you to);
+a worktree can then be removed with `git worktree remove <path>` from there.
+The preview is behind
 Vercel's login, so say the user should look at it if the change is visual.
