@@ -27,7 +27,7 @@ Ticket ids go in commit subjects only, never in code.
 | WB-15 | Company policies                              | M    | Done    |
 | WB-16 | Move requests into Postgres                   | M    | Done    |
 | WB-17 | Use a hosted Postgres in production           | M    | Done    |
-| WB-18 | Build a database MCP server                   | M    | Backlog |
+| WB-18 | Build a database MCP server                   | M    | Done    |
 | WB-19 | Track the intake funnel                       | M    | Backlog |
 | WB-20 | Build a PostHog MCP server                    | M    | Backlog |
 

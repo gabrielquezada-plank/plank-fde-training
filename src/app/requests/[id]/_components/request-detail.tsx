@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
+import { track } from "@/lib/analytics";
 import { TEAM_LABELS } from "@/lib/request-model";
 import { getRequest } from "@/lib/requests";
 
@@ -17,6 +18,12 @@ const fullTime = new Intl.DateTimeFormat("en-US", {
 export async function RequestDetail({ id }: { id: string }) {
   const request = await getRequest(id);
   if (!request) notFound();
+
+  await track("request_viewed", {
+    requestId: request.id,
+    team: request.team,
+    status: request.status,
+  });
 
   return (
     <article>
