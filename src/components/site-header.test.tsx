@@ -12,4 +12,18 @@ describe("SiteHeader", () => {
     expect(markup).toContain('href="/requests/new"');
     expect(markup).toContain('href="/settings"');
   });
+
+  it("shows the navigation links in semibold", () => {
+    const markup = renderToStaticMarkup(<SiteHeader />);
+    const links = [...markup.matchAll(/<a [^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => /href="\/(requests\/new|settings)"/.test(tag));
+
+    expect(links).toHaveLength(2);
+    for (const tag of links) {
+      const classes = tag.match(/class="([^"]*)"/)?.[1].split(" ") ?? [];
+      expect(classes).toContain("font-semibold");
+      expect(classes).not.toContain("font-medium");
+    }
+  });
 });
