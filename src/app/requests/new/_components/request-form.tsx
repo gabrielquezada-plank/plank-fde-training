@@ -14,9 +14,11 @@ import { submitRequest, type SubmitRequestState } from "@/lib/request-actions";
 
 const initialState: SubmitRequestState = {};
 
+type Option = { value: string; label: string };
+
 type RequestFormProps = {
-  teams: readonly string[];
-  priorities: readonly string[];
+  teams: Option[];
+  priorities: Option[];
   defaultPriority: string;
 };
 
@@ -69,12 +71,12 @@ export function RequestForm({
             id="team"
             name="team"
             className="w-full"
-            defaultValue={values?.team ?? teams[0]}
+            defaultValue={values?.team ?? teams[0]?.value}
             {...invalid("team")}
           >
-            {teams.map((team) => (
-              <NativeSelectOption key={team} value={team}>
-                {team}
+            {teams.map(({ value, label }) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -90,9 +92,9 @@ export function RequestForm({
             defaultValue={values?.priority ?? defaultPriority}
             {...invalid("priority")}
           >
-            {priorities.map((priority) => (
-              <NativeSelectOption key={priority} value={priority}>
-                {priority}
+            {priorities.map(({ value, label }) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
               </NativeSelectOption>
             ))}
           </NativeSelect>

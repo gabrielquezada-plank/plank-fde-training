@@ -6,8 +6,16 @@ import { RequestForm } from "@/app/requests/new/_components/request-form";
 describe("RequestForm", () => {
   const html = renderToStaticMarkup(
     <RequestForm
-      teams={["operations", "support", "finance"]}
-      priorities={["low", "normal", "high"]}
+      teams={[
+        { value: "operations", label: "Operations" },
+        { value: "support", label: "Support" },
+        { value: "finance", label: "Finance" },
+      ]}
+      priorities={[
+        { value: "low", label: "Low" },
+        { value: "normal", label: "Normal" },
+        { value: "high", label: "High" },
+      ]}
       defaultPriority="normal"
     />,
   );
@@ -19,12 +27,21 @@ describe("RequestForm", () => {
     expect(html).toMatch(/<select[^>]*name="priority"/);
   });
 
-  it("offers every team and priority, with normal selected", () => {
-    for (const value of ["operations", "support", "finance", "low", "high"]) {
-      expect(html).toContain(`<option`);
-      expect(html).toContain(`value="${value}"`);
+  it("offers every team and priority by its label, with Normal selected", () => {
+    for (const [value, label] of [
+      ["operations", "Operations"],
+      ["support", "Support"],
+      ["finance", "Finance"],
+      ["low", "Low"],
+      ["high", "High"],
+    ]) {
+      expect(html).toMatch(
+        new RegExp(`<option[^>]*value="${value}"[^>]*>${label}</option>`),
+      );
     }
-    expect(html).toMatch(/<option[^>]*value="normal"[^>]*selected=""/);
+    expect(html).toMatch(
+      /<option[^>]*value="normal"[^>]*selected=""[^>]*>Normal</,
+    );
   });
 
   it("has a submit button and shows no errors at first", () => {

@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 
 import { RequestForm } from "@/app/requests/new/_components/request-form";
 import { SiteHeader } from "@/components/site-header";
-import { PRIORITIES, TEAMS } from "@/lib/requests";
+import {
+  PRIORITIES,
+  PRIORITY_LABELS,
+  TEAM_LABELS,
+  TEAMS,
+} from "@/lib/requests";
 
 export const metadata: Metadata = {
   title: "New request",
@@ -20,8 +25,11 @@ export default function NewRequestPage() {
         </p>
         <div className="mt-8">
           <RequestForm
-            teams={TEAMS}
-            priorities={PRIORITIES}
+            teams={TEAMS.map((value) => ({ value, label: TEAM_LABELS[value] }))}
+            priorities={PRIORITIES.map((value) => ({
+              value,
+              label: PRIORITY_LABELS[value],
+            }))}
             defaultPriority="normal"
           />
         </div>
