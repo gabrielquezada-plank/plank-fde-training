@@ -51,4 +51,19 @@ describe("RequestList", () => {
     expect(html.match(/data-slot="badge"[^>]*>Open</g)).toHaveLength(2);
     expect(html).not.toContain("No requests yet");
   });
+
+  it("links each title to its detail page", async () => {
+    const request = await createRequest({
+      title: "Renew the parking permits",
+      details: "They expire Friday.",
+      team: "operations",
+    });
+    const html = await render();
+
+    expect(html).toMatch(
+      new RegExp(
+        `<a[^>]*href="/requests/${request.id}"[^>]*>Renew the parking permits</a>`,
+      ),
+    );
+  });
 });

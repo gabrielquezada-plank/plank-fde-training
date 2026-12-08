@@ -72,3 +72,14 @@ export async function listRequests(): Promise<WorkRequest[]> {
   await io();
   return [...store()];
 }
+
+/** Whether a request with this id is stored. Proxy calls it before rendering. */
+export function hasRequest(id: string): boolean {
+  return store().some((request) => request.id === id);
+}
+
+/** The request with this id, or undefined. Runs at request time. */
+export async function getRequest(id: string): Promise<WorkRequest | undefined> {
+  await io();
+  return store().find((request) => request.id === id);
+}
