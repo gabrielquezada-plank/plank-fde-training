@@ -61,3 +61,31 @@ function readPosthogHost(): string {
 
 /** PostHog's ingestion host: US cloud unless set, such as the EU one. */
 export const POSTHOG_HOST = readPosthogHost();
+
+function readPosthogProjectId(): string | undefined {
+  const value = readOptional("POSTHOG_PROJECT_ID");
+  if (value !== undefined && !/^\d+$/.test(value)) {
+    throw new Error("POSTHOG_PROJECT_ID must be the project's number");
+  }
+  return value;
+}
+
+/** PostHog's project number, for the PostHog MCP server's API calls. */
+export const POSTHOG_PROJECT_ID = readPosthogProjectId();
+
+/**
+ * A PostHog personal API key (starts with phx_), for the PostHog MCP server.
+ * It can read the project's data: keep it in .env.local, never in the repo.
+ */
+export const POSTHOG_PERSONAL_KEY = readOptional("POSTHOG_PERSONAL_KEY");
+
+function readPosthogApiHost(): string {
+  const value = readOptional("POSTHOG_API_HOST") ?? "https://us.posthog.com";
+  if (!/^https?:\/\//.test(value)) {
+    throw new Error("POSTHOG_API_HOST must be an http:// or https:// URL");
+  }
+  return value.replace(/\/+$/, "");
+}
+
+/** PostHog's API host, which differs from the ingestion host: US unless set. */
+export const POSTHOG_API_HOST = readPosthogApiHost();

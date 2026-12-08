@@ -27,8 +27,9 @@ pull requests, and a change that fails it is not finished.
 and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
 `.claude/settings.json` runs Prettier on every file Claude edits or writes. `.mcp.json`
 connects the Linear, GitHub and Figma MCP servers; sign-in tokens stay outside the repo.
-It also starts `mcp/database.ts`, a read-only database MCP server over stdio, which needs
-a `postgres://` `DATABASE_URL` in `.env.local`.
+It also starts two local servers over stdio: `mcp/database.ts`, a read-only database
+server that needs a `postgres://` `DATABASE_URL` in `.env.local`, and `mcp/posthog.ts`,
+which reads analytics events and needs `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONAL_KEY`.
 
 **Folder instructions:** `src/app/api/CLAUDE.md` holds the rules for API routes, and
 `content/policies/CLAUDE.md` the rules for policy files. Claude Code loads each one the
