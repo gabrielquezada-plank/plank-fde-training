@@ -16,17 +16,26 @@ if (!DATABASE_URL || !/^postgres(ql)?:\/\//.test(DATABASE_URL)) {
   process.exit(1);
 }
 
-// Read-only is enforced by Postgres: every transaction on this connection is
-// read-only, so a write fails whatever SQL the model sends.
+// Read-only is enforced by Postgres, not by this code, in two layers:
+// - The session default makes every transaction read-only. A statement can
+//   turn a session default off, so on its own that isn't enough.
+// - Each call also runs in its own explicit read-only transaction, sent with
+//   Postgres's extended protocol (`simple: false`), which accepts exactly one
+//   statement. Without it, postgres.js uses the simple protocol for a query
+//   with no parameters, and "commit; delete ..." would end the read-only
+//   transaction and then write.
 const sql = postgres(DATABASE_URL, {
-  max: 1,
   onnotice: () => {},
   connection: { default_transaction_read_only: true },
 });
 
-const server = databaseServer(async (text, params = []) => [
-  ...(await sql.unsafe<Record<string, unknown>[]>(text, params as never[])),
-]);
+const server = databaseServer((text, params = []) =>
+  sql.begin("read only", async (tx) => [
+    ...(await tx.unsafe<Record<string, unknown>[]>(text, params as never[], {
+      simple: false,
+    })),
+  ]),
+);
 
 // tsx runs this file as CommonJS, which has no top-level await.
 server.connect(new StdioServerTransport()).catch((error: unknown) => {

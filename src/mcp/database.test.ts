@@ -125,21 +125,38 @@ describe("databaseServer", () => {
   });
 });
 
-describe("a read-only connection", () => {
-  it("makes Postgres reject a write, whatever SQL is sent", async () => {
+describe("a read-only connection, set up like mcp/database.ts", () => {
+  // The entry point runs each call in its own read-only transaction, as one
+  // statement. PGlite's query sends one statement, like simple: false does.
+  it.each([
+    "delete from requests",
+    "set default_transaction_read_only = off",
+    "commit; delete from requests",
+    "set transaction read write; delete from requests",
+    "with gone as (delete from requests returning *) select * from gone",
+  ])("leaves the data alone after %j", async (sql) => {
     const db = new PGlite("memory://");
     for (const statement of SCHEMA) await db.query(statement);
-    await db.query("set default_transaction_read_only = on");
-    const readOnly = await connect(
-      async (text, params) =>
-        (await db.query<Record<string, unknown>>(text, params)).rows,
+    await db.query(
+      "insert into requests (title, details, team) values ('Kept', 'Kept.', 'support')",
     );
+    await db.query("set default_transaction_read_only = on");
+    const readOnly = await connect((text, params) =>
+      db.transaction(async (tx) => {
+        await tx.query("set transaction read only");
+        return (await tx.query<Record<string, unknown>>(text, params)).rows;
+      }),
+    );
+    await readOnly.callTool({ name: "query", arguments: { sql } });
     const result = await readOnly.callTool({
       name: "query",
       arguments: { sql: "delete from requests" },
     });
     expect(result.isError).toBe(true);
     expect((result.content as Text[])[0].text).toMatch(/read-only/);
+    expect((await db.query("select title from requests")).rows).toEqual([
+      { title: "Kept" },
+    ]);
     await readOnly.close();
     await db.close();
   });
