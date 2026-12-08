@@ -48,22 +48,19 @@ export async function submitRequest(
 }
 
 /**
- * The status buttons' Server Action. The detail page binds the request id and
- * the clicked button sends its status. Anyone can POST to an action, so both
- * are checked here: an invalid status throws before anything changes, and an
- * unknown id answers with a 404. refresh() re-renders the page in the same
+ * The status buttons' Server Action. Each button binds the request id and its
+ * own status. Anyone can POST to an action with any bound values, so both are
+ * checked here: a status outside the enum throws before anything changes, and
+ * an unknown id answers with a 404. refresh() re-renders the page in the same
  * response, so it shows the new badge and buttons.
  */
-export async function changeRequestStatus(
-  id: string,
-  formData: FormData,
-): Promise<void> {
-  const status = RequestStatus.safeParse(formData.get("status"));
-  if (!status.success) {
+export async function setStatus(id: string, status: unknown): Promise<void> {
+  const parsed = RequestStatus.safeParse(status);
+  if (!parsed.success) {
     throw new Error("Invalid status.");
   }
 
-  const updated = await setRequestStatus(id, status.data);
+  const updated = await setRequestStatus(id, parsed.data);
   if (!updated) notFound();
 
   refresh();

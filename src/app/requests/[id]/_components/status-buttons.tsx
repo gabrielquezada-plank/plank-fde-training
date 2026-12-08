@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button";
-import { changeRequestStatus } from "@/lib/request-actions";
+import { setStatus } from "@/lib/request-actions";
 import { STATUS_LABELS, STATUSES, type WorkRequest } from "@/lib/requests";
 
 /**
- * One button for each status other than the current one. They share a form
- * whose action has the request id bound; the clicked button sends its status.
+ * One button for each status other than the current one. They share one form,
+ * and each button's formAction has the request id and its own status bound.
  */
 export function StatusButtons({
   id,
@@ -16,13 +16,15 @@ export function StatusButtons({
   const others = STATUSES.filter((s) => s !== status);
 
   return (
-    <form
-      action={changeRequestStatus.bind(null, id)}
-      className="flex flex-wrap items-center gap-2"
-    >
+    <form className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted-foreground">Move to</span>
       {others.map((s) => (
-        <Button key={s} type="submit" name="status" value={s} variant="outline">
+        <Button
+          key={s}
+          type="submit"
+          formAction={setStatus.bind(null, id, s)}
+          variant="outline"
+        >
           {STATUS_LABELS[s]}
         </Button>
       ))}

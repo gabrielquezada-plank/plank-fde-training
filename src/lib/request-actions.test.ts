@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
-import { changeRequestStatus, submitRequest } from "@/lib/request-actions";
+import { setStatus, submitRequest } from "@/lib/request-actions";
 import { createRequest, getRequest, listRequests } from "@/lib/requests";
 
 // refresh() only works inside a real Server Action; record the call instead.
@@ -69,7 +69,7 @@ describe("submitRequest", () => {
   });
 });
 
-describe("changeRequestStatus", () => {
+describe("setStatus", () => {
   const fileOne = () =>
     createRequest({
       title: "Replace the lobby badge reader",
@@ -85,7 +85,7 @@ describe("changeRequestStatus", () => {
   it("sets the request to the submitted status and refreshes the page", async () => {
     const { id } = await fileOne();
 
-    await changeRequestStatus(id, form({ status: "in_progress" }));
+    await setStatus(id, "in_progress");
 
     expect((await getRequest(id))?.status).toBe("in_progress");
     expect(refresh).toHaveBeenCalledOnce();
@@ -93,20 +93,18 @@ describe("changeRequestStatus", () => {
 
   it("re-renders the detail page with the new badge and buttons", async () => {
     const { id } = await fileOne();
-    await changeRequestStatus(id, form({ status: "done" }));
+    await setStatus(id, "done");
 
     const html = renderToStaticMarkup(await RequestDetail({ id }));
     expect(html).toMatch(/data-slot="badge"[^>]*>Done</);
-    const values = [...html.matchAll(/<button[^>]*value="([^"]+)"/g)].map(
-      ([, value]) => value,
+    const labels = [...html.matchAll(/<button[^>]*>([^<]+)</g)].map(
+      ([, label]) => label,
     );
-    expect(values).toEqual(["open", "in_progress"]);
+    expect(labels).toEqual(["Open", "In Progress"]);
   });
 
   it("answers an unknown id with a 404", async () => {
-    const error = await rejection(
-      changeRequestStatus(crypto.randomUUID(), form({ status: "done" })),
-    );
+    const error = await rejection(setStatus(crypto.randomUUID(), "done"));
     expect(error?.digest).toBe("NEXT_HTTP_ERROR_FALLBACK;404");
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -116,7 +114,7 @@ describe("changeRequestStatus", () => {
     async (status) => {
       const { id } = await fileOne();
 
-      const error = await rejection(changeRequestStatus(id, form({ status })));
+      const error = await rejection(setStatus(id, status));
 
       expect(error?.message).toBe("Invalid status.");
       expect((await getRequest(id))?.status).toBe("open");
@@ -126,7 +124,7 @@ describe("changeRequestStatus", () => {
 
   it("rejects a missing status", async () => {
     const { id } = await fileOne();
-    const error = await rejection(changeRequestStatus(id, new FormData()));
+    const error = await rejection(setStatus(id, undefined));
     expect(error?.message).toBe("Invalid status.");
   });
 });
