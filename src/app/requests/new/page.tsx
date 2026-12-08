@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+
+import { RequestForm } from "@/app/requests/new/_components/request-form";
+import { SiteHeader } from "@/components/site-header";
+import { PRIORITIES, TEAMS } from "@/lib/requests";
+
+export const metadata: Metadata = {
+  title: "New request",
+  description: "File a request for a team to pick up.",
+};
+
+export default function NewRequestPage() {
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-5xl px-6 py-16">
+        <h1 className="text-2xl font-semibold tracking-tight">New request</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Describe what you need and which team should pick it up.
+        </p>
+        <div className="mt-8">
+          <RequestForm
+            teams={TEAMS}
+            priorities={PRIORITIES}
+            defaultPriority="normal"
+          />
+        </div>
+      </main>
+    </>
+  );
+}
