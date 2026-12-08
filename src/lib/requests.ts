@@ -34,10 +34,14 @@ export const RequestInput = z.object({
 });
 export type RequestInput = z.input<typeof RequestInput>;
 
+/** A request's status; the status buttons submit one of these. */
+export const RequestStatus = z.enum(STATUSES, "Choose a valid status.");
+export type RequestStatus = z.infer<typeof RequestStatus>;
+
 /** A stored request: the input plus what WorkBot fills in. */
 export const WorkRequest = RequestInput.extend({
   id: z.uuid(),
-  status: z.enum(STATUSES),
+  status: RequestStatus,
   createdAt: z.iso.datetime(),
 });
 export type WorkRequest = z.infer<typeof WorkRequest>;
@@ -71,4 +75,26 @@ export async function createRequest(input: RequestInput): Promise<WorkRequest> {
 export async function listRequests(): Promise<WorkRequest[]> {
   await io();
   return [...store()];
+}
+
+/** One request by id, or undefined when there is none. Runs at request time. */
+export async function getRequest(id: string): Promise<WorkRequest | undefined> {
+  await io();
+  const request = store().find((r) => r.id === id);
+  return request && { ...request };
+}
+
+/**
+ * Sets a request's status. Returns the updated request, or undefined when no
+ * request has that id. An invalid status throws.
+ */
+export async function setRequestStatus(
+  id: string,
+  status: RequestStatus,
+): Promise<WorkRequest | undefined> {
+  const next = RequestStatus.parse(status);
+  const request = store().find((r) => r.id === id);
+  if (!request) return undefined;
+  request.status = next;
+  return { ...request };
 }

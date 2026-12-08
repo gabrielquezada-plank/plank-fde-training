@@ -14,13 +14,14 @@ import {
   type WorkRequest,
 } from "@/lib/requests";
 
-const priorityBadge = {
+/** Badge variant for each priority and status, shared with the detail page. */
+export const priorityBadge = {
   low: "outline",
   normal: "secondary",
   high: "destructive",
 } as const satisfies Record<WorkRequest["priority"], string>;
 
-const statusBadge = {
+export const statusBadge = {
   open: "default",
   in_progress: "secondary",
   done: "outline",
