@@ -3,6 +3,8 @@ import { ZodError } from "zod";
 
 import {
   createRequest,
+  getRequest,
+  hasRequest,
   listRequests,
   RequestInput,
   WorkRequest,
@@ -91,5 +93,15 @@ describe("listRequests", () => {
     vi.resetModules();
     const fresh = await import("@/lib/requests");
     expect(await fresh.listRequests()).toEqual([created]);
+  });
+});
+
+describe("getRequest and hasRequest", () => {
+  it("find a stored request by id and miss an unknown one", async () => {
+    const created = await createRequest(valid);
+    expect(await getRequest(created.id)).toEqual(created);
+    expect(hasRequest(created.id)).toBe(true);
+    expect(await getRequest("not-a-request")).toBeUndefined();
+    expect(hasRequest("not-a-request")).toBe(false);
   });
 });
