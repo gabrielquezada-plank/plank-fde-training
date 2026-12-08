@@ -15,13 +15,52 @@ beforeEach(async () => {
 });
 
 describe("proxy", () => {
-  it("runs only on /requests/<id>", () => {
+  it("runs on pages, but not on /api, /_next or the site icon", () => {
     const matches = (url: string) =>
       unstable_doesMiddlewareMatch({ config, nextConfig, url });
-    expect(matches("/requests/abc")).toBe(true);
-    expect(matches("/requests")).toBe(false);
-    expect(matches("/requests/abc/edit")).toBe(false);
-    expect(matches("/admin")).toBe(false);
+    for (const url of ["/", "/requests", "/requests/abc", "/admin/settings"]) {
+      expect(matches(url)).toBe(true);
+    }
+    for (const url of [
+      "/api/health",
+      "/api/requests",
+      "/_next/static/chunks/app.js",
+      "/_next/image",
+      "/favicon.ico",
+      "/icon.svg",
+    ]) {
+      expect(matches(url)).toBe(false);
+    }
+  });
+
+  it("gives a new visitor a visitor cookie holding a UUID", async () => {
+    const response = await visit("/requests");
+    const cookie = response.cookies.get("visitor");
+    expect(cookie?.value).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(cookie).toMatchObject({
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+    // The page rendering this first visit sees the same id.
+    expect(response.headers.get("x-middleware-request-cookie")).toContain(
+      `visitor=${cookie?.value}`,
+    );
+  });
+
+  it("keeps a returning visitor's cookie", async () => {
+    const request = new NextRequest(new URL("/requests", "http://localhost"));
+    request.cookies.set("visitor", "returning-visitor");
+    const response = await proxy(request);
+    expect(response.cookies.get("visitor")).toBeUndefined();
+  });
+
+  it("gives a visitor a cookie even on a 404", async () => {
+    const response = await visit("/requests/not-a-request");
+    expect(response.status).toBe(404);
+    expect(response.cookies.get("visitor")?.value).toBeTruthy();
   });
 
   it("answers an unknown id with a 404 status", async () => {
@@ -39,6 +78,7 @@ describe("proxy", () => {
       const response = await visit(path);
       expect(response.status).toBe(200);
       expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
     }
   });
 });

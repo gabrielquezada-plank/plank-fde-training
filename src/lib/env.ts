@@ -44,3 +44,20 @@ function readDatabaseUrl(): string | undefined {
  * embedded database in .data/pg.
  */
 export const DATABASE_URL = readDatabaseUrl();
+
+/**
+ * PostHog's project API key (starts with phc_). It is safe to expose, but the
+ * app only uses it on the server. Unset turns analytics off.
+ */
+export const POSTHOG_KEY = readOptional("POSTHOG_KEY");
+
+function readPosthogHost(): string {
+  const value = readOptional("POSTHOG_HOST") ?? "https://us.i.posthog.com";
+  if (!/^https?:\/\//.test(value)) {
+    throw new Error("POSTHOG_HOST must be an http:// or https:// URL");
+  }
+  return value.replace(/\/+$/, "");
+}
+
+/** PostHog's ingestion host: US cloud unless set, such as the EU one. */
+export const POSTHOG_HOST = readPosthogHost();

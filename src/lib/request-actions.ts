@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
+import { track } from "@/lib/analytics";
 import { RequestInput, RequestStatus } from "@/lib/request-model";
 import { createRequest, updateRequest } from "@/lib/requests";
 
@@ -39,7 +40,12 @@ export async function submitRequest(
     return { errors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
-  await createRequest(parsed.data);
+  const request = await createRequest(parsed.data);
+  await track("request_submitted", {
+    requestId: request.id,
+    team: request.team,
+    priority: request.priority,
+  });
   redirect("/requests");
 }
 
@@ -58,6 +64,12 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
 
   const updated = await updateRequest(id, parsed.data);
   if (!updated) notFound();
+
+  await track("request_status_changed", {
+    requestId: updated.id,
+    team: updated.team,
+    status: updated.status,
+  });
 
   refresh();
 }

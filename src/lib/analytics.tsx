@@ -1,0 +1,70 @@
+import { cookies } from "next/headers";
+import { after } from "next/server";
+import { Suspense } from "react";
+
+import { POSTHOG_HOST, POSTHOG_KEY } from "@/lib/env";
+
+/** The cookie src/proxy.ts sets, holding each visitor's id. */
+export const VISITOR_COOKIE = "visitor";
+
+/** Event properties name records, such as requestId and team. */
+export type Properties = Record<string, string | number | boolean | null>;
+
+/**
+ * Sends one event to PostHog, after the response has gone out, as the visitor
+ * in the visitor cookie. Name events in snake_case, such as request_submitted.
+ * Without POSTHOG_KEY it does nothing, so local runs and tests send nothing.
+ *
+ * Call it from a Server Action, a Route Handler or a Server Component inside a
+ * Suspense boundary: it reads the cookie before after(), because a Server
+ * Component cannot read request data inside after().
+ */
+export async function track(
+  event: string,
+  properties: Properties = {},
+): Promise<void> {
+  if (!POSTHOG_KEY) return;
+  const key = POSTHOG_KEY;
+  const visitor = (await cookies()).get(VISITOR_COOKIE)?.value ?? "anonymous";
+  const timestamp = new Date().toISOString();
+
+  after(async () => {
+    try {
+      const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          api_key: key,
+          event,
+          distinct_id: visitor,
+          properties,
+          timestamp,
+        }),
+      });
+      if (!response.ok) {
+        console.error(`PostHog rejected ${event}: ${response.status}`);
+      }
+    } catch (error) {
+      // Analytics must never break a page or an action.
+      console.error(`PostHog did not receive ${event}`, error);
+    }
+  });
+}
+
+async function SendEvent(props: { event: string; properties?: Properties }) {
+  await track(props.event, props.properties);
+  return null;
+}
+
+/**
+ * Sends a page-view event when the page renders. It reads the visitor cookie,
+ * which is request data, so it sits in its own Suspense boundary and the rest
+ * of the page stays in the static shell.
+ */
+export function Track(props: { event: string; properties?: Properties }) {
+  return (
+    <Suspense fallback={null}>
+      <SendEvent {...props} />
+    </Suspense>
+  );
+}
