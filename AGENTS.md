@@ -15,6 +15,10 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm build`     | Production build                                        |
 | `pnpm check`     | lint, Prettier check, typecheck and build; CI runs this |
 
+**Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
+workspace (one lockfile). It has its own configs and `site/AGENTS.md`, and the root
+`pnpm check` runs `pnpm --filter workbot-site check` last.
+
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on
 pull requests, and a change that fails it is not finished.
 
