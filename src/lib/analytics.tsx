@@ -1,5 +1,5 @@
 import { io } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { Suspense } from "react";
 
@@ -7,6 +7,13 @@ import { POSTHOG_HOST, POSTHOG_KEY } from "@/lib/env";
 
 /** The cookie src/proxy.ts sets, holding each visitor's id. */
 export const VISITOR_COOKIE = "visitor";
+
+/**
+ * src/proxy.ts sets this request header to the request's method, replacing
+ * any value the client sent, so a render can tell a visit (GET) from the
+ * re-render that answers a Server Action (POST).
+ */
+export const METHOD_HEADER = "x-workbot-method";
 
 /** Event properties name records, such as requestId and team. */
 export type Properties = Record<string, string | number | boolean | null>;
@@ -23,8 +30,21 @@ export type Properties = Record<string, string | number | boolean | null>;
 export async function track(
   event: string,
   properties: Properties = {},
+  options: {
+    /**
+     * A page view counts only for a visit: after a Server Action, refresh()
+     * re-renders the page in the same POST, which is not a new view.
+     */
+    pageView?: boolean;
+  } = {},
 ): Promise<void> {
   if (!POSTHOG_KEY) return;
+  if (
+    options.pageView &&
+    (await headers()).get(METHOD_HEADER)?.toUpperCase() === "POST"
+  ) {
+    return;
+  }
   const key = POSTHOG_KEY;
   const visitor = (await cookies()).get(VISITOR_COOKIE)?.value ?? "anonymous";
   const timestamp = new Date().toISOString();
@@ -58,7 +78,7 @@ async function SendEvent(props: { event: string; properties?: Properties }) {
   // A page view belongs to a request, never to the prerendered shell. io()
   // suspends during prerendering, so nothing below runs until a visit.
   await io();
-  await track(props.event, props.properties);
+  await track(props.event, props.properties, { pageView: true });
   return null;
 }
 

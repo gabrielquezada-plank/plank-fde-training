@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { VISITOR_COOKIE } from "@/lib/analytics";
+import { METHOD_HEADER, VISITOR_COOKIE } from "@/lib/analytics";
 import { hasRequest } from "@/lib/requests";
 
 /** A year, in seconds. */
@@ -17,6 +17,8 @@ export async function proxy(request: NextRequest) {
   const visitor = request.cookies.get(VISITOR_COOKIE)?.value;
   const id = visitor ?? crypto.randomUUID();
   if (!visitor) request.cookies.set(VISITOR_COOKIE, id);
+  // Always overwritten, so a client can't send its own value.
+  request.headers.set(METHOD_HEADER, request.method);
 
   const response = (await isUnknownRequest(request))
     ? NextResponse.rewrite(new URL("/_not-found", request.url), {

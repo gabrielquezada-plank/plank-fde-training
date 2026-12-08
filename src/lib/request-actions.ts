@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { track } from "@/lib/analytics";
 import { RequestInput, RequestStatus } from "@/lib/request-model";
-import { createRequest, updateRequest } from "@/lib/requests";
+import { createRequest, getRequest, updateRequest } from "@/lib/requests";
 
 type Field = "title" | "details" | "team" | "priority";
 
@@ -62,6 +62,10 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
     throw new Error("Invalid status.");
   }
 
+  // Read the status first, so the event says where the request came from.
+  const previous = await getRequest(id);
+  if (!previous) notFound();
+
   const updated = await updateRequest(id, parsed.data);
   if (!updated) notFound();
 
@@ -69,6 +73,7 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
     requestId: updated.id,
     team: updated.team,
     status: updated.status,
+    previousStatus: previous.status,
   });
 
   refresh();

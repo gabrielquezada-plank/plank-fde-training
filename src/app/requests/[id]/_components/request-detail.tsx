@@ -19,11 +19,11 @@ export async function RequestDetail({ id }: { id: string }) {
   const request = await getRequest(id);
   if (!request) notFound();
 
-  await track("request_viewed", {
-    requestId: request.id,
-    team: request.team,
-    status: request.status,
-  });
+  await track(
+    "request_viewed",
+    { requestId: request.id, team: request.team, status: request.status },
+    { pageView: true },
+  );
 
   return (
     <article>
