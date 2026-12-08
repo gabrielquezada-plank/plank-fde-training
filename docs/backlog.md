@@ -152,9 +152,9 @@ Narrow the list by team and status, with an address for each view.
 
 Eight policies people can read in WorkBot.
 
-- [ ] 8 policies, such as expenses and travel, are Markdown files with front matter (title, slug, summary, updated date)
+- [ ] 8 policies, such as expenses and travel, are Markdown files with front matter (title, slug, owner team, summary, updated date)
 - [ ] One module reads every policy and validates its front matter with a schema, and fails clearly on an invalid file
-- [ ] /policies lists every policy with its title and summary, each linking to its page
+- [ ] /policies lists every policy with its owner team and updated date, each linking to its page
 - [ ] /policies/<slug> renders the policy, and an unknown slug answers with a 404
 
 ## WB-16: Move requests into Postgres

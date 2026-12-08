@@ -6,15 +6,26 @@ import { z } from "zod";
 /** Where the policy Markdown files live, one file per policy. */
 export const POLICIES_DIR = path.join(process.cwd(), "content", "policies");
 
+/** A policy's slug: lowercase letters and digits, joined by single hyphens. */
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** The teams that can own a policy. */
+export const POLICY_OWNERS = [
+  "Finance",
+  "IT",
+  "Operations",
+  "Support",
+] as const;
+
 /** The front matter every policy file starts with. */
 export const PolicyFrontMatter = z.strictObject({
   title: z.string().trim().min(1, "Give the policy a title."),
   slug: z
     .string()
-    .regex(
-      /^[a-z0-9]+(-[a-z0-9]+)*$/,
-      "Use lowercase letters, digits and hyphens for the slug.",
-    ),
+    .regex(SLUG, "Use lowercase letters, digits and hyphens for the slug."),
+  owner: z.enum(POLICY_OWNERS, {
+    error: `Name the owning team: ${POLICY_OWNERS.join(", ")}.`,
+  }),
   summary: z.string().trim().min(1, "Give the policy a one-line summary."),
   updated: z.iso.date("Write the updated date as YYYY-MM-DD."),
 });
@@ -113,8 +124,17 @@ export async function listPolicies(): Promise<Policy[]> {
   return parsePolicies(files);
 }
 
-/** The policy with this slug, or undefined when there is none. */
+/** Whether a value is shaped like a slug, so it can't name a path such as ../package. */
+export function isPolicySlug(value: string): boolean {
+  return SLUG.test(value);
+}
+
+/**
+ * The policy with this slug, or undefined when there is none. A value that
+ * isn't a slug is refused before any file is read.
+ */
 export async function getPolicy(slug: string): Promise<Policy | undefined> {
+  if (!isPolicySlug(slug)) return undefined;
   const policies = await listPolicies();
   return policies.find((policy) => policy.slug === slug);
 }
