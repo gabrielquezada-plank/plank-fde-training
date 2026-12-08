@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { RequestFilters } from "@/app/requests/_components/request-filters";
 import { RequestList } from "@/app/requests/_components/request-list";
 import type { SearchParams } from "@/lib/request-filters";
-import { createRequest } from "@/lib/requests";
+import { createRequest, setRequestStatus } from "@/lib/requests";
 
 // Both are async Server Components: await them, then render their JSX.
 const renderFilters = async (query: SearchParams = {}) =>
@@ -100,6 +100,23 @@ describe("RequestList with filters", () => {
 
     expect(html).toContain("Refund a duplicate invoice");
     expect(html).not.toContain("Renew the parking permits");
+  });
+
+  it("links each filtered title to its detail page", async () => {
+    const request = await createRequest({
+      title: "Order new desks",
+      details: "Two standing desks.",
+      team: "finance",
+    });
+    await setRequestStatus(request.id, "done");
+    const html = await renderList({ team: "finance", status: "done" });
+
+    expect(html).toMatch(
+      new RegExp(
+        `<a[^>]*href="/requests/${request.id}"[^>]*>Order new desks</a>`,
+      ),
+    );
+    expect(html).not.toContain("Refund a duplicate invoice");
   });
 
   it("shows the same list for the same URL, so a filtered view can be shared", async () => {
