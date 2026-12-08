@@ -72,8 +72,14 @@ export function posthogServer(api: PosthogApi): McpServer {
   async function call(path: string, init?: RequestInit): Promise<unknown> {
     const url = path.startsWith("http") ? path : `${project}${path}`;
     // The key goes in every call's header, so never follow a link elsewhere.
-    if (!url.startsWith(`${project}/`)) {
-      throw new Error(`Refusing to call ${url}: it is not ${api.host}.`);
+    // Compare the resolved URL, so "../" can't step out of the project.
+    const resolved = new URL(url);
+    const expected = new URL(`${project}/`);
+    if (
+      resolved.origin !== expected.origin ||
+      !resolved.pathname.startsWith(expected.pathname)
+    ) {
+      throw new Error(`Refusing to call ${url}: it is outside the project.`);
     }
     const response = await api.fetch(url, init);
     const body = (await response.json().catch(() => ({}))) as {

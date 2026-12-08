@@ -174,19 +174,18 @@ describe("posthogServer", () => {
     ).toEqual(["request_submitted", "request_viewed"]);
   });
 
-  it("never follows a page link to another host", async () => {
-    answer = () => ({
-      next: "https://elsewhere.example/steal",
-      results: [],
-    });
+  it.each([
+    "https://elsewhere.example/steal",
+    `${PROJECT}/../../999/event_definitions/`,
+    "https://us.posthog.com.elsewhere.example/api/projects/801659/x",
+  ])("never follows a page link outside the project: %s", async (link) => {
+    answer = () => ({ next: link, results: [] });
     const result = await call("get-event-definitions");
     expect(sent.map((s) => s.url)).toEqual([
       `${PROJECT}/event_definitions/?limit=100`,
     ]);
     expect(result.isError).toBe(true);
-    expect(result.text).toMatch(
-      /Refusing to call https:\/\/elsewhere\.example/,
-    );
+    expect(result.text).toMatch(/outside the project/);
   });
 
   it("check-event-fired answers yes in one sentence", async () => {
