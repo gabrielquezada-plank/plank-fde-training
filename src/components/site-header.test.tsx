@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { SiteHeader } from "@/components/site-header";
 
 describe("SiteHeader", () => {
-  it("links to the home page, the request list and admin", () => {
+  it("links to the home page, the request list, the policies and admin", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
 
     expect(markup).toContain("WorkBot");
     expect(markup).toContain('href="/"');
     expect(markup).toContain('href="/requests"');
+    expect(markup).toContain('href="/policies"');
     expect(markup).toContain('href="/admin"');
   });
 
@@ -17,9 +18,9 @@ describe("SiteHeader", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
     const links = [...markup.matchAll(/<a [^>]*>/g)]
       .map(([tag]) => tag)
-      .filter((tag) => /href="\/(requests|admin)"/.test(tag));
+      .filter((tag) => /href="\/(requests|policies|admin)"/.test(tag));
 
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     for (const tag of links) {
       const classes = tag.match(/class="([^"]*)"/)?.[1].split(" ") ?? [];
       expect(classes).toContain("font-semibold");
