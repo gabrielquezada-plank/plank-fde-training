@@ -14,13 +14,13 @@ Ticket ids go in commit subjects only, never in code.
 | WB-2  | Settings page with the environment and commit | S    | Done    |
 | WB-3  | Health check endpoint                         | S    | Done    |
 | WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done    |
-| WB-5  | Request data model                            | M    | Todo    |
-| WB-6  | Intake form                                   | M    | Todo    |
-| WB-7  | Request list                                  | M    | Todo    |
-| WB-8  | Requests API                                  | M    | Todo    |
-| WB-9  | Admin layout                                  | S    | Todo    |
-| WB-10 | Admin overview                                | S    | Todo    |
-| WB-11 | Move settings into admin                      | S    | Todo    |
+| WB-5  | Request data model                            | M    | Done    |
+| WB-6  | Intake form                                   | M    | Done    |
+| WB-7  | Request list                                  | M    | Done    |
+| WB-8  | Requests API                                  | M    | Done    |
+| WB-9  | Admin layout                                  | S    | Done    |
+| WB-10 | Admin overview                                | S    | Done    |
+| WB-11 | Move settings into admin                      | S    | Done    |
 | WB-12 | Request detail page                           | S    | Todo    |
 | WB-13 | Change a request's status                     | S    | Todo    |
 | WB-14 | Filter the request list                       | M    | Todo    |
