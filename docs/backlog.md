@@ -121,7 +121,7 @@ Settings becomes an admin page.
 
 - [ ] The settings page is at /admin/settings, inside the admin layout
 - [ ] /settings redirects to /admin/settings
-- [ ] The header and footer links point to /admin/settings
+- [ ] The header links to /admin, and the footer links to /admin/settings
 
 ## WB-12: Request detail page
 
