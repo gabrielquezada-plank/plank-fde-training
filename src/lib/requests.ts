@@ -1,0 +1,57 @@
+import { io } from "next/cache";
+import { z } from "zod";
+
+export const TEAMS = ["operations", "support", "finance"] as const;
+export const PRIORITIES = ["low", "normal", "high"] as const;
+export const STATUSES = ["open", "in_progress", "done"] as const;
+
+/**
+ * What someone submits: the form parses FormData with it and the API parses
+ * JSON with it, so both reject the same input with the same messages.
+ */
+export const RequestInput = z.object({
+  title: z.string().trim().min(1, "Enter a title."),
+  details: z.string().trim().min(1, "Add some details."),
+  team: z.enum(TEAMS, "Choose a team."),
+  priority: z.enum(PRIORITIES, "Choose a priority.").default("normal"),
+});
+export type RequestInput = z.input<typeof RequestInput>;
+
+/** A stored request: the input plus what WorkBot fills in. */
+export const WorkRequest = RequestInput.extend({
+  id: z.uuid(),
+  status: z.enum(STATUSES),
+  createdAt: z.iso.datetime(),
+});
+export type WorkRequest = z.infer<typeof WorkRequest>;
+
+// Next.js bundles each route on its own, so a module-level array would give
+// every route its own list. globalThis holds one list per server process; it
+// is lost on restart and not shared between instances.
+const STORE = Symbol.for("workbot.requests");
+type Store = typeof globalThis & { [STORE]?: WorkRequest[] };
+
+function store(): WorkRequest[] {
+  const g = globalThis as Store;
+  g[STORE] ??= [];
+  return g[STORE];
+}
+
+/** Validates the input, fills in the defaults and stores the request. */
+export async function createRequest(input: RequestInput): Promise<WorkRequest> {
+  const fields = RequestInput.parse(input);
+  const request: WorkRequest = {
+    ...fields,
+    id: crypto.randomUUID(),
+    status: "open",
+    createdAt: new Date().toISOString(),
+  };
+  store().unshift(request);
+  return request;
+}
+
+/** Every request, newest first. Runs at request time, never in the static shell. */
+export async function listRequests(): Promise<WorkRequest[]> {
+  await io();
+  return [...store()];
+}

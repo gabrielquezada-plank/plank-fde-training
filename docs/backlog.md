@@ -67,9 +67,9 @@ An endpoint to check the app is up. (PR #1)
 
 A request schema and an in-memory store that the form, list and API share.
 
-- [ ] A request with a title, details, a team and a priority passes the Zod schema, and its inferred type is exported
+- [ ] A request with a title, details, a team (operations, support or finance) and a priority (low, normal or high) passes the Zod schema, and its inferred type is exported
 - [ ] createRequest trims the title and details, and rejects them when empty after trimming
-- [ ] createRequest fills in the defaults: an id, a createdAt time, status "open", and priority "medium" when none is given
+- [ ] createRequest fills in the defaults: an id, a createdAt time, status "open", and priority "normal" when none is given
 - [ ] listRequests returns every created request, newest first, from a list shared through globalThis
 
 ## WB-6: Intake form
