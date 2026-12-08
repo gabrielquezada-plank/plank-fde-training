@@ -1,7 +1,4 @@
-import Link from "next/link";
-
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -11,7 +8,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  listRequests,
   PRIORITY_LABELS,
   STATUS_LABELS,
   TEAM_LABELS,
@@ -30,27 +26,8 @@ const statusBadge = {
   done: "outline",
 } as const satisfies Record<WorkRequest["status"], string>;
 
-/** Every request, newest first. listRequests runs at request time. */
-export async function RequestTable() {
-  const requests = await listRequests();
-
-  if (requests.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed px-6 py-10 text-center">
-        <p className="font-medium">No requests yet</p>
-        <p className="text-sm text-muted-foreground">
-          When someone files a request, it shows up here.
-        </p>
-        <Link
-          href="/requests/new"
-          className={buttonVariants({ variant: "outline", className: "mt-3" })}
-        >
-          File the first request
-        </Link>
-      </div>
-    );
-  }
-
+/** A table of requests with title, team, and priority and status badges. */
+export function RequestTable({ requests }: { requests: WorkRequest[] }) {
   return (
     <Table>
       <TableHeader>
