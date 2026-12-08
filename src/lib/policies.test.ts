@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,6 +8,7 @@ import {
   parsePolicies,
   parsePolicy,
   isPolicyFile,
+  isPolicySlug,
   POLICIES_DIR,
   PolicyFrontMatter,
 } from "@/lib/policies";
@@ -15,9 +16,16 @@ import {
 // cacheLife() only runs inside a Next.js render; outside one it is a no-op here.
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
+// The real file system, wrapped so a test can see whether a file was read.
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof import("node:fs/promises")>();
+  return { ...fs, readdir: vi.fn(fs.readdir), readFile: vi.fn(fs.readFile) };
+});
+
 const valid = `---
 title: Expenses
 slug: expenses
+owner: Finance
 summary: "What you can claim back."
 updated: 2026-11-02
 ---
@@ -29,7 +37,9 @@ describe("the policy files", () => {
   it("are at least 8 Markdown files, including expenses and travel", async () => {
     const files = (await readdir(POLICIES_DIR)).filter(isPolicyFile);
     expect(files.length).toBeGreaterThanOrEqual(8);
-    expect(files).toEqual(expect.arrayContaining(["expenses.md", "travel.md"]));
+    expect(files).toEqual(
+      expect.arrayContaining(["expense-reimbursement.md", "travel-booking.md"]),
+    );
   });
 
   it("leave out the folder's CLAUDE.md instructions", () => {
@@ -37,7 +47,7 @@ describe("the policy files", () => {
     expect(isPolicyFile("travel.md")).toBe(true);
   });
 
-  it("each have a title, slug, summary and updated date that pass the schema", async () => {
+  it("each have a title, slug, owner, summary and updated date that pass the schema", async () => {
     const policies = await listPolicies();
     expect(policies.length).toBeGreaterThanOrEqual(8);
     for (const policy of policies) {
@@ -54,6 +64,7 @@ describe("parsePolicy", () => {
     expect(parsePolicy(valid, "expenses.md")).toEqual({
       title: "Expenses",
       slug: "expenses",
+      owner: "Finance",
       summary: "What you can claim back.",
       updated: "2026-11-02",
       body: "Body text.",
@@ -81,9 +92,16 @@ describe("parsePolicy", () => {
     );
   });
 
+  it("rejects an owner that isn't one of the teams", () => {
+    const source = valid.replace("owner: Finance", "owner: Legal");
+    expect(() => parsePolicy(source, "expenses.md")).toThrow(
+      /expenses\.md[\s\S]*owning team/,
+    );
+  });
+
   it("rejects unknown fields", () => {
-    const source = valid.replace("---\n\n", "owner: finance\n---\n\n");
-    expect(() => parsePolicy(source, "expenses.md")).toThrow(/owner/);
+    const source = valid.replace("---\n\n", "author: finance\n---\n\n");
+    expect(() => parsePolicy(source, "expenses.md")).toThrow(/author/);
   });
 
   it("rejects a slug that doesn't match the file name", () => {
@@ -106,8 +124,19 @@ describe("parsePolicies", () => {
 
 describe("getPolicy", () => {
   it("finds a policy by slug and returns undefined for an unknown one", async () => {
-    expect((await getPolicy("travel"))?.title).toBe("Travel");
+    expect((await getPolicy("travel-booking"))?.title).toBe("Travel booking");
     expect(await getPolicy("no-such-policy")).toBeUndefined();
-    expect(await getPolicy("../package")).toBeUndefined();
   });
+
+  it.each(["../package", "..", "travel-booking/../../package", "Travel", ""])(
+    "refuses %j, which isn't a slug, before reading any file",
+    async (value) => {
+      vi.mocked(readdir).mockClear();
+      vi.mocked(readFile).mockClear();
+      expect(isPolicySlug(value)).toBe(false);
+      expect(await getPolicy(value)).toBeUndefined();
+      expect(readdir).not.toHaveBeenCalled();
+      expect(readFile).not.toHaveBeenCalled();
+    },
+  );
 });

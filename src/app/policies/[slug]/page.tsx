@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -27,11 +28,6 @@ export async function generateMetadata({
   return { title: policy.title, description: policy.summary };
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-
 export default async function PolicyPage({
   params,
 }: PageProps<"/policies/[slug]">) {
@@ -44,18 +40,19 @@ export default async function PolicyPage({
       <main className="mx-auto w-full max-w-5xl px-6 py-16">
         <Link
           href="/policies"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
         >
-          ← All policies
+          <ArrowLeft className="size-4" aria-hidden />
+          Policies
         </Link>
-        <article className="mt-6">
-          <h1 className="text-3xl font-bold tracking-tight">{policy.title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Updated{" "}
-            <time dateTime={policy.updated}>
-              {dateFormat.format(new Date(policy.updated))}
-            </time>
+        <article className="mt-8">
+          <p className="text-sm text-muted-foreground">
+            {policy.owner} · updated{" "}
+            <time dateTime={policy.updated}>{policy.updated}</time>
           </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">
+            {policy.title}
+          </h1>
           <MarkdownBody source={policy.body} />
         </article>
       </main>

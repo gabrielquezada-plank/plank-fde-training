@@ -57,9 +57,10 @@ describe("RequestDetail", () => {
     });
     const html = await render(request.id);
 
-    expect(html).toMatch(/<button[^>]*value="in_progress"[^>]*>In Progress</);
-    expect(html).toMatch(/<button[^>]*value="done"[^>]*>Done</);
-    expect(html).not.toMatch(/<button[^>]*value="open"/);
+    const labels = [...html.matchAll(/<button[^>]*>([^<]+)</g)].map(
+      ([, label]) => label,
+    );
+    expect(labels).toEqual(["In Progress", "Done"]);
   });
 
   it("throws the 404 not-found interrupt for an unknown id", async () => {
