@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { SiteHeader } from "@/components/site-header";
 
 describe("SiteHeader", () => {
-  it("links to the home page, the request form and settings", () => {
+  it("links to the home page, the request list and settings", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
 
     expect(markup).toContain("WorkBot");
     expect(markup).toContain('href="/"');
-    expect(markup).toContain('href="/requests/new"');
+    expect(markup).toContain('href="/requests"');
     expect(markup).toContain('href="/settings"');
   });
 
@@ -17,7 +17,7 @@ describe("SiteHeader", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
     const links = [...markup.matchAll(/<a [^>]*>/g)]
       .map(([tag]) => tag)
-      .filter((tag) => /href="\/(requests\/new|settings)"/.test(tag));
+      .filter((tag) => /href="\/(requests|settings)"/.test(tag));
 
     expect(links).toHaveLength(2);
     for (const tag of links) {

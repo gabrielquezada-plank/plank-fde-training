@@ -1,0 +1,54 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { RequestTable } from "@/app/requests/_components/request-table";
+import { createRequest } from "@/lib/requests";
+
+// RequestTable is an async Server Component: await it, then render its JSX.
+const render = async () => renderToStaticMarkup(await RequestTable());
+
+beforeEach(() => {
+  delete (globalThis as Record<symbol, unknown>)[
+    Symbol.for("workbot.requests")
+  ];
+});
+
+describe("RequestTable", () => {
+  it("shows an empty state with a link to the form when there are no requests", async () => {
+    const html = await render();
+
+    expect(html).toContain("No requests yet");
+    expect(html).toContain('href="/requests/new"');
+    expect(html).not.toContain("<table");
+  });
+
+  it("lists each request with its title, team, and priority and status badges, newest first", async () => {
+    await createRequest({
+      title: "Renew the parking permits",
+      details: "They expire Friday.",
+      team: "operations",
+      priority: "low",
+    });
+    await createRequest({
+      title: "Refund a duplicate invoice",
+      details: "Charged twice.",
+      team: "finance",
+      priority: "high",
+    });
+    const html = await render();
+
+    expect(html).toContain("<table");
+    for (const header of ["Request", "Team", "Priority", "Status"]) {
+      expect(html).toMatch(new RegExp(`<th[^>]*>${header}</th>`));
+    }
+    expect(html.indexOf("Refund a duplicate invoice")).toBeLessThan(
+      html.indexOf("Renew the parking permits"),
+    );
+    expect(html).toContain(">Finance<");
+    expect(html).toContain(">Operations<");
+    expect(html).toMatch(/data-slot="badge"[^>]*>High</);
+    expect(html).toMatch(/data-slot="badge"[^>]*>Low</);
+    expect(html.match(/data-slot="badge"[^>]*>Open</g)).toHaveLength(2);
+    expect(html).not.toContain("No requests yet");
+  });
+});
