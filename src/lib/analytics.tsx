@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { Suspense } from "react";
@@ -52,6 +53,11 @@ export async function track(
 }
 
 async function SendEvent(props: { event: string; properties?: Properties }) {
+  // With analytics off the page stays fully prerendered.
+  if (!POSTHOG_KEY) return null;
+  // A page view belongs to a request, never to the prerendered shell. io()
+  // suspends during prerendering, so nothing below runs until a visit.
+  await io();
   await track(props.event, props.properties);
   return null;
 }
