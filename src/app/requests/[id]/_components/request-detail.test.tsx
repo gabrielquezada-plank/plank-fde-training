@@ -49,6 +49,19 @@ describe("RequestDetail", () => {
     expect(html).toMatch(/data-slot="badge"[^>]*>Open</);
   });
 
+  it("shows a status button for each status other than the current one", async () => {
+    const request = await createRequest({
+      title: "Order new chairs",
+      details: "Six of them.",
+      team: "operations",
+    });
+    const html = await render(request.id);
+
+    expect(html).toMatch(/<button[^>]*value="in_progress"[^>]*>In Progress</);
+    expect(html).toMatch(/<button[^>]*value="done"[^>]*>Done</);
+    expect(html).not.toMatch(/<button[^>]*value="open"/);
+  });
+
   it("throws the 404 not-found interrupt for an unknown id", async () => {
     await expect(render("not-a-request")).rejects.toMatchObject({
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
 import { getRequest, TEAM_LABELS } from "@/lib/requests";
@@ -31,6 +32,9 @@ export async function RequestDetail({ id }: { id: string }) {
         </time>
       </p>
       <p className="mt-8 max-w-prose whitespace-pre-wrap">{request.details}</p>
+      <div className="mt-8">
+        <StatusButtons id={request.id} status={request.status} />
+      </div>
     </article>
   );
 }
