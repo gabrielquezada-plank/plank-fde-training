@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { RequestFilters } from "@/app/requests/_components/request-filters";
 import { RequestList } from "@/app/requests/_components/request-list";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description: "Every request filed in WorkBot, newest first.",
 };
 
-export default function RequestsPage() {
+export default function RequestsPage({ searchParams }: PageProps<"/requests">) {
   return (
     <>
       <SiteHeader />
@@ -22,14 +23,15 @@ export default function RequestsPage() {
             New request
           </Link>
         </div>
-        <div className="mt-8">
-          {/* The list renders on each request; the fallback is in the static shell. */}
+        <div className="mt-8 flex flex-col gap-6">
+          {/* The filters and list render on each request; the fallback is in the static shell. */}
           <Suspense
             fallback={
               <p className="text-sm text-muted-foreground">Loading requests…</p>
             }
           >
-            <RequestList />
+            <RequestFilters searchParams={searchParams} />
+            <RequestList searchParams={searchParams} />
           </Suspense>
         </div>
       </main>
