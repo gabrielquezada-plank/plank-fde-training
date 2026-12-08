@@ -1,30 +1,40 @@
 import { notFound } from "next/navigation";
 
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
-import { statusBadge } from "@/components/request-table";
+import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
-import { getRequest, STATUS_LABELS } from "@/lib/requests";
+import { getRequest, TEAM_LABELS } from "@/lib/requests";
 
-/**
- * The minimum detail page WB-13 needs: the title, the status badge and the
- * status buttons. The full detail page arrives separately.
- */
+// UTC so the server renders the same text wherever it runs.
+const fullTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "full",
+  timeStyle: "long",
+  timeZone: "UTC",
+});
+
+/** One request in full. An unknown id renders the not-found page. */
 export async function RequestDetail({ id }: { id: string }) {
   const request = await getRequest(id);
   if (!request) notFound();
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">{request.title}</h1>
-        <Badge variant={statusBadge[request.status]}>
-          {STATUS_LABELS[request.status]}
-        </Badge>
+    <article>
+      <h1 className="text-3xl font-bold tracking-tight">{request.title}</h1>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Badge variant="outline">{TEAM_LABELS[request.team]}</Badge>
+        <PriorityBadge priority={request.priority} />
+        <StatusBadge status={request.status} />
       </div>
-      <p className="mt-4 whitespace-pre-wrap">{request.details}</p>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Created{" "}
+        <time dateTime={request.createdAt}>
+          {fullTime.format(new Date(request.createdAt))}
+        </time>
+      </p>
+      <p className="mt-8 max-w-prose whitespace-pre-wrap">{request.details}</p>
       <div className="mt-8">
         <StatusButtons id={request.id} status={request.status} />
       </div>
-    </>
+    </article>
   );
 }

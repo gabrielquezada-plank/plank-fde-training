@@ -1,4 +1,6 @@
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+
+import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import {
   Table,
   TableBody,
@@ -7,25 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  PRIORITY_LABELS,
-  STATUS_LABELS,
-  TEAM_LABELS,
-  type WorkRequest,
-} from "@/lib/requests";
-
-/** Badge variant for each priority and status, shared with the detail page. */
-export const priorityBadge = {
-  low: "outline",
-  normal: "secondary",
-  high: "destructive",
-} as const satisfies Record<WorkRequest["priority"], string>;
-
-export const statusBadge = {
-  open: "default",
-  in_progress: "secondary",
-  done: "outline",
-} as const satisfies Record<WorkRequest["status"], string>;
+import { TEAM_LABELS, type WorkRequest } from "@/lib/requests";
 
 /** A table of requests with title, team, and priority and status badges. */
 export function RequestTable({ requests }: { requests: WorkRequest[] }) {
@@ -42,17 +26,20 @@ export function RequestTable({ requests }: { requests: WorkRequest[] }) {
       <TableBody>
         {requests.map((request) => (
           <TableRow key={request.id}>
-            <TableCell>{request.title}</TableCell>
+            <TableCell>
+              <Link
+                href={`/requests/${request.id}`}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {request.title}
+              </Link>
+            </TableCell>
             <TableCell>{TEAM_LABELS[request.team]}</TableCell>
             <TableCell>
-              <Badge variant={priorityBadge[request.priority]}>
-                {PRIORITY_LABELS[request.priority]}
-              </Badge>
+              <PriorityBadge priority={request.priority} />
             </TableCell>
             <TableCell>
-              <Badge variant={statusBadge[request.status]}>
-                {STATUS_LABELS[request.status]}
-              </Badge>
+              <StatusBadge status={request.status} />
             </TableCell>
           </TableRow>
         ))}
