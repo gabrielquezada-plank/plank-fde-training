@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The public site has its own ESLint config and checks.
+    "site/**",
   ]),
 ]);
 
