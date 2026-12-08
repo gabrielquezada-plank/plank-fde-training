@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { RequestTable } from "@/app/requests/_components/request-table";
+import { RequestList } from "@/app/requests/_components/request-list";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -17,7 +17,7 @@ export default function RequestsPage() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl px-6 py-16">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight">Requests</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Requests</h1>
           <Link href="/requests/new" className={buttonVariants()}>
             New request
           </Link>
@@ -29,7 +29,7 @@ export default function RequestsPage() {
               <p className="text-sm text-muted-foreground">Loading requests…</p>
             }
           >
-            <RequestTable />
+            <RequestList />
           </Suspense>
         </div>
       </main>

@@ -16,6 +16,9 @@ export function AdminNav() {
 
   return (
     <nav aria-label="Admin" className="flex flex-col gap-1">
+      <p className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        Admin
+      </p>
       {links.map((link) => {
         const current = link.segment === segment;
         return (
@@ -24,8 +27,8 @@ export function AdminNav() {
             href={link.href}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-              current && "bg-muted font-medium text-foreground",
+              "-mx-3 rounded-lg px-3 py-2 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              current && "bg-muted text-foreground",
             )}
           >
             {link.label}

@@ -11,16 +11,16 @@ const navLink = cn(
 export function SiteHeader() {
   return (
     <header className="border-b">
-      <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
-        <Link href="/" className="font-semibold tracking-tight">
+      <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-6">
+        <Link href="/" className="text-lg font-bold tracking-tight">
           WorkBot
         </Link>
         <nav className="flex items-center gap-1">
           <Link href="/requests" className={navLink}>
             Requests
           </Link>
-          <Link href="/admin/settings" className={navLink}>
-            Settings
+          <Link href="/admin" className={navLink}>
+            Admin
           </Link>
         </nav>
       </div>

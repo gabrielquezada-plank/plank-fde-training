@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { RequestTable } from "@/app/requests/_components/request-table";
+import { RequestList } from "@/app/requests/_components/request-list";
 import { createRequest } from "@/lib/requests";
 
-// RequestTable is an async Server Component: await it, then render its JSX.
-const render = async () => renderToStaticMarkup(await RequestTable());
+// RequestList is an async Server Component: await it, then render its JSX.
+const render = async () => renderToStaticMarkup(await RequestList());
 
 beforeEach(() => {
   delete (globalThis as Record<symbol, unknown>)[
@@ -13,7 +13,7 @@ beforeEach(() => {
   ];
 });
 
-describe("RequestTable", () => {
+describe("RequestList", () => {
   it("shows an empty state with a link to the form when there are no requests", async () => {
     const html = await render();
 

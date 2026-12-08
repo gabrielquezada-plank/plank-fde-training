@@ -16,9 +16,10 @@ beforeEach(() => {
 });
 
 describe("AdminNav", () => {
-  it("links to Overview and Settings", () => {
+  it("links to Overview and Settings under an Admin label", () => {
     const html = renderToStaticMarkup(<AdminNav />);
 
+    expect(html).toMatch(/<p[^>]*uppercase[^>]*>Admin<\/p>/);
     expect(html).toMatch(/href="\/admin"[^>]*>Overview</);
     expect(html).toMatch(/href="\/admin\/settings"[^>]*>Settings</);
   });
