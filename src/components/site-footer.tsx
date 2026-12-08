@@ -8,7 +8,7 @@ export function SiteFooter() {
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>WorkBot</p>
         <p>
-          <Link href="/settings" className="hover:text-foreground">
+          <Link href="/admin/settings" className="hover:text-foreground">
             {environment} · <span className="font-mono">{commit}</span>
           </Link>
         </p>
