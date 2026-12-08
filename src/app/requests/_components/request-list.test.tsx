@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { RequestList } from "@/app/requests/_components/request-list";
 import { createRequest } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 // RequestList is an async Server Component: await it, then render its JSX.
 const render = async () => renderToStaticMarkup(await RequestList());
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("RequestList", () => {

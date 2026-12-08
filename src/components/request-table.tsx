@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { TEAM_LABELS, type WorkRequest } from "@/lib/requests";
+import { TEAM_LABELS, type WorkRequest } from "@/lib/request-model";
 
 /** A table of requests with title, team, and priority and status badges. */
 export function RequestTable({ requests }: { requests: WorkRequest[] }) {

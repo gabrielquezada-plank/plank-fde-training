@@ -6,9 +6,9 @@ import { hasRequest } from "@/lib/requests";
 // Checking the id here, before rendering starts, lets an unknown id answer 404.
 export const config = { matcher: "/requests/:id" };
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const id = request.nextUrl.pathname.split("/")[2];
-  if (id === "new" || hasRequest(id)) return NextResponse.next();
+  if (id === "new" || (await hasRequest(id))) return NextResponse.next();
   return NextResponse.rewrite(new URL("/_not-found", request.url), {
     status: 404,
   });

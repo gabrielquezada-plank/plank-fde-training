@@ -5,14 +5,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createRequest } from "@/lib/requests";
 import { config, proxy } from "@/proxy";
 import nextConfig from "../next.config";
+import { query } from "@/lib/db";
 
 const visit = (path: string) =>
   proxy(new NextRequest(new URL(path, "http://localhost")));
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("proxy", () => {
@@ -25,8 +24,9 @@ describe("proxy", () => {
     expect(matches("/admin")).toBe(false);
   });
 
-  it("answers an unknown id with a 404 status", () => {
-    expect(visit("/requests/not-a-request").status).toBe(404);
+  it("answers an unknown id with a 404 status", async () => {
+    expect((await visit("/requests/not-a-request")).status).toBe(404);
+    expect((await visit(`/requests/${crypto.randomUUID()}`)).status).toBe(404);
   });
 
   it("lets a known id and /requests/new through", async () => {
@@ -36,7 +36,7 @@ describe("proxy", () => {
       team: "support",
     });
     for (const path of [`/requests/${request.id}`, "/requests/new"]) {
-      const response = visit(path);
+      const response = await visit(path);
       expect(response.status).toBe(200);
       expect(response.headers.get("x-middleware-next")).toBe("1");
     }

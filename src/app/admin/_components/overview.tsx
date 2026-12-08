@@ -3,7 +3,8 @@ import Link from "next/link";
 import { RequestTable } from "@/components/request-table";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listRequests, STATUS_LABELS, STATUSES } from "@/lib/requests";
+import { STATUS_LABELS, STATUSES } from "@/lib/request-model";
+import { listRequests } from "@/lib/requests";
 
 const LATEST = 5;
 

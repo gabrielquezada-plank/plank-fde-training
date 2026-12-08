@@ -26,3 +26,21 @@ export const VERCEL_ENV = readVercelEnv();
 
 /** Full SHA of the deployed commit, set by Vercel; undefined on your machine. */
 export const VERCEL_GIT_COMMIT_SHA = readOptional("VERCEL_GIT_COMMIT_SHA");
+
+function readDatabaseUrl(): string | undefined {
+  const value = readOptional("DATABASE_URL");
+  if (value === undefined) return undefined;
+  if (!/^(postgres|postgresql):\/\//.test(value) && value !== "memory://") {
+    throw new Error(
+      'DATABASE_URL must start with postgres:// or postgresql://, or be "memory://"',
+    );
+  }
+  return value;
+}
+
+/**
+ * Where requests are stored. A postgres:// URL connects to that server;
+ * memory:// holds an embedded database in memory, for tests; unset opens an
+ * embedded database in .data/pg.
+ */
+export const DATABASE_URL = readDatabaseUrl();

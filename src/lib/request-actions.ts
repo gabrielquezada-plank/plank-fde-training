@@ -4,12 +4,8 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
-import {
-  createRequest,
-  RequestInput,
-  RequestStatus,
-  setRequestStatus,
-} from "@/lib/requests";
+import { RequestInput, RequestStatus } from "@/lib/request-model";
+import { createRequest, updateRequest } from "@/lib/requests";
 
 type Field = "title" | "details" | "team" | "priority";
 
@@ -60,7 +56,7 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
     throw new Error("Invalid status.");
   }
 
-  const updated = await setRequestStatus(id, parsed.data);
+  const updated = await updateRequest(id, parsed.data);
   if (!updated) notFound();
 
   refresh();

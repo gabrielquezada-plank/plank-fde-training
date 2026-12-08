@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
 import { setStatus } from "@/lib/request-actions";
-import { STATUSES } from "@/lib/requests";
+import { STATUSES } from "@/lib/request-model";
 
 // Record what each button's action is called with instead of changing data.
 vi.mock("@/lib/request-actions", () => ({ setStatus: vi.fn() }));

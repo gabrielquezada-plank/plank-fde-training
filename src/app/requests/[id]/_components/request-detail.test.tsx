@@ -3,15 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { createRequest } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 // RequestDetail is an async Server Component: await it, then render its JSX.
 const render = async (id: string) =>
   renderToStaticMarkup(await RequestDetail({ id }));
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("RequestDetail", () => {

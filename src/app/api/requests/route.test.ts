@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { GET, POST } from "@/app/api/requests/route";
 import { GetResponse, PostResponse } from "@/app/api/requests/types";
+import { query } from "@/lib/db";
 
 const url = "http://localhost/api/requests";
 const post = (body: string) =>
@@ -18,10 +19,8 @@ const ErrorResponse = z.object({
   issues: z.array(z.object({ message: z.string() })).nonempty(),
 });
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("/api/requests", () => {

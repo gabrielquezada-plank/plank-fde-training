@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Overview } from "@/app/admin/_components/overview";
-import { createRequest, listRequests } from "@/lib/requests";
+import { createRequest, updateRequest } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 // Overview is an async Server Component: await it, then render its JSX.
 const render = async () => renderToStaticMarkup(await Overview());
@@ -14,10 +15,8 @@ const count = (html: string, label: string) =>
 const file = (title: string) =>
   createRequest({ title, details: "Details.", team: "support" });
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("Overview", () => {
@@ -33,11 +32,8 @@ describe("Overview", () => {
 
   it("counts the requests in each status", async () => {
     await file("One");
-    await file("Two");
-    // Status changes arrive in WB-13. listRequests copies the list but not
-    // the requests in it, so this updates the stored request.
-    const [latest] = await listRequests();
-    latest.status = "done";
+    const latest = await file("Three");
+    await updateRequest(latest.id, "done");
     const html = await render();
 
     expect(count(html, "Open")).toBe("1");

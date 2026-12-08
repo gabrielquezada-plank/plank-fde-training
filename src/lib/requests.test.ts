@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { ZodError } from "zod";
 
+import { RequestInput, WorkRequest } from "@/lib/request-model";
 import {
   createRequest,
   getRequest,
   hasRequest,
   listRequests,
-  RequestInput,
-  WorkRequest,
+  updateRequest,
 } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 const valid = {
   title: "New starter laptop",
@@ -17,10 +18,8 @@ const valid = {
   priority: "high",
 } as const;
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("RequestInput", () => {
@@ -88,11 +87,23 @@ describe("listRequests", () => {
     expect(await listRequests()).toEqual([second, first]);
   });
 
-  it("shares one list through globalThis across module instances", async () => {
+  it("shares one database through globalThis across module instances", async () => {
     const created = await createRequest(valid);
     vi.resetModules();
     const fresh = await import("@/lib/requests");
     expect(await fresh.listRequests()).toEqual([created]);
+  });
+
+  it("orders requests filed in the same instant by when they were filed", async () => {
+    for (let n = 1; n <= 5; n++)
+      await createRequest({ ...valid, title: `${n}` });
+    expect((await listRequests()).map((r) => r.title)).toEqual([
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+    ]);
   });
 });
 
@@ -100,8 +111,33 @@ describe("getRequest and hasRequest", () => {
   it("find a stored request by id and miss an unknown one", async () => {
     const created = await createRequest(valid);
     expect(await getRequest(created.id)).toEqual(created);
-    expect(hasRequest(created.id)).toBe(true);
+    expect(await hasRequest(created.id)).toBe(true);
+    const unknown = crypto.randomUUID();
+    expect(await getRequest(unknown)).toBeUndefined();
+    expect(await hasRequest(unknown)).toBe(false);
+  });
+
+  it("answer an id that isn't a UUID as not found", async () => {
     expect(await getRequest("not-a-request")).toBeUndefined();
-    expect(hasRequest("not-a-request")).toBe(false);
+    expect(await hasRequest("not-a-request")).toBe(false);
+    expect(await updateRequest("not-a-request", "done")).toBeUndefined();
+  });
+});
+
+describe("updateRequest", () => {
+  it("sets the status and returns the stored request", async () => {
+    const created = await createRequest(valid);
+    const updated = await updateRequest(created.id, "in_progress");
+    expect(updated).toEqual({ ...created, status: "in_progress" });
+    expect(await getRequest(created.id)).toEqual(updated);
+  });
+
+  it("returns undefined for an unknown id and rejects an invalid status", async () => {
+    expect(await updateRequest(crypto.randomUUID(), "done")).toBeUndefined();
+    const created = await createRequest(valid);
+    await expect(
+      updateRequest(created.id, "archived" as never),
+    ).rejects.toThrow(ZodError);
+    expect((await getRequest(created.id))?.status).toBe("open");
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { RequestInput, WorkRequest } from "@/lib/requests";
+import { RequestInput, WorkRequest } from "@/lib/request-model";
 
 /** GET /api/requests: every request, newest first. */
 export const GetResponse = z.object({ requests: z.array(WorkRequest) });

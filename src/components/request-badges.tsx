@@ -3,7 +3,7 @@ import {
   PRIORITY_LABELS,
   STATUS_LABELS,
   type WorkRequest,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 const priorityVariant = {
   low: "outline",
