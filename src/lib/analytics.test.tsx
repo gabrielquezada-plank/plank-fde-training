@@ -7,6 +7,7 @@ const env = vi.hoisted(() => ({
 const visitor = vi.hoisted(() => ({
   value: "visitor-1" as string | undefined,
 }));
+const method = vi.hoisted(() => ({ value: "GET" as string | undefined }));
 
 vi.mock("@/lib/env", () => env);
 vi.mock("next/headers", () => ({
@@ -15,6 +16,10 @@ vi.mock("next/headers", () => ({
       name === "visitor" && visitor.value
         ? { value: visitor.value }
         : undefined,
+  })),
+  headers: vi.fn(async () => ({
+    get: (name: string) =>
+      name === "x-workbot-method" ? (method.value ?? null) : null,
   })),
 }));
 // after() runs its callback once the response is sent; here, straight away.
@@ -31,6 +36,7 @@ const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
 beforeEach(() => {
   env.POSTHOG_KEY = "phc_test";
   visitor.value = "visitor-1";
+  method.value = "GET";
   pending.length = 0;
   fetchMock.mockClear();
   vi.mocked(cookies).mockClear();
@@ -84,6 +90,28 @@ describe("track", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await track("request_viewed");
     await expect(Promise.all(pending)).resolves.toBeDefined();
+  });
+});
+
+describe("track for a page view", () => {
+  it("sends on a visit", async () => {
+    await track("request_viewed", {}, { pageView: true });
+    await Promise.all(pending);
+    expect(sent().map((e) => e.body.event)).toEqual(["request_viewed"]);
+  });
+
+  it("skips the re-render that answers a Server Action", async () => {
+    method.value = "POST";
+    await track("request_viewed", {}, { pageView: true });
+    expect(pending).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still sends other events during a Server Action", async () => {
+    method.value = "POST";
+    await track("request_status_changed");
+    await Promise.all(pending);
+    expect(sent().map((e) => e.body.event)).toEqual(["request_status_changed"]);
   });
 });
 

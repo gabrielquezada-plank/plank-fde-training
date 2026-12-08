@@ -50,6 +50,25 @@ describe("proxy", () => {
     );
   });
 
+  it("tells the page the request's method, overwriting a client's value", async () => {
+    const get = await proxy(
+      new NextRequest(new URL("/requests", "http://localhost"), {
+        headers: { "x-workbot-method": "POST" },
+      }),
+    );
+    expect(get.headers.get("x-middleware-request-x-workbot-method")).toBe(
+      "GET",
+    );
+    const post = await proxy(
+      new NextRequest(new URL("/requests", "http://localhost"), {
+        method: "POST",
+      }),
+    );
+    expect(post.headers.get("x-middleware-request-x-workbot-method")).toBe(
+      "POST",
+    );
+  });
+
   it("keeps a returning visitor's cookie", async () => {
     const request = new NextRequest(new URL("/requests", "http://localhost"));
     request.cookies.set("visitor", "returning-visitor");

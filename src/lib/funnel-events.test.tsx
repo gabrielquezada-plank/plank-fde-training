@@ -62,11 +62,11 @@ describe("the intake funnel", () => {
       team: "support",
     });
     await RequestDetail({ id: request.id });
-    expect(track).toHaveBeenCalledExactlyOnceWith("request_viewed", {
-      requestId: request.id,
-      team: "support",
-      status: "open",
-    });
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      "request_viewed",
+      { requestId: request.id, team: "support", status: "open" },
+      { pageView: true },
+    );
   });
 
   it("changing the status sends request_status_changed", async () => {
@@ -80,6 +80,7 @@ describe("the intake funnel", () => {
       requestId: request.id,
       team: "finance",
       status: "done",
+      previousStatus: "open",
     });
   });
 
