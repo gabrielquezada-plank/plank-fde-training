@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { setStatus } from "@/lib/request-actions";
-import { STATUS_LABELS, STATUSES, type WorkRequest } from "@/lib/requests";
+import { STATUS_LABELS, STATUSES, type WorkRequest } from "@/lib/request-model";
 
 /**
  * One button for each status other than the current one. They share one form,

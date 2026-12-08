@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { setStatus, submitRequest } from "@/lib/request-actions";
 import { createRequest, getRequest, listRequests } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 // refresh() only works inside a real Server Action; record the call instead.
 vi.mock("next/cache", async (original) => ({
@@ -25,11 +26,9 @@ const valid = {
   priority: "low",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.mocked(refresh).mockClear();
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+  await query("delete from requests");
 });
 
 describe("submitRequest", () => {

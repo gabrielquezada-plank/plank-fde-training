@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
-import { getRequest, TEAM_LABELS } from "@/lib/requests";
+import { TEAM_LABELS } from "@/lib/request-model";
+import { getRequest } from "@/lib/requests";
 
 // UTC so the server renders the same text wherever it runs.
 const fullTime = new Intl.DateTimeFormat("en-US", {

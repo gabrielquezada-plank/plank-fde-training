@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { RequestFilters } from "@/app/requests/_components/request-filters";
 import { RequestList } from "@/app/requests/_components/request-list";
 import type { SearchParams } from "@/lib/request-filters";
-import { createRequest, setRequestStatus } from "@/lib/requests";
+import { createRequest, updateRequest } from "@/lib/requests";
+import { query } from "@/lib/db";
 
 // Both are async Server Components: await them, then render their JSX.
 const renderFilters = async (query: SearchParams = {}) =>
@@ -28,10 +29,8 @@ const active = (html: string) =>
     ([, text]) => text,
   );
 
-beforeEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[
-    Symbol.for("workbot.requests")
-  ];
+beforeEach(async () => {
+  await query("delete from requests");
 });
 
 describe("RequestFilters", () => {
@@ -108,7 +107,7 @@ describe("RequestList with filters", () => {
       details: "Two standing desks.",
       team: "finance",
     });
-    await setRequestStatus(request.id, "done");
+    await updateRequest(request.id, "done");
     const html = await renderList({ team: "finance", status: "done" });
 
     expect(html).toMatch(

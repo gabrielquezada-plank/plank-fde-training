@@ -1,105 +1,73 @@
 import { io } from "next/cache";
 import { z } from "zod";
 
-export const TEAMS = ["operations", "support", "finance"] as const;
-export const PRIORITIES = ["low", "normal", "high"] as const;
-export const STATUSES = ["open", "in_progress", "done"] as const;
+import { query } from "@/lib/db";
+import { RequestInput, RequestStatus, WorkRequest } from "@/lib/request-model";
 
-/** How each stored value reads on screen. */
-export const TEAM_LABELS: Record<(typeof TEAMS)[number], string> = {
-  operations: "Operations",
-  support: "Support",
-  finance: "Finance",
-};
-export const PRIORITY_LABELS: Record<(typeof PRIORITIES)[number], string> = {
-  low: "Low",
-  normal: "Normal",
-  high: "High",
-};
-export const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
-  open: "Open",
-  in_progress: "In Progress",
-  done: "Done",
-};
+// The columns every query returns, named the way WorkRequest expects them.
+const COLUMNS = `id, title, details, team, priority, status,
+  created_at as "createdAt"`;
 
-/**
- * What someone submits: the form parses FormData with it and the API parses
- * JSON with it, so both reject the same input with the same messages.
- */
-export const RequestInput = z.object({
-  title: z.string().trim().min(1, "Enter a title."),
-  details: z.string().trim().min(1, "Add some details."),
-  team: z.enum(TEAMS, "Choose a team."),
-  priority: z.enum(PRIORITIES, "Choose a priority.").default("normal"),
-});
-export type RequestInput = z.input<typeof RequestInput>;
+/** Whether a value is a UUID. Anything else can't be a request id. */
+const isId = (id: string) => z.uuid().safeParse(id).success;
 
-/** A request's status; the status buttons submit one of these. */
-export const RequestStatus = z.enum(STATUSES, "Choose a valid status.");
-export type RequestStatus = z.infer<typeof RequestStatus>;
+const parse = (rows: unknown[]) => rows.map((row) => WorkRequest.parse(row));
 
-/** A stored request: the input plus what WorkBot fills in. */
-export const WorkRequest = RequestInput.extend({
-  id: z.uuid(),
-  status: RequestStatus,
-  createdAt: z.iso.datetime(),
-});
-export type WorkRequest = z.infer<typeof WorkRequest>;
-
-// Next.js bundles each route on its own, so a module-level array would give
-// every route its own list. globalThis holds one list per server process; it
-// is lost on restart and not shared between instances.
-const STORE = Symbol.for("workbot.requests");
-type Store = typeof globalThis & { [STORE]?: WorkRequest[] };
-
-function store(): WorkRequest[] {
-  const g = globalThis as Store;
-  g[STORE] ??= [];
-  return g[STORE];
-}
-
-/** Validates the input, fills in the defaults and stores the request. */
+/** Validates the input, stores the request and returns it as stored. */
 export async function createRequest(input: RequestInput): Promise<WorkRequest> {
-  const fields = RequestInput.parse(input);
-  const request: WorkRequest = {
-    ...fields,
-    id: crypto.randomUUID(),
-    status: "open",
-    createdAt: new Date().toISOString(),
-  };
-  store().unshift(request);
-  return request;
+  const { title, details, team, priority } = RequestInput.parse(input);
+  const rows = await query(
+    `insert into requests (title, details, team, priority)
+     values ($1, $2, $3, $4)
+     returning ${COLUMNS}`,
+    [title, details, team, priority],
+  );
+  return parse(rows)[0];
 }
 
 /** Every request, newest first. Runs at request time, never in the static shell. */
 export async function listRequests(): Promise<WorkRequest[]> {
   await io();
-  return [...store()];
+  return parse(
+    await query(
+      `select ${COLUMNS} from requests order by created_at desc, seq desc`,
+    ),
+  );
 }
 
-/** Whether a request with this id is stored. Proxy calls it before rendering. */
-export function hasRequest(id: string): boolean {
-  return store().some((request) => request.id === id);
+/**
+ * Whether a request with this id exists. Proxy calls it before rendering.
+ * A value that isn't a UUID is not found, without a query.
+ */
+export async function hasRequest(id: string): Promise<boolean> {
+  if (!isId(id)) return false;
+  const rows = await query("select 1 from requests where id = $1", [id]);
+  return rows.length > 0;
 }
 
 /** One request by id, or undefined when there is none. Runs at request time. */
 export async function getRequest(id: string): Promise<WorkRequest | undefined> {
   await io();
-  const request = store().find((r) => r.id === id);
-  return request && { ...request };
+  if (!isId(id)) return undefined;
+  const rows = await query(`select ${COLUMNS} from requests where id = $1`, [
+    id,
+  ]);
+  return parse(rows)[0];
 }
 
 /**
  * Sets a request's status. Returns the updated request, or undefined when no
- * request has that id. An invalid status throws.
+ * request has that id. An invalid status throws before the query runs.
  */
-export async function setRequestStatus(
+export async function updateRequest(
   id: string,
   status: RequestStatus,
 ): Promise<WorkRequest | undefined> {
   const next = RequestStatus.parse(status);
-  const request = store().find((r) => r.id === id);
-  if (!request) return undefined;
-  request.status = next;
-  return { ...request };
+  if (!isId(id)) return undefined;
+  const rows = await query(
+    `update requests set status = $2 where id = $1 returning ${COLUMNS}`,
+    [id, next],
+  );
+  return parse(rows)[0];
 }

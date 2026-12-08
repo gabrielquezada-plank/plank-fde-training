@@ -45,3 +45,6 @@ next-env.d.ts
 dist/
 *.log
 .turbo/
+
+# embedded database (PGlite) when DATABASE_URL is unset
+/.data/

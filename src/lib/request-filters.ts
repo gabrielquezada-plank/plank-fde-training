@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { STATUSES, TEAMS, type WorkRequest } from "@/lib/requests";
+import { STATUSES, TEAMS, type WorkRequest } from "@/lib/request-model";
 
 /**
  * The /requests query string. An unknown, repeated or missing value parses

@@ -7,7 +7,12 @@ import {
   type RequestFilters as Filters,
   type SearchParams,
 } from "@/lib/request-filters";
-import { STATUS_LABELS, STATUSES, TEAM_LABELS, TEAMS } from "@/lib/requests";
+import {
+  STATUS_LABELS,
+  STATUSES,
+  TEAM_LABELS,
+  TEAMS,
+} from "@/lib/request-model";
 
 type Option<K extends keyof Filters> = {
   label: string;

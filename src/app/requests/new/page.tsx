@@ -7,7 +7,7 @@ import {
   PRIORITY_LABELS,
   TEAM_LABELS,
   TEAMS,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 export const metadata: Metadata = {
   title: "New request",
