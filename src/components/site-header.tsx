@@ -1,6 +1,12 @@
+import { cn } from "cn";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
+
+const navLink = cn(
+  buttonVariants({ variant: "ghost", size: "sm" }),
+  "font-semibold",
+);
 
 export function SiteHeader() {
   return (
@@ -9,12 +15,14 @@ export function SiteHeader() {
         <Link href="/" className="font-semibold tracking-tight">
           WorkBot
         </Link>
-        <Link
-          href="/settings"
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
-        >
-          Settings
-        </Link>
+        <nav className="flex items-center gap-1">
+          <Link href="/requests/new" className={navLink}>
+            Requests
+          </Link>
+          <Link href="/settings" className={navLink}>
+            Settings
+          </Link>
+        </nav>
       </div>
     </header>
   );
