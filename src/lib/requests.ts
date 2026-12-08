@@ -16,6 +16,11 @@ export const PRIORITY_LABELS: Record<(typeof PRIORITIES)[number], string> = {
   normal: "Normal",
   high: "High",
 };
+export const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
+  open: "Open",
+  in_progress: "In Progress",
+  done: "Done",
+};
 
 /**
  * What someone submits: the form parses FormData with it and the API parses
