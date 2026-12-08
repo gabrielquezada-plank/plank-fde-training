@@ -18,7 +18,10 @@ export default function Home() {
           forward without someone chasing it.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href="/settings" className={buttonVariants({ size: "lg" })}>
+          <Link
+            href="/admin/settings"
+            className={buttonVariants({ size: "lg" })}
+          >
             View settings
           </Link>
           <a

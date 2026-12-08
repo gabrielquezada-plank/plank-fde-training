@@ -23,7 +23,7 @@ const environmentBadge = {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
+    <>
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <Card className="mt-6">
         <CardHeader>
@@ -45,6 +45,6 @@ export default function SettingsPage() {
           </dl>
         </CardContent>
       </Card>
-    </main>
+    </>
   );
 }
