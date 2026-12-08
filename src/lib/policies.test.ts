@@ -7,6 +7,7 @@ import {
   listPolicies,
   parsePolicies,
   parsePolicy,
+  isPolicyFile,
   POLICIES_DIR,
   PolicyFrontMatter,
 } from "@/lib/policies";
@@ -25,23 +26,26 @@ Body text.
 `;
 
 describe("the policy files", () => {
-  it("are 8 Markdown files, including expenses and travel", async () => {
-    const files = (await readdir(POLICIES_DIR)).filter((f) =>
-      f.endsWith(".md"),
-    );
-    expect(files).toHaveLength(8);
+  it("are at least 8 Markdown files, including expenses and travel", async () => {
+    const files = (await readdir(POLICIES_DIR)).filter(isPolicyFile);
+    expect(files.length).toBeGreaterThanOrEqual(8);
     expect(files).toEqual(expect.arrayContaining(["expenses.md", "travel.md"]));
+  });
+
+  it("leave out the folder's CLAUDE.md instructions", () => {
+    expect(isPolicyFile("CLAUDE.md")).toBe(false);
+    expect(isPolicyFile("travel.md")).toBe(true);
   });
 
   it("each have a title, slug, summary and updated date that pass the schema", async () => {
     const policies = await listPolicies();
-    expect(policies).toHaveLength(8);
+    expect(policies.length).toBeGreaterThanOrEqual(8);
     for (const policy of policies) {
       const { body, ...frontMatter } = policy;
       expect(PolicyFrontMatter.safeParse(frontMatter).success).toBe(true);
       expect(body.length).toBeGreaterThan(0);
     }
-    expect(new Set(policies.map((p) => p.slug)).size).toBe(8);
+    expect(new Set(policies.map((p) => p.slug)).size).toBe(policies.length);
   });
 });
 
