@@ -90,14 +90,17 @@ export function parsePolicies(
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
+/** Whether a file in content/policies is a policy. CLAUDE.md holds instructions. */
+export function isPolicyFile(name: string): boolean {
+  return name.endsWith(".md") && name !== "CLAUDE.md";
+}
+
 /** Every policy in content/policies, sorted by title. Throws if any file is invalid. */
 export async function listPolicies(): Promise<Policy[]> {
   "use cache";
   // The files only change with a deploy.
   cacheLife("max");
-  const names = (await readdir(POLICIES_DIR)).filter((name) =>
-    name.endsWith(".md"),
-  );
+  const names = (await readdir(POLICIES_DIR)).filter(isPolicyFile);
   const files = await Promise.all(
     names.map(async (name) => ({
       name,
