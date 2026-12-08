@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function AdminPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Requests by status, and the latest ones filed.
       </p>

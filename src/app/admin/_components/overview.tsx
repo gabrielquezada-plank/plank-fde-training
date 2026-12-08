@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { RequestTable } from "@/components/request-table";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listRequests, STATUS_LABELS, STATUSES } from "@/lib/requests";
 
@@ -15,7 +18,7 @@ export async function Overview() {
         {STATUSES.map((status) => (
           <Card key={status}>
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-muted-foreground">
+              <CardTitle className="text-base font-semibold text-muted-foreground">
                 {STATUS_LABELS[status]}
               </CardTitle>
             </CardHeader>
@@ -28,9 +31,19 @@ export async function Overview() {
         ))}
       </div>
 
-      <h2 className="mt-10 text-lg font-semibold tracking-tight">
-        Latest requests
-      </h2>
+      <div className="mt-10 flex items-center justify-between gap-4">
+        <h2 className="text-xl font-bold tracking-tight">Latest requests</h2>
+        <Link
+          href="/requests"
+          className={buttonVariants({
+            variant: "ghost",
+            size: "sm",
+            className: "font-semibold",
+          })}
+        >
+          All requests
+        </Link>
+      </div>
       <div className="mt-4">
         {latest.length > 0 ? (
           <RequestTable requests={latest} />

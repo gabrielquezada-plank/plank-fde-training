@@ -58,5 +58,6 @@ describe("Overview", () => {
       "Request 3",
     ]);
     expect(html).not.toContain("No requests yet");
+    expect(html).toMatch(/href="\/requests"[^>]*>All requests</);
   });
 });
