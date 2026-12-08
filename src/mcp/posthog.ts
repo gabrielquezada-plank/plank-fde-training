@@ -68,8 +68,14 @@ export function posthogServer(api: PosthogApi): McpServer {
   const server = new McpServer({ name: "workbot-posthog", version: "1.0.0" });
   const project = `${api.host}/api/projects/${api.projectId}`;
 
+  /** Calls a path under the project, or an absolute URL on PostHog's host. */
   async function call(path: string, init?: RequestInit): Promise<unknown> {
-    const response = await api.fetch(`${project}${path}`, init);
+    const url = path.startsWith("http") ? path : `${project}${path}`;
+    // The key goes in every call's header, so never follow a link elsewhere.
+    if (!url.startsWith(`${project}/`)) {
+      throw new Error(`Refusing to call ${url}: it is not ${api.host}.`);
+    }
+    const response = await api.fetch(url, init);
     const body = (await response.json().catch(() => ({}))) as {
       detail?: string;
     };
@@ -154,16 +160,25 @@ export function posthogServer(api: PosthogApi): McpServer {
     {
       title: "Get event definitions",
       description:
-        "Lists every event name PostHog has seen in this project, with when it was last seen.",
+        "Lists every event name PostHog has seen in this project (up to 1,000), with when it was last seen.",
       annotations: { readOnlyHint: true },
     },
     async () => {
       try {
-        const body = (await call("/event_definitions/?limit=100")) as {
+        type Page = {
+          next: string | null;
           results: { name: string; last_seen_at: string | null }[];
         };
+        // PostHog pages the list; follow its next links, up to 1,000 names.
+        const definitions: Page["results"] = [];
+        let next: string | null = "/event_definitions/?limit=100";
+        for (let page = 0; next && page < 10; page++) {
+          const body = (await call(next)) as Page;
+          definitions.push(...body.results);
+          next = body.next;
+        }
         return text(
-          body.results
+          definitions
             .filter((definition) => !definition.name.startsWith("$"))
             .map(({ name, last_seen_at }) => ({
               name,

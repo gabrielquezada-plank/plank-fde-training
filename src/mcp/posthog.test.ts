@@ -152,6 +152,43 @@ describe("posthogServer", () => {
     ]);
   });
 
+  it("get-event-definitions follows PostHog's pages", async () => {
+    const second = `${PROJECT}/event_definitions/?limit=100&offset=100`;
+    answer = (url) =>
+      url === second
+        ? {
+            next: null,
+            results: [{ name: "request_viewed", last_seen_at: null }],
+          }
+        : {
+            next: second,
+            results: [{ name: "request_submitted", last_seen_at: null }],
+          };
+    const result = await call("get-event-definitions");
+    expect(sent.map((s) => s.url)).toEqual([
+      `${PROJECT}/event_definitions/?limit=100`,
+      second,
+    ]);
+    expect(
+      JSON.parse(result.text).map((d: { name: string }) => d.name),
+    ).toEqual(["request_submitted", "request_viewed"]);
+  });
+
+  it("never follows a page link to another host", async () => {
+    answer = () => ({
+      next: "https://elsewhere.example/steal",
+      results: [],
+    });
+    const result = await call("get-event-definitions");
+    expect(sent.map((s) => s.url)).toEqual([
+      `${PROJECT}/event_definitions/?limit=100`,
+    ]);
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(
+      /Refusing to call https:\/\/elsewhere\.example/,
+    );
+  });
+
   it("check-event-fired answers yes in one sentence", async () => {
     answer = () =>
       rows(["count", "last"], [[3, "2026-12-08T19:58:00.000000Z"]]);
