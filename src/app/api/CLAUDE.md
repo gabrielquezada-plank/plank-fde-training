@@ -1,0 +1,7 @@
+# API routes
+
+- A route is a folder, `src/app/api/<name>/`, holding `route.ts`, `types.ts` and `route.test.ts`. `/api-route` scaffolds all three. `health` predates this and has only `route.ts`.
+- `types.ts` is the contract: a Zod schema per method's request and response, with the inferred type exported under the same name. Reuse a schema from `src/lib` rather than copying it.
+- `route.ts` exports only handlers. They parse input, call `src/lib`, and return the result; any logic belongs in `src/lib`.
+- Status codes: 200 for a read, 201 for a create, 400 with `{ issues }` for invalid input or a body that is not JSON, 404 for a missing resource, 409 for a conflict.
+- `route.test.ts` calls the handlers with a `Request`, one test per method plus one with invalid input, and parses every response body through its schema.

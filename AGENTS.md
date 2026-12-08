@@ -24,6 +24,9 @@ and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
 `.claude/settings.json` runs Prettier on every file Claude edits or writes. `.mcp.json`
 connects the Linear, GitHub and Figma MCP servers; sign-in tokens stay outside the repo.
 
+**Folder instructions:** `src/app/api/CLAUDE.md` holds the rules for API routes. Claude
+Code loads it the first time a session reads or edits a file in that folder.
+
 **Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-20), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
 its id, such as `(WB-6)`. Ticket ids go in commit subjects only, never in code.
