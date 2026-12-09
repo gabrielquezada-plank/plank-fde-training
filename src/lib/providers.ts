@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+import { claudeCli } from "@/lib/claude-cli";
 import { ANTHROPIC_API_KEY } from "@/lib/env";
 
 /** A model and its published price per million tokens, if it has one. */
@@ -100,5 +101,11 @@ export function anthropic(options: ProviderOptions = {}): Provider {
   };
 }
 
-/** The providers WorkBot knows, by name. */
-export const providers: Record<string, () => Provider> = { anthropic };
+/**
+ * The providers WorkBot knows, by name. claude-cli answers through the Claude
+ * Code CLI on the subscription, for local testing only.
+ */
+export const providers: Record<string, () => Provider> = {
+  anthropic,
+  "claude-cli": () => claudeCli(),
+};

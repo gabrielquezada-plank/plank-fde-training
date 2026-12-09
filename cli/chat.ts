@@ -21,7 +21,9 @@ const HELP = `Commands:
 async function main() {
   const { values } = parseArgs({
     options: {
-      provider: { type: "string", default: "anthropic" },
+      // The Claude Code subscription by default; --provider anthropic uses
+      // the API key, which costs money.
+      provider: { type: "string", default: "claude-cli" },
       model: { type: "string" },
       effort: { type: "string" },
       temperature: { type: "string" },

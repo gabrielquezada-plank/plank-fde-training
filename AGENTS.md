@@ -6,23 +6,26 @@ Commits are read to verify each course day, so keep them small and their message
 
 ## Commands
 
-| Command          | What it does                                                   |
-| ---------------- | -------------------------------------------------------------- |
-| `pnpm dev`       | Start the dev server at http://localhost:3000                  |
-| `pnpm lint`      | Run ESLint; any warning fails                                  |
-| `pnpm format`    | Format every file with Prettier                                |
-| `pnpm typecheck` | Generate Next.js route types, then run `tsc --noEmit`          |
-| `pnpm build`     | Production build                                               |
-| `pnpm test`      | Unit tests, offline                                            |
-| `pnpm test:live` | A few tests against the real Anthropic API (costs money)       |
-| `pnpm check`     | lint, Prettier check, typecheck, tests and build; CI runs this |
+| Command              | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `pnpm dev`           | Start the dev server at http://localhost:3000                  |
+| `pnpm lint`          | Run ESLint; any warning fails                                  |
+| `pnpm format`        | Format every file with Prettier                                |
+| `pnpm typecheck`     | Generate Next.js route types, then run `tsc --noEmit`          |
+| `pnpm build`         | Production build                                               |
+| `pnpm test`          | Unit tests, offline                                            |
+| `pnpm test:live`     | A few live tests through the Claude Code CLI (subscription)    |
+| `pnpm test:live:api` | The same tests on the Anthropic API key (costs money)          |
+| `pnpm check`         | lint, Prettier check, typecheck, tests and build; CI runs this |
 
 **Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
 workspace (one lockfile). It has its own configs and `site/AGENTS.md`, and the root
 `pnpm check` runs `pnpm --filter workbot-site check` last.
 
-Run `pnpm test:live` after you change the system prompt or a provider, and only then:
-it calls the real API on the small model and spends money on the key in `.env.local`.
+Run `pnpm test:live` after you change the system prompt or a provider. It uses the
+`claude-cli` provider, which runs `claude -p` on your Claude Code subscription, for
+local testing only. `pnpm test:live:api` runs the same tests on the API key in
+`.env.local` and spends money, so run it only to check the API itself.
 
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on
 pull requests, and a change that fails it is not finished.
