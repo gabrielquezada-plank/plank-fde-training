@@ -1,8 +1,10 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     alias: { "@/": new URL("./src/", import.meta.url).pathname },
+    // Live tests call the real API; they run only with pnpm test:live.
+    exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
     // Tests run against an embedded database held in memory.
     env: { DATABASE_URL: "memory://" },
     // Each test file boots its own embedded Postgres on its first query, and
