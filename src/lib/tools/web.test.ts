@@ -4,6 +4,7 @@ import {
   MAX_BYTES,
   MAX_CHARS,
   extractText,
+  guardedLookup,
   isPrivateAddress,
   readPage,
   searchWeb,
@@ -121,6 +122,42 @@ describe("readPage", () => {
     // The reader stops once it has 512 KB, far before the 2 MB on offer.
     expect(pulled).toBeLessThanOrEqual(MAX_BYTES + chunk.length * 2);
     expect(page.text.length).toBe(MAX_CHARS);
+  });
+});
+
+describe("guardedLookup", () => {
+  // What net.connect calls when it opens the socket.
+  function connectLookup(addresses: string[], all: boolean) {
+    const lookup = guardedLookup(async () =>
+      addresses.map((address) => ({
+        address,
+        family: address.includes(":") ? 6 : 4,
+      })),
+    );
+    return new Promise<unknown>((resolve, reject) =>
+      lookup("rebinding.example", { all }, (error, address, family) =>
+        error ? reject(error) : resolve(all ? address : { address, family }),
+      ),
+    );
+  }
+
+  it("refuses a name that resolves to a private address at connect time", async () => {
+    await expect(connectLookup(["169.254.169.254"], false)).rejects.toThrow(
+      /resolves to 169.254.169.254/,
+    );
+    await expect(
+      connectLookup(["93.184.215.14", "10.0.0.5"], true),
+    ).rejects.toThrow(/resolves to 10.0.0.5/);
+  });
+
+  it("passes public addresses through", async () => {
+    expect(await connectLookup(["93.184.215.14"], false)).toEqual({
+      address: "93.184.215.14",
+      family: 4,
+    });
+    expect(await connectLookup(["93.184.215.14"], true)).toEqual([
+      { address: "93.184.215.14", family: 4 },
+    ]);
   });
 });
 

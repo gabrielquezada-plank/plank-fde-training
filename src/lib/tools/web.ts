@@ -1,5 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
+
+import { Agent, fetch as undiciFetch } from "undici";
 
 /** At most this many bytes of a body are read. */
 export const MAX_BYTES = 512 * 1024;
@@ -21,12 +23,16 @@ export type Page = { url: string; title: string; text: string };
  * to a private, shared (100.64.0.0/10) or link-local (169.254.0.0/16, where
  * cloud metadata services answer) address. It follows redirects by hand, so
  * each hop is checked the same way, and reads at most 512 KB of the body.
+ *
+ * The real fetch checks the addresses again when it connects, so a name that
+ * resolves to a public address during the check and a private one at connect
+ * time (DNS rebinding) is refused too.
  */
 export async function readPage(
   address: string,
   options: WebOptions = {},
 ): Promise<Page> {
-  const fetch = options.fetch ?? globalThis.fetch;
+  const fetch = options.fetch ?? guardedFetch;
   const lookup = options.lookup ?? defaultLookup;
 
   let url = new URL(address);
@@ -79,6 +85,49 @@ export async function searchWeb(
     snippet: stripTags(result.description ?? ""),
   }));
 }
+
+/**
+ * A DNS lookup for net.connect that refuses private addresses, so the check
+ * holds for the address the socket actually connects to.
+ */
+export function guardedLookup(
+  resolve: (hostname: string) => Promise<{ address: string; family: number }[]>,
+): LookupFunction {
+  return (hostname, options, callback) => {
+    resolve(hostname).then(
+      (records) => {
+        const blocked = records.find((r) => isPrivateAddress(r.address));
+        if (blocked || records.length === 0) {
+          const error = new Error(
+            blocked
+              ? `Refusing ${hostname}: it resolves to ${blocked.address}.`
+              : `${hostname} has no addresses.`,
+          ) as NodeJS.ErrnoException;
+          error.code = "ENOTFOUND";
+          return callback(error, "", 0);
+        }
+        if (options.all) {
+          (callback as (e: null, a: typeof records) => void)(null, records);
+        } else {
+          callback(null, records[0].address, records[0].family);
+        }
+      },
+      (error) => callback(error, "", 0),
+    );
+  };
+}
+
+const agent = new Agent({
+  connect: {
+    lookup: guardedLookup((hostname) => dnsLookup(hostname, { all: true })),
+  },
+});
+
+const guardedFetch: typeof globalThis.fetch = (input, init) =>
+  undiciFetch(input as string | URL, {
+    ...(init as object),
+    dispatcher: agent,
+  }) as unknown as Promise<Response>;
 
 async function defaultLookup(hostname: string): Promise<string[]> {
   const records = await dnsLookup(hostname, { all: true });
