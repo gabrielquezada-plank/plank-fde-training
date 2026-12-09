@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { claudeCli, cliArgs } from "@/lib/claude-cli";
+import { claudeCli, cliArgs, cliEnv } from "@/lib/claude-cli";
 import { claudeCliEnv } from "@/lib/env";
 
 /** Lines shaped like `claude -p --output-format stream-json` output. */
@@ -114,6 +114,15 @@ describe("cliArgs", () => {
     expect(prompt).toContain("<user>\nMy name is Ana.\n</user>");
     expect(prompt).toContain("<assistant>\nHi Ana.\n</assistant>");
     expect(prompt.endsWith("What is my name?")).toBe(true);
+  });
+});
+
+describe("cliEnv", () => {
+  it("passes maxTokens as Claude Code's output limit", () => {
+    expect(cliEnv({ model: "m", maxTokens: 50, messages: [] })).toEqual({
+      CLAUDE_CODE_MAX_OUTPUT_TOKENS: "50",
+    });
+    expect(cliEnv({ model: "m", messages: [] })).toEqual({});
   });
 });
 

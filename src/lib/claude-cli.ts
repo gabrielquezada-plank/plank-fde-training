@@ -5,10 +5,13 @@ import { claudeCliEnv } from "@/lib/env";
 import type { Completion, Message, Provider, Usage } from "@/lib/providers";
 
 /**
- * Runs `claude` with the given arguments and yields its stdout line by line.
- * Tests pass a fake.
+ * Runs `claude` with the given arguments and extra environment variables, and
+ * yields its stdout line by line. Tests pass a fake.
  */
-export type RunCli = (args: string[]) => AsyncIterable<string>;
+export type RunCli = (
+  args: string[],
+  env: Record<string, string>,
+) => AsyncIterable<string>;
 
 /**
  * A provider that answers through the Claude Code CLI (`claude -p`) on the
@@ -32,7 +35,7 @@ export function claudeCli(options: { run?: RunCli } = {}): Provider {
     async stream(completion, onText) {
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
       let failure: string | undefined;
-      for await (const line of run(cliArgs(completion))) {
+      for await (const line of run(cliArgs(completion), cliEnv(completion))) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (
@@ -80,6 +83,16 @@ export function cliArgs(completion: Completion): string[] {
 }
 
 /**
+ * The CLI has no flag for the output limit, so maxTokens goes through Claude
+ * Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS setting.
+ */
+export function cliEnv(completion: Completion): Record<string, string> {
+  return completion.maxTokens
+    ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(completion.maxTokens) }
+    : {};
+}
+
+/**
  * `claude -p` takes one prompt, so earlier turns go in as a transcript before
  * the last message.
  */
@@ -96,9 +109,12 @@ function prompt(messages: Message[]): string {
   return `The conversation so far:\n${transcript}\n\nReply to the user's next message:\n${last.content}`;
 }
 
-async function* runClaude(args: string[]): AsyncIterable<string> {
+async function* runClaude(
+  args: string[],
+  env: Record<string, string>,
+): AsyncIterable<string> {
   const child = spawn("claude", args, {
-    env: claudeCliEnv(),
+    env: { ...claudeCliEnv(), ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stderr = "";
@@ -107,11 +123,22 @@ async function* runClaude(args: string[]): AsyncIterable<string> {
     child.on("error", reject);
     child.on("close", resolve);
   });
-  yield* createInterface({ input: child.stdout });
-  const code = await exited;
-  if (code !== 0) {
-    throw new Error(
-      `claude exited with ${code}: ${stderr.trim() || "no output"}`,
-    );
+  // Observed here too, so an early failure is never an unhandled rejection.
+  exited.catch(() => {});
+
+  let finished = false;
+  try {
+    yield* createInterface({ input: child.stdout });
+    finished = true;
+  } finally {
+    // The caller stopped early or reading failed: stop the CLI too.
+    if (!finished && child.exitCode === null) child.kill();
+    const code = await exited;
+    // A non-zero exit explains a failure better than a broken pipe.
+    if (code !== 0 && code !== null) {
+      throw new Error(
+        `claude exited with ${code}: ${stderr.trim() || "no output"}`,
+      );
+    }
   }
 }
