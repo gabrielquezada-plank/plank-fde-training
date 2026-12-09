@@ -89,3 +89,10 @@ function readPosthogApiHost(): string {
 
 /** PostHog's API host, which differs from the ingestion host: US unless set. */
 export const POSTHOG_API_HOST = readPosthogApiHost();
+
+/**
+ * The Anthropic API key. Optional at startup: without it, the provider fails
+ * at its first request, where the error can be shown. Keep it in .env.local,
+ * never in the repo.
+ */
+export const ANTHROPIC_API_KEY = readOptional("ANTHROPIC_API_KEY");
