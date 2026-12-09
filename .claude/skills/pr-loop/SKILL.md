@@ -10,8 +10,19 @@ What to ship: `$ARGUMENTS` (empty means nothing was given; then ask what to
 build and stop).
 
 Ship it as one pull request and get it ready to merge. Run the steps in order
-without stopping to ask. Stop and report only if a gate fails twice or the
-change turns out bigger than one small PR.
+without stopping to ask. Stop and report only if a gate fails twice, the
+change turns out bigger than one small PR, or a paid call needs the user's go.
+
+**Paid API calls need the user's go.** Calls that spend money on the user's
+keys, such as the Anthropic API, are a last resort: prove the change offline
+first, with fake fetches or fake providers. If a criterion can only be checked
+live, plan at most 2 calls on the smallest model that can check it (Haiku),
+then stop and ask before making them. Give the number of calls, the model, the
+expected input and output tokens, and the estimated cost in dollars, computed
+from the model's price per million tokens in `src/lib/providers.ts`. Make the
+calls only after the user says go, never more than were approved, and never
+retry a live call to make it pass: report the result instead. Say in the PR
+description how many live calls were made and what they cost.
 
 **Never merge the pull request.** The user merges every PR by hand on GitHub,
 even when CI, the tests and the review all pass. Do not run `gh pr merge`, do
