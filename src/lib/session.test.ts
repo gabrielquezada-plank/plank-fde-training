@@ -109,4 +109,20 @@ describe("Session", () => {
     session.record("small", { inputTokens: 2_000, outputTokens: 0 });
     expect(session.cost().dollars).toBeCloseTo(0.0002, 10);
   });
+
+  it("prices a recorded call by the provider that answered it", () => {
+    const current = fakeProvider("a", [{ id: "shared" }], () => "");
+    const other = fakeProvider(
+      "b",
+      [{ id: "shared", price: { input: 1, output: 0 } }],
+      () => "",
+    );
+    const session = new Session(current.provider, "shared", "");
+    session.record(
+      "shared",
+      { inputTokens: 1_000_000, outputTokens: 0 },
+      other.provider,
+    );
+    expect(session.cost()).toMatchObject({ dollars: 1, unpriced: [] });
+  });
 });

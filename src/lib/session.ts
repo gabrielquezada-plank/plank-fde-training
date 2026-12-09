@@ -73,9 +73,16 @@ export class Session {
     this.model = model;
   }
 
-  /** Counts the usage of a call made on the session's behalf. */
-  record(model: string, usage: Usage): void {
-    const price = this.provider.models.find((m) => m.id === model)?.price;
+  /**
+   * Counts the usage of a call made on the session's behalf, priced by the
+   * model list of the provider that answered it.
+   */
+  record(
+    model: string,
+    usage: Usage,
+    provider: Provider = this.provider,
+  ): void {
+    const price = provider.models.find((m) => m.id === model)?.price;
     this.turns.push({ model, usage, price });
   }
 
