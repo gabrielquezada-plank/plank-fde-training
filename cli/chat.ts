@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 import { providers, type Completion } from "@/lib/providers";
+import { research } from "@/lib/research";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { registry } from "@/lib/tools";
@@ -18,6 +19,8 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const HELP = `Commands:
   /model [provider] [model]  switch models, or list them with no arguments
   /system [text]             show the system prompt, or replace it
+  /research <question>       answer from the policies (and the web, with
+                             a Brave key), citing each source
   /cost                      tokens and dollars so far
   /help                      this list
   /exit                      quit`;
@@ -72,7 +75,8 @@ async function main() {
     if (line.startsWith("/")) {
       const [command, ...args] = line.split(/\s+/);
       if (command === "/exit") break;
-      runCommand(session, command, args, line);
+      if (command === "/research") await runResearch(session, line);
+      else runCommand(session, command, args, line);
     } else {
       try {
         await session.send(line, {
@@ -159,6 +163,39 @@ function runCommand(
       return;
     default:
       console.error(`Unknown command: ${command}. /help lists them.`);
+  }
+}
+
+async function runResearch(session: Session, line: string) {
+  const question = line.slice("/research".length).trim();
+  if (!question) {
+    console.error("Usage: /research <question>");
+    return;
+  }
+  const provider = session.provider;
+  // The provider's smallest model plans; the session's model does the rest.
+  const small =
+    provider.models.find((m) => m.id.includes("haiku"))?.id ?? session.model;
+  try {
+    const { answer } = await research(
+      question,
+      provider,
+      {
+        step: (message) => process.stdout.write(`${DIM}${message}…${RESET}\n`),
+        text: (delta) => process.stdout.write(delta),
+        // /cost counts every call of the chain.
+        spend: (model, usage) => session.record(model, usage, provider),
+      },
+      { models: { small, large: session.model } },
+    );
+    process.stdout.write("\n");
+    // Only a finished run enters the conversation.
+    session.history.push(
+      { role: "user", content: question },
+      { role: "assistant", content: answer },
+    );
+  } catch (error) {
+    console.error(`\nResearch failed: ${(error as Error).message}`);
   }
 }
 

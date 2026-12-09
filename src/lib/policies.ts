@@ -111,6 +111,14 @@ export async function listPolicies(): Promise<Policy[]> {
   "use cache";
   // The files only change with a deploy.
   cacheLife("max");
+  return readPolicies();
+}
+
+/**
+ * Reads and validates every policy file, without Next.js's cache, for code
+ * that runs outside the app, such as the terminal's research chain.
+ */
+export async function readPolicies(): Promise<Policy[]> {
   const names = (await readdir(POLICIES_DIR)).filter(isPolicyFile);
   const files = await Promise.all(
     names.map(async (name) => ({
