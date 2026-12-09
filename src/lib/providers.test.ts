@@ -1,8 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 
-import { anthropic, openai, type Completion } from "@/lib/providers";
+import { anthropic, type Completion } from "@/lib/providers";
 
 /**
  * A fake fetch that answers every request with the given events as a
@@ -135,100 +134,5 @@ describe("anthropic()", () => {
   it("creates no SDK object until the first request", () => {
     // No key and no fetch: choosing the provider must not throw.
     expect(() => anthropic({ apiKey: undefined })).not.toThrow();
-  });
-});
-
-describe("openai()", () => {
-  const response = (status: string, extra: object = {}) =>
-    ({
-      id: "resp_1",
-      object: "response",
-      status,
-      usage: {
-        input_tokens: 20,
-        output_tokens: 6,
-        total_tokens: 26,
-        input_tokens_details: { cached_tokens: 0 },
-        output_tokens_details: { reasoning_tokens: 0 },
-      },
-      ...extra,
-    }) as unknown as OpenAI.Responses.Response;
-
-  const delta = (text: string, n: number) =>
-    ({
-      type: "response.output_text.delta",
-      delta: text,
-      item_id: "msg_1",
-      output_index: 0,
-      content_index: 0,
-      logprobs: [],
-      sequence_number: n,
-    }) satisfies OpenAI.Responses.ResponseTextDeltaEvent;
-
-  it("streams text deltas in order and takes usage from response.completed", async () => {
-    const events: OpenAI.Responses.ResponseStreamEvent[] = [
-      delta("Bl", 1),
-      delta("ue", 2),
-      {
-        type: "response.completed",
-        response: response("completed"),
-        sequence_number: 3,
-      },
-    ];
-    const { fetch, requests } = fakeFetch(events);
-    const { deltas, usage } = await collect((onText) =>
-      openai({ apiKey: "test", fetch }).stream(
-        { ...completion, effort: "high" },
-        onText,
-      ),
-    );
-    expect(deltas).toEqual(["Bl", "ue"]);
-    expect(usage).toEqual({ inputTokens: 20, outputTokens: 6 });
-    expect(requests[0].url).toMatch(/\/responses$/);
-    expect(requests[0].body).toEqual({
-      model: "test-model",
-      instructions: "Answer in one word.",
-      input: completion.messages,
-      max_output_tokens: 100,
-      reasoning: { effort: "high" },
-      stream: true,
-    });
-  });
-
-  it("still reports usage when the reply is cut off", async () => {
-    const { fetch } = fakeFetch([
-      delta("Bl", 1),
-      {
-        type: "response.incomplete",
-        response: response("incomplete"),
-        sequence_number: 2,
-      },
-    ]);
-    const usage = await openai({ apiKey: "test", fetch }).stream(
-      completion,
-      () => {},
-    );
-    expect(usage).toEqual({ inputTokens: 20, outputTokens: 6 });
-  });
-
-  it("throws the API's message when the response failed", async () => {
-    const { fetch } = fakeFetch([
-      {
-        type: "response.failed",
-        response: response("failed", {
-          error: { code: "server_error", message: "The model is overloaded." },
-        }),
-        sequence_number: 1,
-      },
-    ]);
-    await expect(
-      openai({ apiKey: "test", fetch }).stream(completion, () => {}),
-    ).rejects.toThrow("The model is overloaded.");
-  });
-
-  it("names its models without a price", () => {
-    const { models } = openai();
-    expect(models.map((m) => m.id)).toContain("gpt-5.4-mini");
-    expect(models.some((m) => m.price)).toBe(false);
   });
 });

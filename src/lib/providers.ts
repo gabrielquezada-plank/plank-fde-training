@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
 
-import { ANTHROPIC_API_KEY, OPENAI_API_KEY } from "@/lib/env";
+import { ANTHROPIC_API_KEY } from "@/lib/env";
 
 /** A model and its published price per million tokens, if it has one. */
 export type Model = {
@@ -42,7 +41,7 @@ export type ProviderOptions = {
 };
 
 const DEFAULT_MAX_TOKENS = 16_000;
-// The SDK retries 429 and 5xx responses (Anthropic's 529 too) with backoff.
+// The SDK retries 429 and 5xx responses, including 529 (overloaded), with backoff.
 // After the third retry, the error reaches the caller.
 const MAX_RETRIES = 3;
 
@@ -101,61 +100,5 @@ export function anthropic(options: ProviderOptions = {}): Provider {
   };
 }
 
-export function openai(options: ProviderOptions = {}): Provider {
-  let client: OpenAI | undefined;
-  const sdk = () =>
-    (client ??= new OpenAI({
-      apiKey: options.apiKey ?? OPENAI_API_KEY,
-      fetch: options.fetch,
-      maxRetries: MAX_RETRIES,
-    }));
-
-  return {
-    name: "openai",
-    // No price here: WorkBot has not checked OpenAI's published rates, so the
-    // cost report names these models instead of guessing.
-    models: [{ id: "gpt-5.4" }, { id: "gpt-5.4-mini" }],
-    async stream(completion, onText) {
-      const events = await sdk().responses.create({
-        model: completion.model,
-        ...(completion.system ? { instructions: completion.system } : {}),
-        input: completion.messages,
-        max_output_tokens: completion.maxTokens ?? DEFAULT_MAX_TOKENS,
-        ...(completion.effort
-          ? { reasoning: { effort: completion.effort } }
-          : {}),
-        ...(completion.temperature !== undefined
-          ? { temperature: completion.temperature }
-          : {}),
-        stream: true,
-      });
-
-      for await (const event of events) {
-        switch (event.type) {
-          case "response.output_text.delta":
-            onText(event.delta);
-            break;
-          // The stream ends with one of these three. An incomplete reply was
-          // cut off but still reports usage.
-          case "response.completed":
-          case "response.incomplete": {
-            const usage = event.response.usage;
-            return {
-              inputTokens: usage?.input_tokens ?? 0,
-              outputTokens: usage?.output_tokens ?? 0,
-            };
-          }
-          case "response.failed":
-            throw new Error(
-              event.response.error?.message ??
-                "OpenAI reported a failed response.",
-            );
-        }
-      }
-      throw new Error("OpenAI's stream ended without a final event.");
-    },
-  };
-}
-
 /** The providers WorkBot knows, by name. */
-export const providers: Record<string, () => Provider> = { anthropic, openai };
+export const providers: Record<string, () => Provider> = { anthropic };
