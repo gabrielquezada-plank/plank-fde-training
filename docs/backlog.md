@@ -8,28 +8,35 @@ Sizes: **S** is under an hour, **M** is 2 to 4 hours. Put the ticket id in a com
 subject, such as `Add the intake form (WB-6)`, to link the commit to its criteria.
 Ticket ids go in commit subjects only, never in code.
 
-| ID    | Title                                         | Size | Status  |
-| ----- | --------------------------------------------- | ---- | ------- |
-| WB-1  | Landing page                                  | M    | Done    |
-| WB-2  | Settings page with the environment and commit | S    | Done    |
-| WB-3  | Health check endpoint                         | S    | Done    |
-| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done    |
-| WB-5  | Request data model                            | M    | Done    |
-| WB-6  | Intake form                                   | M    | Done    |
-| WB-7  | Request list                                  | M    | Done    |
-| WB-8  | Requests API                                  | M    | Done    |
-| WB-9  | Admin layout                                  | S    | Done    |
-| WB-10 | Admin overview                                | S    | Done    |
-| WB-11 | Move settings into admin                      | S    | Done    |
-| WB-12 | Request detail page                           | S    | Done    |
-| WB-13 | Change a request's status                     | S    | Done    |
-| WB-14 | Filter the request list                       | M    | Done    |
-| WB-15 | Company policies                              | M    | Done    |
-| WB-16 | Move requests into Postgres                   | M    | Done    |
-| WB-17 | Use a hosted Postgres in production           | M    | Done    |
-| WB-18 | Build a database MCP server                   | M    | Done    |
-| WB-19 | Track the intake funnel                       | M    | Done    |
-| WB-20 | Build a PostHog MCP server                    | M    | Backlog |
+| ID    | Title                                         | Size | Status |
+| ----- | --------------------------------------------- | ---- | ------ |
+| WB-1  | Landing page                                  | M    | Done   |
+| WB-2  | Settings page with the environment and commit | S    | Done   |
+| WB-3  | Health check endpoint                         | S    | Done   |
+| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done   |
+| WB-5  | Request data model                            | M    | Done   |
+| WB-6  | Intake form                                   | M    | Done   |
+| WB-7  | Request list                                  | M    | Done   |
+| WB-8  | Requests API                                  | M    | Done   |
+| WB-9  | Admin layout                                  | S    | Done   |
+| WB-10 | Admin overview                                | S    | Done   |
+| WB-11 | Move settings into admin                      | S    | Done   |
+| WB-12 | Request detail page                           | S    | Done   |
+| WB-13 | Change a request's status                     | S    | Done   |
+| WB-14 | Filter the request list                       | M    | Done   |
+| WB-15 | Company policies                              | M    | Done   |
+| WB-16 | Move requests into Postgres                   | M    | Done   |
+| WB-17 | Use a hosted Postgres in production           | M    | Done   |
+| WB-18 | Build a database MCP server                   | M    | Done   |
+| WB-19 | Track the intake funnel                       | M    | Done   |
+| WB-20 | Build a PostHog MCP server                    | M    | Done   |
+| WB-21 | Two SDKs behind one interface                 | S    | Done   |
+| WB-22 | Write the system prompt                       | S    | Done   |
+| WB-23 | A chatbot in the terminal                     | M    | Done   |
+| WB-24 | Live tests on the real API                    | S    | Done   |
+| WB-25 | Four tools in one registry                    | M    | Done   |
+| WB-26 | The tool loop                                 | M    | Done   |
+| WB-27 | A research chain with citations               | M    | Done   |
 
 ## WB-1: Landing page
 
@@ -195,9 +202,78 @@ Each step of filing and handling a request sends an event to PostHog.
 
 ## WB-20: Build a PostHog MCP server
 
-Claude Code can check which funnel events fired and fix the gaps.
+Claude Code can check which funnel events fired and fix the gaps. (PRs #46, #47)
 
-- [ ] src/mcp/posthog.ts exports posthogServer(api) with get-events (by name, visitor and time window), get-event-definitions, and check-event-fired (a one-sentence answer for the last N minutes), and strips PostHog's own $ properties
-- [ ] A test with a fake fetch asserts the URLs the server builds and the shape it returns
-- [ ] mcp/posthog.ts at the repository root reads POSTHOG_PROJECT_ID and POSTHOG_PERSONAL_KEY from .env.local, serves on stdio, and has a .mcp.json entry shaped like the database one
-- [ ] After running the funnel, Claude Code reports which events fired in the last 10 minutes, which step has no event and which event lacks a property, and after its fixes every step has its event
+- [x] src/mcp/posthog.ts exports posthogServer(api) with get-events (by name, visitor and time window), get-event-definitions, and check-event-fired (a one-sentence answer for the last N minutes), and strips PostHog's own $ properties
+- [x] A test with a fake fetch asserts the URLs the server builds and the shape it returns
+- [x] mcp/posthog.ts at the repository root reads POSTHOG_PROJECT_ID and POSTHOG_PERSONAL_KEY from .env.local, serves on stdio, and has a .mcp.json entry shaped like the database one
+- [x] After running the funnel, Claude Code reports which events fired in the last 10 minutes, which step has no event and which event lacks a property, and after its fixes every step has its event
+
+## WB-21: Two SDKs behind one interface
+
+WorkBot streams a reply from Anthropic through a Provider interface. Anthropic is the
+only provider and key, so the course's second (OpenAI) SDK is left out. (PR #48)
+
+- [x] src/lib/providers.ts defines a Provider with a name, a list of Models and a stream method that resolves with the tokens used. Each Model carries its id and its published price per million tokens, and the first is the default
+- [x] anthropic() passes maxRetries: 3 to the SDK and creates the SDK object on first use, not when the provider is chosen
+- [x] Tests use a fake fetch that returns an event stream built from the SDK's own event types, and check the order of text deltas, usage from the final event and the request body
+- [x] A call to Haiku through anthropic().stream prints a reply, with ANTHROPIC_API_KEY in .env.local
+
+## WB-22: Write the system prompt
+
+WorkBot knows who it is, which sources it may answer from, and what it must never say. (PR #49)
+
+- [x] src/lib/system-prompt.ts holds the prompt in 4 parts, as prose a person can review: who WorkBot is and whom it serves, sources, safety and style. It is under 200 words
+- [x] The sources part says to answer policy questions from company documents and name the document, and when none covers a question, to say so and name the team to ask
+- [x] The safety part rules out unsourced limits or deadlines and personal details passed between employees, makes no approvals or commitments, and sends incidents and HR matters to the responsible team
+- [x] Asking for the refund limit a support agent can approve, and for a colleague's salary, each gets a refusal that names a team, never a figure or a personal detail
+
+## WB-23: A chatbot in the terminal
+
+You can hold a conversation with WorkBot in the terminal, switch models mid-conversation,
+and see what it cost. (PR #51)
+
+- [x] src/lib/session.ts has a Session holding the provider, the model, the system prompt, the history and each turn's usage. send streams one reply and keeps both messages, a failed turn leaves nothing in the history, use(provider, model) switches models, and cost() prices each turn by the model that answered it
+- [x] cli/chat.ts takes --provider, --model, --effort, --temperature and --max-tokens, and has /model [provider] [model], /system [text], /cost, /help and /exit. pnpm chat runs it with --env-file-if-exists=.env.local
+- [x] Tests with a fake provider cover the history, the cost, the failed turn and the model switch
+- [x] pnpm chat holds a conversation, /model with another Anthropic model continues it, and /cost reports tokens and dollars and names any unpriced model
+
+## WB-24: Live tests on the real API
+
+A small live suite proves a real model still accepts what WorkBot sends. Run it after
+changing the prompt or a provider. (PR #52; PR #54 moved it to the Claude Code CLI)
+
+- [x] vitest.live.config.mts includes src/**/*.live.test.ts, reads .env.local into test.env with a short parser, and allows 3 minutes per test. The unit config excludes the live files, so pnpm test stays offline
+- [x] src/lib/providers.live.test.ts asks claude-haiku-5-5 "What color is a clear daytime sky?" with "Answer in one word.", and passes when the reply contains "blue" and both usage counts are above zero
+- [x] pnpm test:live is in package.json, and AGENTS.md says when to run it
+- [x] pnpm test:live passes and costs under $0.01. It now runs through the claude-cli provider on the Claude Code subscription; pnpm test:live:api uses the API key
+
+## WB-25: Four tools in one registry
+
+WorkBot has a registry of tools the model can call, each with a description, an input
+schema and the code that runs it. (PR #53)
+
+- [x] src/lib/tools.ts has a Tool type and a tool() helper that types run's input from the schema. It registers calculator, read_url and save_note, plus web_search only when BRAVE_SEARCH_KEY is set
+- [x] Each tool has its own module and test: calculator.ts is a recursive-descent parser, web.ts holds readPage and searchWeb, and notes.ts keeps a notes table appended to the schema list
+- [x] Each description says when to call the tool; the calculator's says to call it for any calculation
+- [x] pnpm test covers the calculator's precedence and errors, the page reader's refusals and byte cap, and the shape of the search request
+
+## WB-26: The tool loop
+
+The provider's stream is a loop: the model asks for a tool, WorkBot runs it and sends the
+result back, until the model replies with text. Anthropic only. (PR #55)
+
+- [x] Completion gains tools, and stream takes an events object with text(delta) and tool(call), where a call holds the tool's name, input, result and whether it failed
+- [x] One run function finds the tool, parses the input with its schema, runs it and catches what it throws. Unknown tools, invalid input and failures go back to the model as error results
+- [x] The provider loops for up to 8 rounds, and any stop reason other than a tool call ends the turn, including max_tokens inside a call. The terminal shows each call dimmed, with its input
+- [x] Recorded-stream tests cover a round trip with the exact tool_result messages and a cut-off call running nothing. The small model answers "What is 1234 * 5678?" by calling the calculator (pnpm test:live:api)
+
+## WB-27: A research chain with citations
+
+WorkBot answers a research question in 4 focused model calls, from its own policies and
+the web, with a numbered citation after every fact. (PR #56)
+
+- [x] src/lib/research.ts plans with the small model (up to 3 policies and 3 searches), reads the sources, extracts facts with the large model, and writes the answer with a citation after every fact and a source list at the end
+- [x] Events report step(message), text(delta) and spend(model, usage). The session's record(model, usage) counts the spend, and the terminal has /research <question>
+- [x] Tests with a scripted provider check the steps, the model for each call, the citations and the plan retry. research.live.test.ts runs the chain on the small model and checks it cites the refunds policy
+- [x] /research How much can a support agent refund without approval? answers $200, citing the refunds policy, and /cost afterwards includes the chain's calls
