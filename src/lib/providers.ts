@@ -118,6 +118,11 @@ export function anthropic(options: ProviderOptions = {}): Provider {
         // Any other stop reason ends the turn, including max_tokens cutting
         // a reply inside a tool call: a truncated input must never run.
         if (message.stop_reason !== "tool_use") break;
+        // A tool_use stop with no tool call to answer: end rather than send
+        // an empty message the API would reject.
+        if (!message.content.some((block) => block.type === "tool_use")) {
+          break;
+        }
 
         messages.push({ role: "assistant", content: message.content });
         // Several calls in one message: run them in order and send every

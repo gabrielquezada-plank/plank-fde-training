@@ -259,6 +259,16 @@ describe("the tool loop", () => {
     });
   });
 
+  it("ends the turn when a tool_use stop holds no tool call", async () => {
+    const { provider, bodies } = recorded([
+      { blocks: [{ text: "Hmm." }], stop: "tool_use" },
+    ]);
+    const { text, calls } = await turn(provider);
+    expect(text).toBe("Hmm.");
+    expect(calls).toEqual([]);
+    expect(bodies).toHaveLength(1);
+  });
+
   it(`stops after ${MAX_ROUNDS} rounds`, async () => {
     const asks: Reply = {
       blocks: [{ id: "x", name: "calculator", json: '{"expression":"1"}' }],
