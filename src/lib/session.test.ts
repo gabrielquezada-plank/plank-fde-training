@@ -13,11 +13,11 @@ function fakeProvider(
   const provider: Provider = {
     name,
     models,
-    async stream(completion, onText) {
+    async stream(completion, events) {
       calls.push(structuredClone(completion));
       const text = reply(completion);
       if (text instanceof Error) throw text;
-      for (const word of text.split(/(?<= )/)) onText(word);
+      for (const word of text.split(/(?<= )/)) events.text(word);
       return { inputTokens: 1_000, outputTokens: 100 };
     },
   };
@@ -39,9 +39,11 @@ describe("Session", () => {
     });
 
     const deltas: string[] = [];
-    expect(await session.send("Hi", (d) => deltas.push(d))).toBe("Hello there");
+    expect(await session.send("Hi", { text: (d) => deltas.push(d) })).toBe(
+      "Hello there",
+    );
     expect(deltas).toEqual(["Hello ", "there"]);
-    await session.send("Again", () => {});
+    await session.send("Again", { text: () => {} });
 
     expect(calls[1]).toEqual({
       model: "big",
@@ -62,10 +64,12 @@ describe("Session", () => {
       fail ? new Error("overloaded") : "Fine",
     );
     const session = new Session(provider, "big", "");
-    await session.send("One", () => {});
+    await session.send("One", { text: () => {} });
 
     fail = true;
-    await expect(session.send("Two", () => {})).rejects.toThrow("overloaded");
+    await expect(session.send("Two", { text: () => {} })).rejects.toThrow(
+      "overloaded",
+    );
     expect(session.history.map((m) => m.content)).toEqual(["One", "Fine"]);
     expect(session.turns).toHaveLength(1);
   });
@@ -75,11 +79,11 @@ describe("Session", () => {
     const second = fakeProvider("b", [{ id: "other" }], () => "Two");
     const session = new Session(first.provider, "big", "");
 
-    await session.send("Q1", () => {});
+    await session.send("Q1", { text: () => {} });
     session.use(first.provider, "small");
-    await session.send("Q2", () => {});
+    await session.send("Q2", { text: () => {} });
     session.use(second.provider, "other");
-    await session.send("Q3", () => {});
+    await session.send("Q3", { text: () => {} });
 
     // The switched model sees the whole conversation.
     expect(second.calls[0].model).toBe("other");
@@ -96,7 +100,7 @@ describe("Session", () => {
   it("counts a model id that is not on the list as unpriced", async () => {
     const { provider } = fakeProvider("a", priced, () => "Ok");
     const session = new Session(provider, "made-up-model", "");
-    await session.send("Hi", () => {});
+    await session.send("Hi", { text: () => {} });
     expect(session.cost()).toMatchObject({
       dollars: 0,
       unpriced: ["made-up-model"],

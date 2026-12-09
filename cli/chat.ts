@@ -8,6 +8,10 @@ import { parseArgs } from "node:util";
 import { providers, type Completion } from "@/lib/providers";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
+import { registry } from "@/lib/tools";
+
+const DIM = "\x1b[2m";
+const RESET = "\x1b[0m";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -44,7 +48,7 @@ async function main() {
     provider,
     values.model ?? provider.models[0].id,
     SYSTEM_PROMPT,
-    { effort, temperature, maxTokens },
+    { effort, temperature, maxTokens, tools: registry() },
   );
 
   const interactive = process.stdin.isTTY;
@@ -71,7 +75,15 @@ async function main() {
       runCommand(session, command, args, line);
     } else {
       try {
-        await session.send(line, (delta) => process.stdout.write(delta));
+        await session.send(line, {
+          text: (delta) => process.stdout.write(delta),
+          // Each call as it happens, dimmed, with its input and result.
+          tool: (call) =>
+            process.stdout.write(
+              `${DIM}[${call.name} ${JSON.stringify(call.input)} → ` +
+                `${call.isError ? "error: " : ""}${call.result}]${RESET}\n`,
+            ),
+        });
         process.stdout.write("\n");
       } catch (error) {
         // The failed turn left nothing in the history, so the next line

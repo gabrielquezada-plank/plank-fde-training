@@ -1,7 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+import { z } from "zod";
+
 import { claudeCli } from "@/lib/claude-cli";
 import { ANTHROPIC_API_KEY } from "@/lib/env";
+import { runTool, type Tool, type ToolCall } from "@/lib/tools";
 
 /** A model and its published price per million tokens, if it has one. */
 export type Model = {
@@ -20,6 +23,16 @@ export type Completion = {
   maxTokens?: number;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   temperature?: number;
+  /** Tools the model may call during the turn. */
+  tools?: Tool[];
+};
+
+/** What a turn reports as it happens. */
+export type StreamEvents = {
+  /** A piece of the reply's text. */
+  text(delta: string): void;
+  /** A tool call that just ran, with its result. */
+  tool?(call: ToolCall): void;
 };
 
 export type Usage = { inputTokens: number; outputTokens: number };
@@ -28,11 +41,12 @@ export type Provider = {
   name: string;
   /** The first model is the default. */
   models: Model[];
-  /** Streams one reply through onText and resolves with the tokens used. */
-  stream(
-    completion: Completion,
-    onText: (delta: string) => void,
-  ): Promise<Usage>;
+  /**
+   * Streams one turn through events and resolves with the tokens used. With
+   * tools, it runs the model's tool calls and sends the results back until
+   * the model replies with text.
+   */
+  stream(completion: Completion, events: StreamEvents): Promise<Usage>;
 };
 
 /** Options for tests: a fake fetch and a key, so no request leaves the machine. */
@@ -45,6 +59,8 @@ const DEFAULT_MAX_TOKENS = 16_000;
 // The SDK retries 429 and 5xx responses, including 529 (overloaded), with backoff.
 // After the third retry, the error reaches the caller.
 const MAX_RETRIES = 3;
+/** The most model calls one turn makes before it stops asking for tools. */
+export const MAX_ROUNDS = 8;
 
 export function anthropic(options: ProviderOptions = {}): Provider {
   // Created on first use, so choosing a provider without a key fails at the
@@ -66,38 +82,74 @@ export function anthropic(options: ProviderOptions = {}): Provider {
       { id: "claude-sonnet-5-5", price: { input: 2, output: 10 } },
       { id: "claude-haiku-5-5", price: { input: 0.1, output: 0.5 } },
     ],
-    async stream(completion, onText) {
-      const events = await sdk().messages.create({
-        model: completion.model,
-        max_tokens: completion.maxTokens ?? DEFAULT_MAX_TOKENS,
-        ...(completion.system ? { system: completion.system } : {}),
-        messages: completion.messages,
-        ...(completion.effort
-          ? { output_config: { effort: completion.effort } }
-          : {}),
-        ...(completion.temperature !== undefined
-          ? { temperature: completion.temperature }
-          : {}),
-        stream: true,
-      });
-
+    async stream(completion, events) {
+      const tools = completion.tools ?? [];
+      const messages: Anthropic.MessageParam[] = [...completion.messages];
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
-      for await (const event of events) {
-        if (
-          event.type === "content_block_delta" &&
-          event.delta.type === "text_delta"
-        ) {
-          onText(event.delta.text);
-        } else if (event.type === "message_start") {
-          usage.inputTokens = event.message.usage.input_tokens;
-        } else if (event.type === "message_delta") {
-          // The final event carries the totals.
-          usage.inputTokens = event.usage.input_tokens ?? usage.inputTokens;
-          usage.outputTokens = event.usage.output_tokens;
+
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        const stream = sdk().messages.stream({
+          model: completion.model,
+          max_tokens: completion.maxTokens ?? DEFAULT_MAX_TOKENS,
+          ...(completion.system ? { system: completion.system } : {}),
+          messages,
+          ...(tools.length > 0 ? { tools: tools.map(toAnthropicTool) } : {}),
+          ...(completion.effort
+            ? { output_config: { effort: completion.effort } }
+            : {}),
+          ...(completion.temperature !== undefined
+            ? { temperature: completion.temperature }
+            : {}),
+        });
+        for await (const event of stream) {
+          if (
+            event.type === "content_block_delta" &&
+            event.delta.type === "text_delta"
+          ) {
+            events.text(event.delta.text);
+          }
         }
+        // Tool input may stream early, but nothing runs before the final
+        // message says how the reply ended.
+        const message = await stream.finalMessage();
+        usage.inputTokens += message.usage.input_tokens;
+        usage.outputTokens += message.usage.output_tokens;
+
+        // Any other stop reason ends the turn, including max_tokens cutting
+        // a reply inside a tool call: a truncated input must never run.
+        if (message.stop_reason !== "tool_use") break;
+
+        messages.push({ role: "assistant", content: message.content });
+        // Several calls in one message: run them in order and send every
+        // result back together in one user message.
+        const results: Anthropic.ToolResultBlockParam[] = [];
+        for (const block of message.content) {
+          if (block.type !== "tool_use") continue;
+          const call = await runTool(tools, block.name, block.input);
+          events.tool?.(call);
+          results.push({
+            type: "tool_result",
+            tool_use_id: block.id,
+            content: call.result,
+            ...(call.isError ? { is_error: true } : {}),
+          });
+        }
+        messages.push({ role: "user", content: results });
       }
       return usage;
     },
+  };
+}
+
+/** A registry tool in the Messages API's format. */
+function toAnthropicTool(tool: Tool): Anthropic.Tool {
+  return {
+    name: tool.name,
+    description: tool.description,
+    input_schema: z.toJSONSchema(tool.input) as Anthropic.Tool.InputSchema,
+    // Streams the input as the model writes it; the loop still waits for the
+    // final message before running anything.
+    eager_input_streaming: true,
   };
 }
 

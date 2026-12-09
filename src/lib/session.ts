@@ -3,13 +3,14 @@ import type {
   Message,
   Model,
   Provider,
+  StreamEvents,
   Usage,
 } from "@/lib/providers";
 
 /** Settings applied to every call in the session. */
 export type SessionSettings = Pick<
   Completion,
-  "effort" | "temperature" | "maxTokens"
+  "effort" | "temperature" | "maxTokens" | "tools"
 >;
 
 /**
@@ -47,7 +48,7 @@ export class Session {
    * Streams one reply and keeps both messages. A turn that fails throws and
    * leaves the history as it was.
    */
-  async send(text: string, onText: (delta: string) => void): Promise<string> {
+  async send(text: string, events: StreamEvents): Promise<string> {
     const user: Message = { role: "user", content: text };
     let reply = "";
     const usage = await this.provider.stream(
@@ -57,9 +58,12 @@ export class Session {
         messages: [...this.history, user],
         ...this.settings,
       },
-      (delta) => {
-        reply += delta;
-        onText(delta);
+      {
+        text: (delta) => {
+          reply += delta;
+          events.text(delta);
+        },
+        tool: events.tool,
       },
     );
     this.history.push(user, { role: "assistant", content: reply });

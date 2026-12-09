@@ -47,7 +47,7 @@ describe("claudeCli()", () => {
         model: "claude-haiku-5-5",
         messages: [{ role: "user", content: "Sky?" }],
       },
-      (d) => (text += d),
+      { text: (d) => (text += d) },
     );
     expect(text).toBe("Blue.");
     expect(usage).toEqual({ inputTokens: 42, outputTokens: 6 });
@@ -67,7 +67,7 @@ describe("claudeCli()", () => {
     await expect(
       provider.stream(
         { model: "x", messages: [{ role: "user", content: "hi" }] },
-        () => {},
+        { text: () => {} },
       ),
     ).rejects.toThrow("claude CLI: Not logged in");
   });

@@ -32,7 +32,9 @@ export function claudeCli(options: { run?: RunCli } = {}): Provider {
       { id: "claude-sonnet-5-5" },
       { id: "claude-opus-5-5" },
     ],
-    async stream(completion, onText) {
+    // Text only: the CLI runs WorkBot's tools nowhere, so completion.tools
+    // is ignored.
+    async stream(completion, events) {
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
       let failure: string | undefined;
       for await (const line of run(cliArgs(completion), cliEnv(completion))) {
@@ -43,7 +45,7 @@ export function claudeCli(options: { run?: RunCli } = {}): Provider {
           event.event?.type === "content_block_delta" &&
           event.event.delta?.type === "text_delta"
         ) {
-          onText(event.event.delta.text);
+          events.text(event.event.delta.text);
         } else if (event.type === "result") {
           if (event.is_error) failure = String(event.result ?? event.subtype);
           const u = event.usage ?? {};
