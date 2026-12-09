@@ -89,3 +89,11 @@ function readPosthogApiHost(): string {
 
 /** PostHog's API host, which differs from the ingestion host: US unless set. */
 export const POSTHOG_API_HOST = readPosthogApiHost();
+
+/**
+ * Model provider keys. Both are optional at startup: a provider without its
+ * key fails at its first request, where the error can be shown. Keep them in
+ * .env.local, never in the repo.
+ */
+export const ANTHROPIC_API_KEY = readOptional("ANTHROPIC_API_KEY");
+export const OPENAI_API_KEY = readOptional("OPENAI_API_KEY");
