@@ -1,0 +1,197 @@
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
+/** At most this many bytes of a body are read. */
+export const MAX_BYTES = 512 * 1024;
+/** The extracted text of a page is cut to this many characters. */
+export const MAX_CHARS = 8_000;
+const MAX_REDIRECTS = 5;
+
+export type WebOptions = {
+  fetch?: typeof globalThis.fetch;
+  /** Resolves a host name to its addresses; tests pass a fake. */
+  lookup?: (hostname: string) => Promise<string[]>;
+};
+
+export type Page = { url: string; title: string; text: string };
+
+/**
+ * Fetches a public web page and returns its text. It refuses anything but
+ * http and https, localhost and .internal names, and every host that resolves
+ * to a private, shared (100.64.0.0/10) or link-local (169.254.0.0/16, where
+ * cloud metadata services answer) address. It follows redirects by hand, so
+ * each hop is checked the same way, and reads at most 512 KB of the body.
+ */
+export async function readPage(
+  address: string,
+  options: WebOptions = {},
+): Promise<Page> {
+  const fetch = options.fetch ?? globalThis.fetch;
+  const lookup = options.lookup ?? defaultLookup;
+
+  let url = new URL(address);
+  for (let hop = 0; ; hop++) {
+    await assertPublic(url, lookup);
+    const response = await fetch(url, {
+      redirect: "manual",
+      headers: { accept: "text/html, text/plain;q=0.9, */*;q=0.1" },
+    });
+    const location = response.headers.get("location");
+    if (response.status >= 300 && response.status < 400 && location) {
+      if (hop >= MAX_REDIRECTS) throw new Error("Too many redirects.");
+      url = new URL(location, url);
+      continue;
+    }
+    if (!response.ok) {
+      throw new Error(`${url} answered ${response.status}.`);
+    }
+    const html = await readCapped(response, MAX_BYTES);
+    return { url: url.toString(), ...extractText(html) };
+  }
+}
+
+export type SearchResult = { title: string; url: string; snippet: string };
+
+/** Searches the web with Brave Search's API. */
+export async function searchWeb(
+  query: string,
+  options: { key: string; fetch?: typeof globalThis.fetch; count?: number },
+): Promise<SearchResult[]> {
+  const fetch = options.fetch ?? globalThis.fetch;
+  const url = new URL("https://api.search.brave.com/res/v1/web/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("count", String(options.count ?? 5));
+  const response = await fetch(url, {
+    headers: {
+      accept: "application/json",
+      "x-subscription-token": options.key,
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Brave Search answered ${response.status}.`);
+  }
+  const body = (await response.json()) as {
+    web?: { results?: { title: string; url: string; description?: string }[] };
+  };
+  return (body.web?.results ?? []).map((result) => ({
+    title: result.title,
+    url: result.url,
+    snippet: stripTags(result.description ?? ""),
+  }));
+}
+
+async function defaultLookup(hostname: string): Promise<string[]> {
+  const records = await dnsLookup(hostname, { all: true });
+  return records.map((record) => record.address);
+}
+
+async function assertPublic(
+  url: URL,
+  lookup: (hostname: string) => Promise<string[]>,
+) {
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`Refusing ${url.protocol} URLs: only http and https.`);
+  }
+  // URL keeps IPv6 literals in brackets.
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".internal")
+  ) {
+    throw new Error(`Refusing ${host}: it is not a public host.`);
+  }
+  const addresses = isIP(host) ? [host] : await lookup(host);
+  for (const address of addresses) {
+    if (isPrivateAddress(address)) {
+      throw new Error(`Refusing ${host}: it resolves to ${address}.`);
+    }
+  }
+}
+
+/** Private, loopback, shared, link-local and unspecified addresses. */
+export function isPrivateAddress(address: string): boolean {
+  if (isIP(address) === 4) return isPrivateIPv4(address);
+  const ip = address.toLowerCase();
+  // An IPv4 address carried in IPv6 (::ffff:10.0.0.1).
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPrivateIPv4(mapped[1]);
+  return (
+    ip === "::" ||
+    ip === "::1" ||
+    /^f[cd]/.test(ip) || // fc00::/7, unique local
+    /^fe[89ab]/.test(ip) || // fe80::/10, link-local
+    ip.startsWith("::ffff:") // other mapped forms
+  );
+}
+
+function isPrivateIPv4(address: string): boolean {
+  const [a, b] = address.split(".").map(Number);
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10, shared
+    (a === 169 && b === 254) || // 169.254.0.0/16, link-local
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224 // multicast and reserved
+  );
+}
+
+async function readCapped(response: Response, maxBytes: number) {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const room = maxBytes - size;
+    chunks.push(value.length > room ? value.subarray(0, room) : value);
+    size += Math.min(value.length, room);
+  }
+  await reader.cancel().catch(() => {});
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+const BLOCK_TAGS =
+  /<\/?(p|div|br|li|ul|ol|h[1-6]|tr|table|section|article|header|footer|blockquote|pre|hr)\b[^>]*>/gi;
+
+/**
+ * Drops scripts, styles and tags but keeps block boundaries as line breaks,
+ * and cuts the result to 8,000 characters.
+ */
+export function extractText(html: string): { title: string; text: string } {
+  const title = decodeEntities(
+    html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "",
+  ).trim();
+  const text = decodeEntities(
+    html
+      .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "")
+      .replace(/<head\b[\s\S]*?<\/head\s*>/gi, "")
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(BLOCK_TAGS, "\n")
+      .replace(/<[^>]+>/g, ""),
+  )
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+  return { title, text: text.slice(0, MAX_CHARS) };
+}
+
+function stripTags(html: string) {
+  return decodeEntities(html.replace(/<[^>]+>/g, "")).trim();
+}
+
+function decodeEntities(text: string) {
+  return text
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, "&");
+}
