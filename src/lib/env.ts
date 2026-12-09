@@ -98,6 +98,22 @@ export const POSTHOG_API_HOST = readPosthogApiHost();
 export const ANTHROPIC_API_KEY = readOptional("ANTHROPIC_API_KEY");
 
 /**
+ * Which provider the live tests use: "claude-cli" (the default, on the Claude
+ * Code subscription) or "anthropic" (the API key, which costs money).
+ */
+export const LIVE_PROVIDER = readOptional("LIVE_PROVIDER") || "claude-cli";
+
+/**
+ * The environment for a `claude` subprocess, without ANTHROPIC_API_KEY, so the
+ * CLI signs in with the Claude Code subscription instead of billing the key.
+ */
+export function claudeCliEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.ANTHROPIC_API_KEY;
+  return env;
+}
+
+/**
  * A Brave Search API key. Optional: without it, the tool registry leaves out
  * web_search. Keep it in .env.local, never in the repo.
  */

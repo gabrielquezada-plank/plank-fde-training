@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { anthropic } from "@/lib/providers";
+import { LIVE_PROVIDER } from "@/lib/env";
+import { providers } from "@/lib/providers";
 
-// Proves the integration works against the real API, not that answers are
-// good, so it uses the small model. Run with pnpm test:live.
-describe("anthropic() live", () => {
+// Proves the integration works against a real model, not that answers are
+// good, so it uses the small model. pnpm test:live runs it through the Claude
+// Code CLI on the subscription; pnpm test:live:api uses the API key.
+describe(`${LIVE_PROVIDER} live`, () => {
   it("answers a one-word question and reports usage", async () => {
     let reply = "";
-    const usage = await anthropic().stream(
+    const usage = await providers[LIVE_PROVIDER]().stream(
       {
         model: "claude-haiku-5-5",
         system: "Answer in one word.",
