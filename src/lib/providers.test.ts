@@ -40,10 +40,10 @@ const completion: Completion = {
 };
 
 async function collect(
-  stream: (onText: (delta: string) => void) => Promise<unknown>,
+  stream: (events: { text: (delta: string) => void }) => Promise<unknown>,
 ) {
   const deltas: string[] = [];
-  const usage = await stream((delta) => deltas.push(delta));
+  const usage = await stream({ text: (delta) => deltas.push(delta) });
   return { deltas, usage };
 }
 
@@ -98,8 +98,8 @@ describe("anthropic()", () => {
   it("streams text deltas in order and takes usage from the final event", async () => {
     const { fetch } = fakeFetch(events);
     const provider = anthropic({ apiKey: "test", fetch });
-    const { deltas, usage } = await collect((onText) =>
-      provider.stream(completion, onText),
+    const { deltas, usage } = await collect((events) =>
+      provider.stream(completion, events),
     );
     expect(deltas).toEqual(["Bl", "ue"]);
     expect(usage).toEqual({ inputTokens: 15, outputTokens: 4 });
@@ -109,7 +109,7 @@ describe("anthropic()", () => {
     const { fetch, requests } = fakeFetch(events);
     await anthropic({ apiKey: "test", fetch }).stream(
       { ...completion, effort: "low", temperature: 0.5 },
-      () => {},
+      { text: () => {} },
     );
     expect(requests).toHaveLength(1);
     expect(requests[0].url).toMatch(/\/v1\/messages$/);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculator, registry } from "@/lib/tools";
+import { calculator, registry, runTool } from "@/lib/tools";
 
 describe("registry", () => {
   it("holds calculator, read_url and save_note without a Brave key", () => {
@@ -28,5 +28,24 @@ describe("tool()", () => {
     const input = calculator.input.parse({ expression: "1234 * 5678" });
     expect(await calculator.run(input)).toBe("7006652");
     expect(calculator.input.safeParse({ expression: 4 }).success).toBe(false);
+  });
+});
+
+describe("runTool", () => {
+  it("parses the input with the tool's schema before running it", async () => {
+    expect(
+      await runTool([calculator], "calculator", { expression: "2 ^ 10" }),
+    ).toEqual({
+      name: "calculator",
+      input: { expression: "2 ^ 10" },
+      result: "1024",
+      isError: false,
+    });
+    expect(
+      await runTool([calculator], "calculator", { expression: 2 }),
+    ).toMatchObject({
+      isError: true,
+      result: expect.stringMatching(/^Invalid input/),
+    });
   });
 });

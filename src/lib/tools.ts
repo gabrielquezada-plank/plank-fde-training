@@ -93,6 +93,45 @@ export function webSearch(key: string) {
   });
 }
 
+/** One tool call the model made, and how it went. */
+export type ToolCall = {
+  name: string;
+  input: unknown;
+  /** What goes back to the model: the tool's output or the error message. */
+  result: string;
+  isError: boolean;
+};
+
+/**
+ * Runs one tool call: finds the tool, parses the input with its schema, runs
+ * it and catches what it throws. An unknown tool, invalid input or a failure
+ * comes back as an error result, never as an exception, so the model sees
+ * what went wrong and can try again.
+ */
+export async function runTool(
+  tools: Tool[],
+  name: string,
+  input: unknown,
+): Promise<ToolCall> {
+  const call = (result: string, isError: boolean): ToolCall => ({
+    name,
+    input,
+    result,
+    isError,
+  });
+  const found = tools.find((t) => t.name === name);
+  if (!found) return call(`Unknown tool: ${name}.`, true);
+  const parsed = found.input.safeParse(input);
+  if (!parsed.success) {
+    return call(`Invalid input: ${z.prettifyError(parsed.error)}`, true);
+  }
+  try {
+    return call(await found.run(parsed.data), false);
+  } catch (error) {
+    return call(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
 /** The tools the model may call. web_search needs BRAVE_SEARCH_KEY. */
 export function registry(braveKey = BRAVE_SEARCH_KEY): Tool[] {
   return [
