@@ -18,4 +18,10 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists requests_newest_first_idx
     on requests (created_at desc, seq desc)`,
+  `create table if not exists notes (
+    id uuid primary key default gen_random_uuid(),
+    title text not null,
+    body text not null,
+    created_at timestamptz not null default now()
+  )`,
 ];

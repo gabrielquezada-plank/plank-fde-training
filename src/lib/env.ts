@@ -112,3 +112,9 @@ export function claudeCliEnv(): NodeJS.ProcessEnv {
   delete env.ANTHROPIC_API_KEY;
   return env;
 }
+
+/**
+ * A Brave Search API key. Optional: without it, the tool registry leaves out
+ * web_search. Keep it in .env.local, never in the repo.
+ */
+export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
