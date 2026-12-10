@@ -43,7 +43,7 @@ which reads analytics events and needs `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONA
 `content/policies/CLAUDE.md` the rules for policy files. Claude Code loads each one the
 first time a session reads or edits a file in that folder.
 
-**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-32), one section of
+**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-36), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
 its id, such as `(WB-6)`. Ticket ids go in commit subjects only, never in code.
 
