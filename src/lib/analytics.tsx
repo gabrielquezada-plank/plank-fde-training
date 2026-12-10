@@ -1,12 +1,10 @@
 import { io } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { Suspense } from "react";
 
 import { POSTHOG_HOST, POSTHOG_KEY } from "@/lib/env";
-
-/** The cookie src/proxy.ts sets, holding each visitor's id. */
-export const VISITOR_COOKIE = "visitor";
+import { visitorId } from "@/lib/visitor";
 
 /**
  * src/proxy.ts sets this request header to the request's method, replacing
@@ -46,7 +44,9 @@ export async function track(
     return;
   }
   const key = POSTHOG_KEY;
-  const visitor = (await cookies()).get(VISITOR_COOKIE)?.value ?? "anonymous";
+  // PostHog needs a distinct id, so an unknown caller is "anonymous" here.
+  // Only analytics does this: visitorId() itself never invents an id.
+  const visitor = (await visitorId()) ?? "anonymous";
   const timestamp = new Date().toISOString();
 
   after(async () => {
