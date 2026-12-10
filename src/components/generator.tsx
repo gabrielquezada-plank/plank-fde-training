@@ -18,16 +18,29 @@ export const EXAMPLES = [
 export function Generator() {
   const [prompt, setPrompt] = useState("");
   const [sent, setSent] = useState(false);
-  const { spec, isStreaming, error, send } = useUIStream({
+  // A new key per fresh page, so its state store starts empty.
+  const [page, setPage] = useState(0);
+  const { spec, isStreaming, error, send, clear } = useUIStream({
     api: "/api/generate",
   });
+  const editing = Boolean(spec?.root);
 
-  const generate = (text: string) => {
+  // With a page on screen, a description is a follow-up: it goes with the
+  // current spec, so the model edits the page instead of starting over.
+  const generate = (text: string, fresh = !editing) => {
     const trimmed = text.trim();
     if (!trimmed || isStreaming) return;
-    setPrompt(trimmed);
+    if (fresh) setPage((n) => n + 1);
+    setPrompt(fresh ? trimmed : "");
     setSent(true);
-    void send(trimmed);
+    void send(trimmed, fresh ? undefined : { previousSpec: spec });
+  };
+
+  const startOver = () => {
+    clear();
+    setPrompt("");
+    setSent(false);
+    setPage((n) => n + 1);
   };
 
   // A text stream carries no error events, so a reply with no root at all
@@ -44,8 +57,12 @@ export function Generator() {
         }}
       >
         <Textarea
-          aria-label="Describe the page"
-          placeholder="Describe a dashboard, a form or a timeline"
+          aria-label={editing ? "Describe a change" : "Describe the page"}
+          placeholder={
+            editing
+              ? "Describe a change, such as: make the chart a pie"
+              : "Describe a dashboard, a form or a timeline"
+          }
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
@@ -57,8 +74,18 @@ export function Generator() {
         />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={isStreaming || !prompt.trim()}>
-            {isStreaming ? "Generating…" : "Generate"}
+            {isStreaming ? "Generating…" : editing ? "Update page" : "Generate"}
           </Button>
+          {editing && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isStreaming}
+              onClick={startOver}
+            >
+              Start over
+            </Button>
+          )}
           {EXAMPLES.map((example) => (
             <Button
               key={example}
@@ -66,7 +93,7 @@ export function Generator() {
               variant="outline"
               size="sm"
               disabled={isStreaming}
-              onClick={() => generate(example)}
+              onClick={() => generate(example, true)}
             >
               {example.split(":")[0].split(",")[0]}
             </Button>
@@ -84,7 +111,9 @@ export function Generator() {
           No page came back. Try describing it another way.
         </p>
       )}
-      {spec?.root && <GeneratedUI spec={spec} loading={isStreaming} />}
+      {spec?.root && (
+        <GeneratedUI key={page} spec={spec} loading={isStreaming} />
+      )}
     </div>
   );
 }

@@ -1,14 +1,16 @@
 "use client";
 
 import {
+  ActionProvider,
+  createStateStore,
   defineRegistry,
   JSONUIProvider,
   Renderer,
   useBoundProp,
+  useStateStore,
   type Spec,
 } from "@json-render/react";
-import { createStateStore } from "@json-render/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +40,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { catalog } from "@/lib/catalog";
+import { submitRequest } from "@/lib/submit-request";
 import { cn } from "cn";
 
 /*
@@ -488,11 +491,34 @@ export const { registry } = defineRegistry(catalog, {
     ),
   },
   actions: {
-    // Filing the request arrives with the page editing work; until then the
-    // action does nothing.
-    submit_request: async () => {},
+    // The live handler is in Actions below, which owns the page's store;
+    // this one serves executeAction outside the provider.
+    submit_request: async (params, setState) => {
+      const submission = await submitRequest(params);
+      setState((prev) => ({ ...prev, submission }));
+    },
   },
 });
+
+/**
+ * Builds the page's action handlers from its state store and hands them to
+ * ActionProvider. Handlers need the store, which exists only inside the
+ * provider, so this sits between JSONUIProvider and the Renderer.
+ * submit_request writes its outcome to /submission for the page to show.
+ */
+function Actions({ children }: { children: ReactNode }) {
+  const { set } = useStateStore();
+  const handlers = useMemo(
+    () => ({
+      submit_request: async (params: Record<string, unknown>) => {
+        set("/submission", { status: "pending", message: "Filing…" });
+        set("/submission", await submitRequest(params));
+      },
+    }),
+    [set],
+  );
+  return <ActionProvider handlers={handlers}>{children}</ActionProvider>;
+}
 
 /** JSON Pointer updates for every top-level key of the spec's state, cloned. */
 const stateUpdates = (state: Record<string, unknown> | undefined) =>
@@ -526,7 +552,9 @@ export function GeneratedUI({
 
   return (
     <JSONUIProvider registry={registry} store={store}>
-      <Renderer spec={spec} registry={registry} loading={loading} />
+      <Actions>
+        <Renderer spec={spec} registry={registry} loading={loading} />
+      </Actions>
     </JSONUIProvider>
   );
 }
