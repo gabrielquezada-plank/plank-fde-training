@@ -14,6 +14,7 @@ describe("SiteHeader", () => {
     expect(markup).toContain('href="/policies"');
     expect(markup).toContain('href="/dashboards"');
     expect(markup).toContain('href="/admin"');
+    expect(markup).toContain('href="/settings"');
   });
 
   it("shows the navigation links in semibold", () => {
@@ -21,10 +22,10 @@ describe("SiteHeader", () => {
     const links = [...markup.matchAll(/<a [^>]*>/g)]
       .map(([tag]) => tag)
       .filter((tag) =>
-        /href="\/(chat|requests|policies|dashboards|admin)"/.test(tag),
+        /href="\/(chat|requests|policies|dashboards|admin|settings)"/.test(tag),
       );
 
-    expect(links).toHaveLength(5);
+    expect(links).toHaveLength(6);
     for (const tag of links) {
       const classes = tag.match(/class="([^"]*)"/)?.[1].split(" ") ?? [];
       expect(classes).toContain("font-semibold");

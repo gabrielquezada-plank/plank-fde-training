@@ -31,6 +31,9 @@ export function SiteHeader() {
           <Link href="/admin" className={navLink}>
             Admin
           </Link>
+          <Link href="/settings" className={navLink}>
+            Settings
+          </Link>
         </nav>
       </div>
     </header>
