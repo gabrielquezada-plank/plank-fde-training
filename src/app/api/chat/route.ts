@@ -5,17 +5,34 @@ import {
   safeValidateUIMessages,
   streamText,
   toUIMessageStream,
+  type UIMessage,
 } from "ai";
+import { after } from "next/server";
 
 import { PostRequest, type BadRequest } from "@/app/api/chat/types";
 import { MAX_ROUNDS } from "@/lib/providers";
 import { chatModel, chatTools } from "@/lib/chat";
+import {
+  extractMemories,
+  listMemories,
+  memoryNote,
+  recentMemories,
+  remember,
+} from "@/lib/memory";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
+import { visitorId } from "@/lib/visitor";
 
 // A tool loop on the large model can outlast the platform's default limit;
 // this raises it for this route, up to the plan's ceiling. The route runs on
 // the Node.js runtime, the default, which the SDKs and the database need.
 export const maxDuration = 60;
+
+/** The text of a message's text parts, joined. */
+const textOf = (message: UIMessage | undefined) =>
+  (message?.parts ?? [])
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n")
+    .trim();
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
@@ -59,9 +76,15 @@ export async function POST(request: Request) {
     ]);
   }
 
+  // Without a visitor id, nothing is read and nothing is kept.
+  const visitor = await visitorId();
+  // The most recent memories only, so the prompt stays small.
+  const known = visitor ? recentMemories(await listMemories(visitor)) : [];
+  const note = memoryNote(known);
+
   const result = streamText({
     model: chatModel(),
-    system: SYSTEM_PROMPT,
+    system: note ? `${SYSTEM_PROMPT}\n\n${note}` : SYSTEM_PROMPT,
     messages: await convertToModelMessages(messages.data),
     tools: chatTools,
     // The same 8 rounds as the terminal's tool loop.
@@ -69,6 +92,31 @@ export async function POST(request: Request) {
   });
 
   return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream, tools: chatTools }),
+    stream: toUIMessageStream({
+      stream: result.stream,
+      tools: chatTools,
+      onEnd: ({ responseMessage, isAborted }) => {
+        const user = textOf(
+          messages.data.findLast((message) => message.role === "user"),
+        );
+        const assistant = textOf(responseMessage);
+        if (!visitor || isAborted || !user || !assistant) return;
+        // After the reply has gone out, so it adds nothing to its latency.
+        // The next conversation sees the new facts; this one does not.
+        after(async () => {
+          try {
+            const facts = await extractMemories(
+              chatModel("small"),
+              { user, assistant },
+              known,
+            );
+            await remember(visitor, facts);
+          } catch (error) {
+            // Memory must never break the chat.
+            console.error("Could not extract memories", error);
+          }
+        });
+      },
+    }),
   });
 }

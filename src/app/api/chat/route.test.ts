@@ -11,6 +11,10 @@ vi.mock("@/lib/chat", async (importOriginal) => {
   return { ...actual, chatModel: () => model.current };
 });
 
+// Outside a request there is no cookie jar: these tests run as a caller
+// without a visitor id, which gets no memory.
+vi.mock("@/lib/visitor", () => ({ visitorId: async () => undefined }));
+
 const { POST, maxDuration } = await import("@/app/api/chat/route");
 
 const usage = {

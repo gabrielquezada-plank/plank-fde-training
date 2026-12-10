@@ -1,0 +1,159 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { query } from "@/lib/db";
+import { listMemories } from "@/lib/memory";
+
+const visitor = vi.hoisted(() => ({ id: "visitor-1" as string | undefined }));
+const models = vi.hoisted(() => ({
+  reply: undefined as unknown,
+  small: undefined as unknown,
+}));
+// after() runs its callback once the response is sent; here, straight away.
+const pending = vi.hoisted(() => [] as Promise<unknown>[]);
+
+vi.mock("@/lib/visitor", () => ({ visitorId: async () => visitor.id }));
+vi.mock("next/server", () => ({
+  after: (callback: () => Promise<unknown>) => pending.push(callback()),
+}));
+vi.mock("@/lib/chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat")>()),
+  chatModel: (id?: string) => (id === "small" ? models.small : models.reply),
+}));
+
+const { POST } = await import("@/app/api/chat/route");
+
+const usage = {
+  inputTokens: {
+    total: 5,
+    noCache: 5,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: { total: 5, text: 5, reasoning: undefined },
+};
+
+type StreamPart =
+  Awaited<
+    ReturnType<MockLanguageModelV4["doStream"]>
+  >["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+
+/** The reply model: answers every turn with this text. */
+const replyModel = (text: string) =>
+  new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream<StreamPart>({
+        chunks: [
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: text },
+          { type: "text-end", id: "t1" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            usage,
+          },
+        ],
+      }),
+    }),
+  });
+
+/** The small model: returns these facts. */
+const smallModel = (memories: unknown[]) =>
+  new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: JSON.stringify({ memories }) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    }),
+  });
+
+const ask = async (text: string) => {
+  const response = await POST(
+    new Request("http://localhost/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        messages: [{ id: "m1", role: "user", parts: [{ type: "text", text }] }],
+      }),
+    }),
+  );
+  await response.text();
+  await Promise.all(pending.splice(0));
+  return response;
+};
+
+const systemOf = (model: MockLanguageModelV4, call: number) =>
+  JSON.stringify(model.doStreamCalls[call].prompt[0]);
+
+beforeEach(async () => {
+  await query("delete from memories");
+  visitor.id = "visitor-1";
+  pending.length = 0;
+});
+
+describe("POST /api/chat with memory", () => {
+  it("stores what the small model extracts after the reply, and the next conversation's instructions carry it", async () => {
+    const reply = replyModel("Noted.");
+    const small = smallModel([
+      { kind: "people", text: "The person runs the support team." },
+      { kind: "preference", text: "The person prefers short answers." },
+    ]);
+    models.reply = reply;
+    models.small = small;
+
+    await ask("I run the support team, and I want short answers.");
+
+    expect((await listMemories("visitor-1")).map((m) => m.text)).toEqual([
+      "The person runs the support team.",
+      "The person prefers short answers.",
+    ]);
+    expect(JSON.stringify(small.doGenerateCalls[0].prompt)).toContain(
+      "I run the support team",
+    );
+    expect(JSON.stringify(small.doGenerateCalls[0].prompt)).toContain("Noted.");
+    expect(systemOf(reply, 0)).not.toContain("earlier conversations");
+
+    await ask("Who approves a refund over $200?");
+
+    expect(systemOf(reply, 1)).toContain("The person prefers short answers.");
+    expect(JSON.stringify(small.doGenerateCalls[1].prompt)).toContain(
+      "Already known",
+    );
+  });
+
+  it("reads and keeps nothing for a caller without a visitor id", async () => {
+    visitor.id = undefined;
+    const reply = replyModel("Hello.");
+    const small = smallModel([
+      { kind: "case", text: "The person said hello." },
+    ]);
+    models.reply = reply;
+    models.small = small;
+
+    const response = await ask("Hello");
+
+    expect(response.status).toBe(200);
+    expect(small.doGenerateCalls).toHaveLength(0);
+    expect(await query("select 1 from memories")).toHaveLength(0);
+  });
+
+  it("still answers when extraction fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    models.reply = replyModel("Fine.");
+    models.small = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new Error("rate limited");
+      },
+    });
+
+    const response = await ask("I'm on the finance team.");
+
+    expect(response.status).toBe(200);
+    expect(await listMemories("visitor-1")).toEqual([]);
+  });
+});

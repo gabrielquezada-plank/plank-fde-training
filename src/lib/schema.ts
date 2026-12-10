@@ -24,4 +24,14 @@ export const SCHEMA: readonly string[] = [
     body text not null,
     created_at timestamptz not null default now()
   )`,
+  // What WorkBot remembers about each visitor. The same sentence twice is one
+  // memory, whatever its kind.
+  `create table if not exists memories (
+    id uuid primary key default gen_random_uuid(),
+    visitor text not null,
+    kind text not null,
+    text text not null,
+    created_at timestamptz not null default now(),
+    unique (visitor, text)
+  )`,
 ];
