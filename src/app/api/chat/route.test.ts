@@ -1,0 +1,167 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BadRequest } from "@/app/api/chat/types";
+
+const model = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("@/lib/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/chat")>();
+  return { ...actual, chatModel: () => model.current };
+});
+
+const { POST } = await import("@/app/api/chat/route");
+
+const usage = {
+  inputTokens: {
+    total: 5,
+    noCache: 5,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: { total: 5, text: 5, reasoning: undefined },
+};
+const finish = (unified: "stop" | "tool-calls") => ({
+  type: "finish" as const,
+  finishReason: { unified, raw: undefined },
+  usage,
+});
+
+type StreamPart =
+  Awaited<
+    ReturnType<MockLanguageModelV4["doStream"]>
+  >["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+
+/** First step asks for the calculator; the second answers with text. */
+function scriptedModel() {
+  let step = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream<StreamPart>({
+        chunks:
+          step++ === 0
+            ? [
+                {
+                  type: "tool-call" as const,
+                  toolCallId: "call-1",
+                  toolName: "calculator",
+                  input: JSON.stringify({ expression: "1234 * 5678" }),
+                },
+                finish("tool-calls"),
+              ]
+            : [
+                { type: "text-start" as const, id: "t1" },
+                { type: "text-delta" as const, id: "t1", delta: "It is " },
+                { type: "text-delta" as const, id: "t1", delta: "7006652." },
+                { type: "text-end" as const, id: "t1" },
+                finish("stop"),
+              ],
+      }),
+    }),
+  });
+}
+
+const post = (body: unknown) =>
+  POST(
+    new Request("http://localhost/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+
+const question = {
+  id: "m1",
+  role: "user",
+  parts: [{ type: "text", text: "What is 1234 * 5678?" }],
+};
+
+/** Reads an SSE body into its JSON chunks. */
+async function chunks(response: Response) {
+  const text = await response.text();
+  return text
+    .split("\n")
+    .filter((line) => line.startsWith("data: ") && line !== "data: [DONE]")
+    .map((line) => JSON.parse(line.slice("data: ".length)));
+}
+
+describe("POST /api/chat", () => {
+  beforeEach(() => {
+    model.current = scriptedModel();
+  });
+
+  it("streams a UI message stream with the tool call, its result and the text", async () => {
+    const response = await post({ id: "chat-1", messages: [question] });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-vercel-ai-ui-message-stream")).toBe("v1");
+    const parts = await chunks(response);
+    const types = parts.map((p) => p.type);
+    expect(types[0]).toBe("start");
+    expect(types.at(-1)).toBe("finish");
+    expect(parts).toContainEqual(
+      expect.objectContaining({
+        type: "tool-input-available",
+        toolName: "calculator",
+        input: { expression: "1234 * 5678" },
+      }),
+    );
+    expect(parts).toContainEqual(
+      expect.objectContaining({
+        type: "tool-output-available",
+        output: "7006652",
+      }),
+    );
+    const text = parts
+      .filter((p) => p.type === "text-delta")
+      .map((p) => p.delta)
+      .join("");
+    expect(text).toBe("It is 7006652.");
+    expect(types.indexOf("tool-output-available")).toBeLessThan(
+      types.indexOf("text-delta"),
+    );
+  });
+
+  it("sends the system prompt and the tools to the model", async () => {
+    const scripted = scriptedModel();
+    model.current = scripted;
+    await (await post({ id: "chat-1", messages: [question] })).text();
+
+    const call = scripted.doStreamCalls[0];
+    expect(call.prompt[0]).toMatchObject({ role: "system" });
+    expect(call.tools?.map((t) => t.name)).toEqual(
+      expect.arrayContaining(["calculator", "read_url", "save_note"]),
+    );
+  });
+
+  it("answers 400 when the body has no id", async () => {
+    const response = await post({ messages: [question] });
+
+    expect(response.status).toBe(400);
+    const body = BadRequest.parse(await response.json());
+    expect(body.issues[0].path).toEqual(["id"]);
+  });
+
+  it("answers 400 when a message has no parts", async () => {
+    const response = await post({
+      id: "chat-1",
+      messages: [{ id: "m1", role: "user" }],
+    });
+
+    expect(response.status).toBe(400);
+    const body = BadRequest.parse(await response.json());
+    expect(body.issues[0].code).toBe("invalid_messages");
+  });
+
+  it("answers 400 when the body is not JSON", async () => {
+    const response = await post("not json");
+
+    expect(response.status).toBe(400);
+    expect(BadRequest.parse(await response.json()).issues[0].code).toBe(
+      "invalid_json",
+    );
+  });
+});

@@ -118,3 +118,9 @@ export function claudeCliEnv(): NodeJS.ProcessEnv {
  * web_search. Keep it in .env.local, never in the repo.
  */
 export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
+
+/**
+ * The model the web chat uses. Optional: without it, the chat uses the
+ * provider's default model. The live suite sets it to the small model.
+ */
+export const CHAT_MODEL = readOptional("CHAT_MODEL");
