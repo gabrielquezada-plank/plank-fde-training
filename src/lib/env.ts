@@ -126,10 +126,12 @@ export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
 export const CHAT_MODEL = readOptional("CHAT_MODEL");
 
 /**
- * The chat's context budget in tokens. A longer history is fitted to it
- * before each reply, and the part dropped is summarized. Optional: 24,000 by
- * default, under the reply model's context window. A smaller value makes the
- * summary easy to try by hand.
+ * The chat's context budget in tokens, for the message history only: the
+ * system prompt, memories and summary come on top, about 1,000 to 2,000
+ * tokens. A longer history is fitted to it before each reply, and the part
+ * dropped is summarized. Optional: 24,000 by default, far under the reply
+ * model's context window, so the summary controls cost before it is ever a
+ * limit. A smaller value makes the summary easy to try by hand.
  */
 export const CONTEXT_BUDGET = readContextBudget();
 
