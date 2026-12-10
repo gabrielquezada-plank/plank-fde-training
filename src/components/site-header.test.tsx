@@ -9,6 +9,7 @@ describe("SiteHeader", () => {
 
     expect(markup).toContain("WorkBot");
     expect(markup).toContain('href="/"');
+    expect(markup).toContain('href="/chat"');
     expect(markup).toContain('href="/requests"');
     expect(markup).toContain('href="/policies"');
     expect(markup).toContain('href="/admin"');
@@ -18,9 +19,9 @@ describe("SiteHeader", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
     const links = [...markup.matchAll(/<a [^>]*>/g)]
       .map(([tag]) => tag)
-      .filter((tag) => /href="\/(requests|policies|admin)"/.test(tag));
+      .filter((tag) => /href="\/(chat|requests|policies|admin)"/.test(tag));
 
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(4);
     for (const tag of links) {
       const classes = tag.match(/class="([^"]*)"/)?.[1].split(" ") ?? [];
       expect(classes).toContain("font-semibold");

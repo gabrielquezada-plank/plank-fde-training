@@ -16,6 +16,9 @@ export function SiteHeader() {
           WorkBot
         </Link>
         <nav className="flex items-center gap-1">
+          <Link href="/chat" className={navLink}>
+            Chat
+          </Link>
           <Link href="/requests" className={navLink}>
             Requests
           </Link>
