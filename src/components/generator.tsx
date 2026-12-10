@@ -20,7 +20,9 @@ export function Generator() {
   const [sent, setSent] = useState(false);
   // A new key per fresh page, so its state store starts empty.
   const [page, setPage] = useState(0);
-  const { spec, isStreaming, error, send, clear } = useUIStream({
+  // Whether the last description was an edit of the page on screen.
+  const [edited, setEdited] = useState(false);
+  const { spec, isStreaming, error, send, clear, rawLines } = useUIStream({
     api: "/api/generate",
   });
   const editing = Boolean(spec?.root);
@@ -33,6 +35,7 @@ export function Generator() {
     if (fresh) setPage((n) => n + 1);
     setPrompt(fresh ? trimmed : "");
     setSent(true);
+    setEdited(!fresh);
     void send(trimmed, fresh ? undefined : { previousSpec: spec });
   };
 
@@ -40,12 +43,20 @@ export function Generator() {
     clear();
     setPrompt("");
     setSent(false);
+    setEdited(false);
     setPage((n) => n + 1);
   };
 
   // A text stream carries no error events, so a reply with no root at all
   // is reported here rather than shown as a blank page.
   const empty = sent && !isStreaming && !error && !spec?.root;
+  // An edit that came back with no patches left the page as it was: say so.
+  const unchanged =
+    edited &&
+    !isStreaming &&
+    !error &&
+    Boolean(spec?.root) &&
+    rawLines.length === 0;
 
   return (
     <div className="grid gap-8">
@@ -109,6 +120,13 @@ export function Generator() {
       {empty && (
         <p role="status" className="text-sm text-muted-foreground">
           No page came back. Try describing it another way.
+        </p>
+      )}
+      {unchanged && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Nothing on the page changed. Try naming what to change, such as
+          &ldquo;make the team chart a pie&rdquo; or &ldquo;refresh the
+          numbers&rdquo;.
         </p>
       )}
       {spec?.root && (

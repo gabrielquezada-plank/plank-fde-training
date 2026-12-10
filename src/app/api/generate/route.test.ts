@@ -157,6 +157,8 @@ describe("POST /api/generate", () => {
     const system = instructions(mock);
     expect(system).toContain("CURRENT PAGE");
     expect(system).toContain('"type":"BarChart"');
+    expect(system).toContain("Always answer with at least one patch");
+    expect(system).toContain("refresh or update");
   });
 
   it("answers 400 without a prompt, with a malformed spec, or with a body that is not JSON", async () => {
