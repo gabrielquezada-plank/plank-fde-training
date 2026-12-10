@@ -132,3 +132,18 @@ export function upsert(
 export function saveConversation(id: string, messages: UIMessage[]) {
   saveConversations(upsert(getConversations(), id, messages));
 }
+
+/** The list without one conversation. */
+export function remove(list: Conversation[], id: string): Conversation[] {
+  return list.filter((c) => c.id !== id);
+}
+
+/** Deletes one conversation from this browser. */
+export function deleteConversation(id: string) {
+  saveConversations(remove(getConversations(), id));
+}
+
+/** Deletes every conversation kept in this browser. */
+export function clearConversations() {
+  saveConversations([]);
+}

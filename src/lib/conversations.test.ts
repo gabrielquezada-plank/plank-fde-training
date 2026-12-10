@@ -2,6 +2,8 @@ import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  clearConversations,
+  deleteConversation,
   getConversations,
   getServerConversations,
   saveConversation,
@@ -100,6 +102,37 @@ describe("the store", () => {
   it("gives the server a constant empty list", () => {
     expect(getServerConversations()).toEqual([]);
     expect(getServerConversations()).toBe(getServerConversations());
+  });
+});
+
+describe("deleting", () => {
+  it("deletes one conversation and keeps the others in order", () => {
+    saveConversation("a", [user("1", "First")]);
+    saveConversation("b", [user("2", "Second")]);
+    saveConversation("c", [user("3", "Third")]);
+
+    deleteConversation("b");
+
+    expect(getConversations().map((c) => c.id)).toEqual(["c", "a"]);
+  });
+
+  it("ignores an id it does not hold", () => {
+    saveConversation("a", [user("1", "First")]);
+    deleteConversation("nope");
+    expect(getConversations().map((c) => c.id)).toEqual(["a"]);
+  });
+
+  it("clears every conversation and notifies subscribers", () => {
+    saveConversation("a", [user("1", "First")]);
+    saveConversation("b", [user("2", "Second")]);
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+
+    clearConversations();
+
+    expect(getConversations()).toEqual([]);
+    expect(listener).toHaveBeenCalledOnce();
+    unsubscribe();
   });
 });
 

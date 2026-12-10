@@ -2,11 +2,13 @@
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 import type { UIMessage } from "ai";
+import { Trash2Icon } from "lucide-react";
 
 import { Chat } from "@/components/chat/chat";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
+  deleteConversation,
   getConversations,
   getServerConversations,
   saveConversation,
@@ -32,6 +34,11 @@ export function ConversationsView({ newId }: { newId: string }) {
     [activeId],
   );
   const newChat = () => setActiveId(crypto.randomUUID());
+  // Deleting the open conversation starts a new one in its place.
+  const remove = (id: string) => {
+    deleteConversation(id);
+    if (id === activeId) newChat();
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
@@ -43,18 +50,35 @@ export function ConversationsView({ newId }: { newId: string }) {
         >
           <ul className="flex flex-col gap-1">
             {conversations.map((c) => (
-              <li key={c.id}>
+              <li
+                key={c.id}
+                className={cn(
+                  "group flex items-center rounded-md hover:bg-muted",
+                  c.id === activeId && "bg-muted",
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => setActiveId(c.id)}
                   aria-current={c.id === activeId ? "page" : undefined}
                   className={cn(
-                    "w-full truncate rounded-md px-3 py-2 text-left text-sm hover:bg-muted",
-                    c.id === activeId && "bg-muted font-medium",
+                    "min-w-0 flex-1 truncate px-3 py-2 text-left text-sm",
+                    c.id === activeId && "font-medium",
                   )}
                 >
                   {c.title}
                 </button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => remove(c.id)}
+                  aria-label={`Delete conversation: ${c.title}`}
+                  title="Delete conversation"
+                  className="mr-1 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                >
+                  <Trash2Icon />
+                </Button>
               </li>
             ))}
           </ul>
@@ -77,6 +101,15 @@ export function ConversationsView({ newId }: { newId: string }) {
             </option>
           ))}
         </NativeSelect>
+        {active && (
+          <Button
+            variant="outline"
+            onClick={() => remove(activeId)}
+            aria-label={`Delete conversation: ${active.title}`}
+          >
+            <Trash2Icon />
+          </Button>
+        )}
         <Button onClick={newChat}>New chat</Button>
       </div>
 
