@@ -108,10 +108,13 @@ describe("POST /api/chat with memory", () => {
 
     await ask("I run the support team, and I want short answers.");
 
-    expect((await listMemories("visitor-1")).map((m) => m.text)).toEqual([
-      "The person runs the support team.",
-      "The person prefers short answers.",
-    ]);
+    // Facts saved in the same instant share a timestamp, so order is not checked.
+    expect((await listMemories("visitor-1")).map((m) => m.text).sort()).toEqual(
+      [
+        "The person prefers short answers.",
+        "The person runs the support team.",
+      ],
+    );
     expect(JSON.stringify(small.doGenerateCalls[0].prompt)).toContain(
       "I run the support team",
     );

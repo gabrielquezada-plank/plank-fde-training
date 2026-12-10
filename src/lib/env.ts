@@ -124,3 +124,23 @@ export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
  * provider's default model. The live suite sets it to the small model.
  */
 export const CHAT_MODEL = readOptional("CHAT_MODEL");
+
+/**
+ * The chat's context budget in tokens. A longer history is fitted to it
+ * before each reply, and the part dropped is summarized. Optional: 24,000 by
+ * default, under the reply model's context window. A smaller value makes the
+ * summary easy to try by hand.
+ */
+export const CONTEXT_BUDGET = readContextBudget();
+
+function readContextBudget(): number {
+  const value = readOptional("CONTEXT_BUDGET");
+  if (value === undefined) return 24_000;
+  const budget = Number(value);
+  if (!Number.isInteger(budget) || budget <= 0) {
+    throw new Error(
+      "CONTEXT_BUDGET must be a positive whole number of tokens.",
+    );
+  }
+  return budget;
+}

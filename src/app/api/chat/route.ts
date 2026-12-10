@@ -19,6 +19,13 @@ import {
   recentMemories,
   remember,
 } from "@/lib/memory";
+import {
+  compact,
+  fitContext,
+  summaryNote,
+  type Compacted,
+} from "@/lib/context";
+import { CONTEXT_BUDGET } from "@/lib/env";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { visitorId } from "@/lib/visitor";
 
@@ -82,10 +89,30 @@ export async function POST(request: Request) {
   const known = visitor ? recentMemories(await listMemories(visitor)) : [];
   const note = memoryNote(known);
 
+  // Over the budget, send the first message and the newest that fit, and
+  // carry a summary of the rest in the instructions.
+  let context: Compacted;
+  try {
+    context = await compact(chatModel("small"), messages.data, CONTEXT_BUDGET);
+  } catch (error) {
+    // A failed summary must not break the chat: answer from what fits.
+    console.error("Could not summarize the conversation", error);
+    context = {
+      messages: fitContext(messages.data, CONTEXT_BUDGET).kept,
+    };
+  }
+  const system = [
+    SYSTEM_PROMPT,
+    note,
+    context.summary && summaryNote(context.summary),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   const result = streamText({
     model: chatModel(),
-    system: note ? `${SYSTEM_PROMPT}\n\n${note}` : SYSTEM_PROMPT,
-    messages: await convertToModelMessages(messages.data),
+    system,
+    messages: await convertToModelMessages(context.messages),
     tools: chatTools,
     // The same 8 rounds as the terminal's tool loop.
     stopWhen: isStepCount(MAX_ROUNDS),
