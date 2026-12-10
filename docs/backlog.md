@@ -37,6 +37,11 @@ Ticket ids go in commit subjects only, never in code.
 | WB-25 | Four tools in one registry                    | M    | Done   |
 | WB-26 | The tool loop                                 | M    | Done   |
 | WB-27 | A research chain with citations               | M    | Done   |
+| WB-28 | Stream chat from a route                      | M    | Done   |
+| WB-29 | Build the chat window                         | M    | Done   |
+| WB-30 | Keep conversations in the browser             | M    | Done   |
+| WB-31 | Add the console assistant                     | S    | Done   |
+| WB-32 | Deploy and verify                             | S    | Done   |
 
 ## WB-1: Landing page
 
@@ -277,3 +282,75 @@ the web, with a numbered citation after every fact. (PR #56)
 - [x] Events report step(message), text(delta) and spend(model, usage). The session's record(model, usage) counts the spend, and the terminal has /research <question>
 - [x] Tests with a scripted provider check the steps, the model for each call, the citations and the plan retry. research.live.test.ts runs the chain on the small model and checks it cites the refunds policy
 - [x] /research How much can a support agent refund without approval? answers $200, citing the refunds policy, and /cost afterwards includes the chain's calls
+
+## WB-28: Stream chat from a route
+
+A route handler streams WorkBot's replies to the browser with the AI SDK, using the system
+prompt and the Day 7 tools, in the format the useChat hook reads. The terminal keeps its
+own provider loop. (PR #58)
+
+- [x] The AI SDK is installed with its React hooks and the Anthropic adapter (`ai`, `@ai-sdk/react`, `@ai-sdk/anthropic`)
+- [x] src/lib/chat.ts has chatModel(), which returns the default Anthropic model from the list in src/lib/providers.ts, or the id in CHAT_MODEL, through the AI SDK adapter, and chatTools, which maps the registry's tools into the SDK's tool() shape, with each schema and execute taken from the same Day 7 definition
+- [x] src/app/api/chat/route.ts validates the body's id and messages with Zod, checks the messages with safeValidateUIMessages against the tools, streams with the system prompt, the tools and stopWhen: isStepCount(8), and answers with createUIMessageStreamResponse. A bad body gets a 400 that names the failure
+- [x] A unit test with the SDK's MockLanguageModelV4 checks the shape of the stream, and that a body without an id and a message without parts each get a 400. A live test asks the small model for a calculation and finds the calculator call in the stream
+- [x] curl -N against /api/chat with one user message prints a UI message stream, and the live test shows the tool call
+
+Anthropic only, so `@ai-sdk/openai` is not installed. The live test calls the API directly,
+so it runs under `pnpm test:live:api`, not the CLI-based `pnpm test:live`. Since PR #63, the
+default model on every paid path is Haiku 5.5.
+
+## WB-29: Build the chat window
+
+The page shows the route's stream as a conversation. A UI message is made of parts: each
+text part renders as Markdown, and each tool part as a panel that follows the tool's
+state. (PR #59)
+
+- [x] Message shows a user message as a bubble, and an assistant message as Markdown for its text parts and a collapsible ToolCall for each tool part. Each ToolCall is labeled by its state, showing the input while the tool runs and the output or the error once it is done
+- [x] Markdown renders with react-markdown and rehype-highlight, and CodeBlock is a pre with a button that copies its textContent
+- [x] Chat wraps useChat. Its message list follows the stream while the reader is at the bottom and stops following when they scroll up. A pulsing dot shows while the request is pending, and a Stop button while the reply streams
+- [x] Chat's Textarea grows with its content. Enter sends and Shift+Enter adds a new line
+- [x] A question with arithmetic shows the calculator call running, then its result, then the answer with Markdown
+
+The components live in src/components/chat/, not a `_components/` folder, because /chat and
+the admin console both use them. ToolCall is a native `<details>` element, keyed by its
+state so it collapses when the tool finishes, instead of shadcn's Collapsible.
+
+## WB-30: Keep conversations in the browser
+
+Conversations survive a reload: a small store keeps them in the browser's localStorage,
+and the chat page lists them so you can switch between them or start a new one. (PR #60)
+
+- [x] src/lib/conversations.ts keeps conversations in localStorage behind subscribe, getConversations and saveConversations. Its upsert keeps a title from the first question and moves the conversation to the front
+- [x] Conversations shows the list in a sidebar next to the open chat, or as a select and a button on a phone. Switching remounts the chat with key={activeId}, and a conversation is saved once per reply
+- [x] Conversations calls io() before creating a new id with crypto.randomUUID(), and /chat renders it inside Suspense
+- [x] After a reload, the conversation is in the list, and New chat starts another one
+- [x] pnpm build prerenders /chat with no conversation id in the HTML
+
+Blocked storage reads as no conversations instead of breaking the page, and a chat left
+mid-reply saves what it has when it unmounts.
+
+## WB-31: Add the console assistant
+
+The operations team works in the admin console, so the same assistant belongs there too.
+Chat takes its conversation id as a prop, so the console reuses the component and the route
+handler as they are. (PR #61)
+
+- [x] /admin/assistant shows Chat in a fixed-height panel, and the console's side navigation links to it as Assistant, between Overview and Settings
+- [x] The header and the landing page link to /chat
+- [x] The console's assistant answers, and its conversation is separate from the public page's
+
+The console's conversation uses the fixed id `admin-assistant` and is not saved, so a
+reload clears it.
+
+## WB-32: Deploy and verify
+
+The chat works on Vercel as it does locally: the deployment has the keys it needs, and the
+chat route gets enough time for a tool loop on the large model. (PR #62)
+
+- [x] ANTHROPIC_API_KEY and DATABASE_URL are set in the Vercel project's environment variables for Production and Preview, never committed
+- [x] The chat route exports maxDuration = 60, so the function's default time limit cannot cut off a tool loop on the large model
+- [x] On the pull request's preview, /chat streams a reply with a tool call. After the merge, it does the same on production
+- [x] /api/health reports the database on the preview and on production, as it has since Day 5
+
+CHAT_MODEL=claude-haiku-5-5 is also set for Production and Preview, so the deployed chat
+runs on Haiku 5.5.
