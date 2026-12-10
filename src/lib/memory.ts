@@ -88,12 +88,25 @@ export async function forgetAll(visitor: string): Promise<number> {
   return rows.length;
 }
 
-/** The note for the system prompt, or "" when nothing is kept. */
+/**
+ * How many memories a prompt carries: the most recent ones, so the prompt
+ * stays small however long the visitor has used WorkBot.
+ */
+export const MAX_PROMPT_MEMORIES = 30;
+
+/** The most recent memories a prompt carries, oldest first. */
+export const recentMemories = <T>(memories: T[]): T[] =>
+  memories.slice(-MAX_PROMPT_MEMORIES);
+
+/**
+ * The note for the system prompt, or "" when nothing is kept. It carries the
+ * most recent MAX_PROMPT_MEMORIES facts.
+ */
 export function memoryNote(memories: Pick<Memory, "text">[]): string {
   if (memories.length === 0) return "";
   return [
     "What you remember about the person from earlier conversations. Use it to answer the way they prefer, and don't repeat it back unless they ask:",
-    ...memories.map((m) => `- ${m.text}`),
+    ...recentMemories(memories).map((m) => `- ${m.text}`),
   ].join("\n");
 }
 

@@ -76,6 +76,17 @@ describe("memoryNote", () => {
     expect(memoryNote([])).toBe("");
   });
 
+  it("carries only the 30 most recent facts", () => {
+    const memories = Array.from({ length: 40 }, (_, i) => ({
+      text: `Fact ${i}.`,
+    }));
+    const note = memoryNote(memories);
+    expect(note).not.toContain("- Fact 9.");
+    expect(note).toContain("- Fact 10.");
+    expect(note).toContain("- Fact 39.");
+    expect(note.split("\n- ")).toHaveLength(31);
+  });
+
   it("lists each fact for the system prompt", () => {
     const note = memoryNote([
       { text: "The person runs the support team." },

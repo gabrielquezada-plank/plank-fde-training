@@ -16,6 +16,7 @@ import {
   extractMemories,
   listMemories,
   memoryNote,
+  recentMemories,
   remember,
 } from "@/lib/memory";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
@@ -77,7 +78,8 @@ export async function POST(request: Request) {
 
   // Without a visitor id, nothing is read and nothing is kept.
   const visitor = await visitorId();
-  const known = visitor ? await listMemories(visitor) : [];
+  // The most recent memories only, so the prompt stays small.
+  const known = visitor ? recentMemories(await listMemories(visitor)) : [];
   const note = memoryNote(known);
 
   const result = streamText({
