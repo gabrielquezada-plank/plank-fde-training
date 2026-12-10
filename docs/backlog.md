@@ -42,6 +42,10 @@ Ticket ids go in commit subjects only, never in code.
 | WB-30 | Keep conversations in the browser             | M    | Done   |
 | WB-31 | Add the console assistant                     | S    | Done   |
 | WB-32 | Deploy and verify                             | S    | Done   |
+| WB-33 | Define the component catalog                  | M    | Done   |
+| WB-34 | Stream a page from a route                    | M    | Done   |
+| WB-35 | Render the page as it streams                 | M    | Done   |
+| WB-36 | Edit pages and file requests                  | S    | Done   |
 
 ## WB-1: Landing page
 
@@ -354,3 +358,64 @@ chat route gets enough time for a tool loop on the large model. (PR #62)
 
 CHAT_MODEL=claude-haiku-5-5 is also set for Production and Preview, so the deployed chat
 runs on Haiku 5.5.
+
+## WB-33: Define the component catalog
+
+Generated pages stay safe because the model composes only from a fixed catalog of approved
+components, each with a schema for its props. A generated page can render nothing else, and
+only with props the schema accepts. (PR #65)
+
+- [x] json-render is installed (@json-render/core and @json-render/react), and shadcn's Alert, Progress and Tabs are added with pnpm dlx shadcn@latest add alert progress tabs
+- [x] src/lib/catalog.ts defines 22 components: Page, Stack, Grid and Card for layout; Heading and Text for text; Metric and Progress for numbers; Badge and Alert for labels; Table, BarChart, LineChart, PieChart, Timeline and Tabs for data; and a form made of Form, Input, Textarea, Select, Checkbox and Button, with one action, submit_request
+- [x] Each description says when to use the component, and the props stay narrow: badges and alerts take a tone enum, and a grid takes 2 to 4 columns
+- [x] A test checks that the catalog has at least 15 components, and that catalog.prompt() names the main ones and the submit_request action
+- [x] pnpm test passes, and printing catalog.prompt() lists the 22 components with their props
+
+Props are nullable rather than optional. null is the only neutral tone: the tone enum has no
+"neutral" value, so the model has one way to say it.
+
+## WB-34: Stream a page from a route
+
+One model call gets the person's request, the company's data and the catalog's instructions
+together, and the route streams the model's JSON straight through to the browser as a page.
+(PR #66)
+
+- [x] requestSummary() in src/lib/requests.ts runs one grouped query and returns { total, byStatus, byTeam, byPriority, latest }, where latest holds the 10 latest requests
+- [x] src/app/api/generate/route.ts validates { prompt, currentSpec? }, where the spec is json-render's { root, elements, state }
+- [x] The instructions hold the summary with "use these numbers as they are and never invent figures", and, for an edit, the current spec. The route streams the text back
+- [x] A unit test with a mock model that emits 2 patches checks the stream and the instructions
+- [x] A live test on claude-haiku-5-5 creates a request, asks for a dashboard, and finds the root, a chart or table, and that request's title in the stream
+- [x] curl -N against /api/generate with a prompt prints JSON patches, and the first one sets /root
+
+The grouped query uses GROUPING SETS, and every count starts at 0. The live test runs under
+pnpm test:live:api, since the AI SDK calls the API directly.
+
+## WB-35: Render the page as it streams
+
+The patches arrive one at a time, so the browser draws a page that stays incomplete until the
+stream ends. useUIStream turns the patches into a spec, Renderer draws whatever exists so far,
+and the page keeps its state in a store it owns. (PR #67)
+
+- [x] src/components/generated-ui.tsx holds the registry, building each catalog component from the shadcn primitives. The charts are small SVG and CSS, with no chart library
+- [x] GeneratedUI creates a state store once, and an effect copies the spec's state into it whenever the spec changes, so state that streams in after the element that reads it still shows up
+- [x] src/components/generator.tsx has a Textarea, 3 example prompts (an operations dashboard, an intake form and a timeline) and the generated page below them, on its own page, /dashboards, linked from the header
+- [x] The operations dashboard example renders its counts as the JSON streams
+
+useUIStream always sends a current spec, an empty one for a fresh page, so the route treats a
+spec without a root as no edit.
+
+## WB-36: Edit pages and file requests
+
+A generated page becomes more useful when you can refine it and act on it. A follow-up
+description sends the current spec back, so the model edits the page instead of starting over,
+and a form's button runs an action that files a real request. (PR #69)
+
+- [x] The generator sends each follow-up description with the current spec
+- [x] The submit_request action parses the form's values with the request schema, posts them to /api/requests, and writes the outcome to state for the page to show
+- [x] The form example files a request that appears on /requests
+- [x] A follow-up description edits the page on screen
+
+The action's logic is src/lib/submit-request.ts, and a small Actions component hands it to
+ActionProvider with the page's store. It writes the outcome to /submission, and the catalog
+tells the model to show it in an Alert. Tests run it through the real POST /api/requests
+handler and check the request appears in listRequests.
