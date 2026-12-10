@@ -102,3 +102,19 @@ describe("the store", () => {
     expect(getServerConversations()).toBe(getServerConversations());
   });
 });
+
+describe("blocked storage", () => {
+  it("reads as no conversations and saves nothing, without throwing", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+    });
+
+    expect(getConversations()).toEqual([]);
+    expect(() => saveConversation("a", [user("1", "Hello")])).not.toThrow();
+  });
+});

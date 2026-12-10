@@ -39,8 +39,17 @@ let cache: { raw: string | null; list: Conversation[] } = {
   list: NONE,
 };
 
+/** Storage can be blocked, such as in some private windows: read nothing then. */
+function readStorage(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function getConversations(): Conversation[] {
-  const raw = localStorage.getItem(KEY);
+  const raw = readStorage();
   if (raw === cache.raw) return cache.list;
   let list = NONE;
   try {
@@ -63,7 +72,12 @@ export function getServerConversations(): Conversation[] {
 }
 
 export function saveConversations(list: Conversation[]) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    // Blocked or full storage: the conversation still works, unsaved.
+    return;
+  }
   for (const listener of listeners) listener();
 }
 

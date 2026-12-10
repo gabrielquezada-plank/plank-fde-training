@@ -56,14 +56,32 @@ export function Chat({
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const lastStatus = useRef(status);
+  const latest = useRef({ messages, onMessages, saved: messages.length });
 
   // Fires when the status returns to ready, so the page saves once per
   // reply, not once per token.
   useEffect(() => {
+    latest.current.messages = messages;
+    latest.current.onMessages = onMessages;
     const finished = status === "ready" && lastStatus.current !== "ready";
     lastStatus.current = status;
-    if (finished && messages.length > 0) onMessages?.(messages);
+    if (finished && messages.length > 0) {
+      latest.current.saved = messages.length;
+      onMessages?.(messages);
+    }
   }, [status, messages, onMessages]);
+
+  // Leaving mid-reply, such as switching conversations, unmounts the chat
+  // before it is ready again: save what it has so the question is not lost.
+  useEffect(() => {
+    const state = latest.current;
+    return () => {
+      if (state.messages.length > state.saved) {
+        state.saved = state.messages.length;
+        state.onMessages?.(state.messages);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = list.current;
