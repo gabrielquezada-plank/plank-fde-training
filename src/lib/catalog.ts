@@ -13,9 +13,9 @@ import { PRIORITIES, TEAMS } from "@/lib/request-model";
  */
 
 const tone = z
-  .enum(["neutral", "info", "success", "warning", "danger"])
+  .enum(["info", "success", "warning", "danger"])
   .nullable()
-  .describe("The colour of the label; null for neutral");
+  .describe("The colour of the label; null for a plain, neutral one");
 
 const point = z.object({ label: z.string(), value: z.number() });
 
