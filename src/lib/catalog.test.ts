@@ -40,6 +40,10 @@ describe("catalog", () => {
     expect(badge.safeParse({ text: "High", tone: "purple" }).success).toBe(
       false,
     );
+    expect(badge.safeParse({ text: "Open", tone: null }).success).toBe(true);
+    expect(badge.safeParse({ text: "Open", tone: "neutral" }).success).toBe(
+      false,
+    );
   });
 
   it("takes a string or a number as a metric's value", () => {
