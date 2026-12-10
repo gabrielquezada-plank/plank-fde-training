@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { POST } from "@/app/api/chat/route";
+// No visitor, so this call reads and keeps no memory.
+vi.mock("@/lib/visitor", () => ({ visitorId: async () => undefined }));
+
+const { POST } = await import("@/app/api/chat/route");
 import { LIVE_PROVIDER } from "@/lib/env";
 
 // The route calls the API through the AI SDK's Anthropic adapter, which the
