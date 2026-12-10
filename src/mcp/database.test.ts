@@ -122,6 +122,7 @@ describe("databaseServer", () => {
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
       "memories",
       "notes",
+      "rate_limits",
       "requests",
     ]);
   });

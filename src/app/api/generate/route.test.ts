@@ -2,7 +2,8 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BadRequest } from "@/app/api/generate/types";
+import { BadRequest, MAX_PROMPT_LENGTH } from "@/app/api/generate/types";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 import { query } from "@/lib/db";
 import { createRequest } from "@/lib/requests";
 
@@ -173,6 +174,40 @@ describe("POST /api/generate", () => {
       expect(
         BadRequest.parse(await response.json()).issues.length,
       ).toBeGreaterThan(0);
+    }
+  });
+
+  it("answers 400 naming the prompt when it is over the cap", async () => {
+    const response = await post({ prompt: "x".repeat(MAX_PROMPT_LENGTH + 1) });
+    expect(response.status).toBe(400);
+    const { issues } = BadRequest.parse(await response.json());
+    expect(issues[0].path).toEqual(["prompt"]);
+  });
+
+  it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+    await query(
+      "insert into rate_limits (key, window_start, count) values ('visitor:v1', $1, $2) on conflict (key, window_start) do update set count = excluded.count",
+      [hour.toISOString(), RATE_LIMIT_PER_HOUR],
+    );
+    try {
+      const response = await POST(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: "visitor=v1",
+          },
+          body: JSON.stringify({ prompt: "A dashboard" }),
+        }),
+      );
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toMatch(/^\d+$/);
+      expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(
+        0,
+      );
+    } finally {
+      await query("delete from rate_limits");
     }
   });
 });

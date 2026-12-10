@@ -3,6 +3,7 @@
 import { useUIStream } from "@json-render/react";
 import { useState } from "react";
 
+import { MAX_PROMPT_LENGTH } from "@/app/api/generate/types";
 import { GeneratedUI } from "@/components/generated-ui";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,6 +69,7 @@ export function Generator() {
         }}
       >
         <Textarea
+          maxLength={MAX_PROMPT_LENGTH}
           aria-label={editing ? "Describe a change" : "Describe the page"}
           placeholder={
             editing
@@ -114,7 +116,9 @@ export function Generator() {
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          The page could not be generated: {error.message}
+          {error.message.includes("Too many requests")
+            ? "You've reached this hour's limit of generated pages. Try again later."
+            : `The page could not be generated: ${error.message}`}
         </p>
       )}
       {empty && (

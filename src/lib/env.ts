@@ -135,6 +135,22 @@ export const CHAT_MODEL = readOptional("CHAT_MODEL");
  */
 export const CONTEXT_BUDGET = readContextBudget();
 
+/**
+ * How many paid requests (/api/chat, /api/generate) each caller may make per
+ * hour. Optional: 20 by default. A test or a demo can raise or lower it.
+ */
+export const RATE_LIMIT_PER_HOUR = readRateLimit();
+
+function readRateLimit(): number {
+  const value = readOptional("RATE_LIMIT_PER_HOUR");
+  if (value === undefined) return 20;
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit <= 0) {
+    throw new Error("RATE_LIMIT_PER_HOUR must be a positive whole number.");
+  }
+  return limit;
+}
+
 function readContextBudget(): number {
   const value = readOptional("CONTEXT_BUDGET");
   if (value === undefined) return 24_000;

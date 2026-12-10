@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { RequestInput, WorkRequest } from "@/lib/request-model";
+import {
+  MAX_DETAILS_LENGTH,
+  MAX_TITLE_LENGTH,
+  RequestInput,
+  WorkRequest,
+} from "@/lib/request-model";
 import {
   createRequest,
   getRequest,
@@ -38,6 +43,28 @@ describe("RequestInput", () => {
     expect(
       RequestInput.safeParse({ ...valid, priority: "urgent" }).success,
     ).toBe(false);
+  });
+});
+
+describe("RequestInput size caps", () => {
+  it("names the title or details when either is over its cap", () => {
+    const title = RequestInput.safeParse({
+      ...valid,
+      title: "x".repeat(MAX_TITLE_LENGTH + 1),
+    });
+    expect(title.error?.issues[0].path).toEqual(["title"]);
+    const details = RequestInput.safeParse({
+      ...valid,
+      details: "x".repeat(MAX_DETAILS_LENGTH + 1),
+    });
+    expect(details.error?.issues[0].path).toEqual(["details"]);
+    expect(
+      RequestInput.safeParse({
+        ...valid,
+        title: "x".repeat(MAX_TITLE_LENGTH),
+        details: "x".repeat(MAX_DETAILS_LENGTH),
+      }).success,
+    ).toBe(true);
   });
 });
 

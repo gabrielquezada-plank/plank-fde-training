@@ -4,6 +4,9 @@ import { z } from "zod";
  * POST /api/chat: the envelope useChat sends. The messages themselves are
  * checked by safeValidateUIMessages, which knows the shapes of the tool parts.
  */
+/** The longest text a person may send in one chat message. */
+export const MAX_MESSAGE_LENGTH = 4_000;
+
 export const PostRequest = z.object({
   id: z.string().min(1),
   messages: z.array(z.unknown()).min(1),

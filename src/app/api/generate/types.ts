@@ -3,8 +3,18 @@ import { z } from "zod";
 import { PageSpec } from "@/lib/generate";
 
 /** POST /api/generate: a description of the page, and the page on screen for an edit. */
+/** The longest description a person may send to the page builder. */
+export const MAX_PROMPT_LENGTH = 2_000;
+
 export const PostRequest = z.object({
-  prompt: z.string().trim().min(1).max(2000),
+  prompt: z
+    .string()
+    .trim()
+    .min(1)
+    .max(
+      MAX_PROMPT_LENGTH,
+      `A description can be at most ${MAX_PROMPT_LENGTH.toLocaleString("en-US")} characters.`,
+    ),
   currentSpec: PageSpec.optional(),
 });
 export type PostRequest = z.infer<typeof PostRequest>;

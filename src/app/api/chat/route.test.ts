@@ -2,7 +2,9 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BadRequest } from "@/app/api/chat/types";
+import { BadRequest, MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
+import { query } from "@/lib/db";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
@@ -13,7 +15,10 @@ vi.mock("@/lib/chat", async (importOriginal) => {
 
 // Outside a request there is no cookie jar: these tests run as a caller
 // without a visitor id, which gets no memory.
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => undefined }));
+vi.mock("@/lib/visitor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visitor")>()),
+  visitorId: async () => undefined,
+}));
 
 const { POST, maxDuration } = await import("@/app/api/chat/route");
 
@@ -171,5 +176,45 @@ describe("POST /api/chat", () => {
     expect(BadRequest.parse(await response.json()).issues[0].code).toBe(
       "invalid_json",
     );
+  });
+
+  it("answers 400 naming the field when a message is over the cap", async () => {
+    const response = await post({
+      id: "c1",
+      messages: [
+        {
+          ...question,
+          parts: [{ type: "text", text: "x".repeat(MAX_MESSAGE_LENGTH + 1) }],
+        },
+      ],
+    });
+    expect(response.status).toBe(400);
+    const { issues } = BadRequest.parse(await response.json());
+    expect(issues[0].path).toEqual(["messages", 0, "parts", 0, "text"]);
+    expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(
+      0,
+    );
+  });
+
+  it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {
+    // This caller (no cookie, no IP) has used up the current hour.
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+    await query(
+      "insert into rate_limits (key, window_start, count) values ('ip:unknown', $1, $2) on conflict (key, window_start) do update set count = excluded.count",
+      [hour.toISOString(), RATE_LIMIT_PER_HOUR],
+    );
+    try {
+      const response = await post({ id: "c1", messages: [question] });
+      expect(response.status).toBe(429);
+      expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(await response.json()).toEqual({
+        error: expect.stringContaining("Too many requests"),
+      });
+      expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(
+        0,
+      );
+    } finally {
+      await query("delete from rate_limits");
+    }
   });
 });

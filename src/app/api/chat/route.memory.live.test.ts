@@ -6,7 +6,10 @@ import { listMemories } from "@/lib/memory";
 const visitor = vi.hoisted(() => `live-${Date.now()}`);
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => visitor }));
+vi.mock("@/lib/visitor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visitor")>()),
+  visitorId: async () => visitor,
+}));
 // after() runs its callback once the response is sent; here, straight away.
 vi.mock("next/server", () => ({
   after: (callback: () => Promise<unknown>) => pending.push(callback()),

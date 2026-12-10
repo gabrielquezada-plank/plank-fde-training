@@ -13,7 +13,10 @@ const models = vi.hoisted(() => ({
 // after() runs its callback once the response is sent; here, straight away.
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => visitor.id }));
+vi.mock("@/lib/visitor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visitor")>()),
+  visitorId: async () => visitor.id,
+}));
 vi.mock("next/server", () => ({
   after: (callback: () => Promise<unknown>) => pending.push(callback()),
 }));

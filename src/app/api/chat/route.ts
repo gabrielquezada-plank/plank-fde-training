@@ -9,7 +9,11 @@ import {
 } from "ai";
 import { after } from "next/server";
 
-import { PostRequest, type BadRequest } from "@/app/api/chat/types";
+import {
+  MAX_MESSAGE_LENGTH,
+  PostRequest,
+  type BadRequest,
+} from "@/app/api/chat/types";
 import { MAX_ROUNDS } from "@/lib/providers";
 import { chatModel, chatTools } from "@/lib/chat";
 import {
@@ -26,6 +30,7 @@ import {
   type Compacted,
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
+import { rateLimited } from "@/lib/rate-limit";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { visitorId } from "@/lib/visitor";
 
@@ -82,6 +87,27 @@ export async function POST(request: Request) {
       },
     ]);
   }
+
+  // The person's own messages are capped; WorkBot's replies, sent back as
+  // history, are not.
+  for (const [i, message] of messages.data.entries()) {
+    if (message.role !== "user") continue;
+    for (const [j, part] of message.parts.entries()) {
+      if (part.type === "text" && part.text.length > MAX_MESSAGE_LENGTH) {
+        return badRequest([
+          {
+            code: "too_big",
+            path: ["messages", i, "parts", j, "text"],
+            message: `A message can be at most ${MAX_MESSAGE_LENGTH.toLocaleString("en-US")} characters.`,
+          },
+        ]);
+      }
+    }
+  }
+
+  // Checked before any model call, so a refused request costs nothing.
+  const limited = await rateLimited(request);
+  if (limited) return limited;
 
   // Without a visitor id, nothing is read and nothing is kept.
   const visitor = await visitorId();
