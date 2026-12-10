@@ -44,7 +44,7 @@ export function generateInstructions(
   // useUIStream sends an empty spec (root "") for a fresh page: no edit then.
   if (currentSpec?.root) {
     parts.push(
-      `CURRENT PAGE (the page on screen). Edit it with patches: change only what the request asks for and keep the rest.\n${JSON.stringify(currentSpec)}`,
+      `CURRENT PAGE (the page on screen). Edit it with patches: change only what the request asks for and keep the rest. Always answer with at least one patch. A request to refresh or update the page means its numbers: rewrite every element that shows a count, chart or list from the COMPANY DATA above, which is current.\n${JSON.stringify(currentSpec)}`,
     );
   }
   return parts.join("\n\n");

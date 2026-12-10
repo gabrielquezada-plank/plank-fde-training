@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import {
   clearConversations,
@@ -12,7 +13,8 @@ import {
 
 /**
  * Conversations live only in this browser's localStorage, so clearing them
- * runs here, with no server call. It asks first, because it can't be undone.
+ * runs here, with no server call. It asks first, in a dialog, because it
+ * can't be undone.
  */
 export function ClearChats() {
   const count = useSyncExternalStore(
@@ -21,22 +23,28 @@ export function ClearChats() {
     () => getServerConversations().length,
   );
 
-  const clear = () => {
-    if (window.confirm(`Delete all ${count} conversations in this browser?`)) {
-      clearConversations();
-    }
-  };
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <p className="text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3">
+      <p className="text-muted-foreground">
         {count === 0
           ? "No conversations are saved in this browser."
           : `${count} ${count === 1 ? "conversation is" : "conversations are"} saved in this browser.`}
       </p>
-      <Button variant="outline" onClick={clear} disabled={count === 0}>
-        Clear all chats
-      </Button>
+      {count === 0 ? (
+        <Button variant="destructive" disabled>
+          Clear all chats
+        </Button>
+      ) : (
+        <ConfirmButton
+          action={clearConversations}
+          title="Clear all chats?"
+          description={`All ${count} ${count === 1 ? "conversation" : "conversations"} in this browser will be deleted. This can't be undone.`}
+          confirmLabel="Clear all chats"
+          size="default"
+        >
+          Clear all chats
+        </ConfirmButton>
+      )}
     </div>
   );
 }

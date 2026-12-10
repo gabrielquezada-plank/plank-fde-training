@@ -57,9 +57,11 @@ describe("RequestList", () => {
     );
     expect(html).toContain(">Finance<");
     expect(html).toContain(">Operations<");
-    expect(html).toMatch(/data-slot="badge"[^>]*>High</);
-    expect(html).toMatch(/data-slot="badge"[^>]*>Low</);
-    expect(html.match(/data-slot="badge"[^>]*>Open</g)).toHaveLength(2);
+    expect(html).toMatch(/data-priority="high"[^>]*>(?:<[^>]+>)*High</);
+    expect(html).toMatch(/data-priority="low"[^>]*>(?:<[^>]+>)*Low</);
+    expect(
+      html.match(/data-status="open"[^>]*>(?:<[^>]+>)*Open</g),
+    ).toHaveLength(2);
     expect(html).not.toContain("No requests yet");
   });
 

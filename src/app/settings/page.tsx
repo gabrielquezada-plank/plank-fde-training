@@ -15,26 +15,29 @@ export default function SettingsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-2xl px-6 py-16">
+      <main className="mx-auto w-full max-w-3xl px-6 py-12">
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <section className="mt-8 grid gap-6">
+        <p className="mt-2 text-muted-foreground">
+          What WorkBot keeps about you, and how to remove it.
+        </p>
+        <section className="mt-10 grid gap-5">
           <div className="grid gap-1">
-            <h2 className="text-lg font-semibold">Memory</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-xl font-semibold">Memory</h2>
+            <p className="text-muted-foreground">
               What WorkBot has learned about you from your conversations. It
               uses this to answer better, and forgets anything you ask it to.
             </p>
           </div>
           <Suspense
-            fallback={<p className="text-sm text-muted-foreground">Loading…</p>}
+            fallback={<p className="text-muted-foreground">Loading…</p>}
           >
             <Memories />
           </Suspense>
         </section>
-        <section className="mt-12 grid gap-6">
+        <section className="mt-12 grid gap-5">
           <div className="grid gap-1">
-            <h2 className="text-lg font-semibold">Chats</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-xl font-semibold">Chats</h2>
+            <p className="text-muted-foreground">
               Your conversations are saved only in this browser, never on the
               server. Delete one from the list on the chat page, or all of them
               here. Deleting a chat doesn&apos;t forget what WorkBot learned

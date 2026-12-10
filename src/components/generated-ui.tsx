@@ -13,6 +13,11 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  isRequestValue,
+  RequestValueBadge,
+  requestValueColor,
+} from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,13 +72,31 @@ const toneClass = (tone: Tone) =>
     }[tone]) ||
   undefined;
 
+/** Colors for labels that aren't a priority, team or status. */
 const CHART_COLORS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
+  "#6366f1",
+  "#0ea5e9",
+  "#14b8a6",
+  "#f59e0b",
+  "#ec4899",
+  "#8b5cf6",
 ];
+
+/**
+ * A point's color: its badge's color for a priority, team or status, so the
+ * chart matches the request pages, otherwise the next color in the palette.
+ */
+const colorOf = (label: string, i: number) =>
+  requestValueColor(label) ?? CHART_COLORS[i % CHART_COLORS.length];
+
+/** A chart label: the shared badge for a known value, otherwise text. */
+function PointLabel({ label }: { label: string }) {
+  return isRequestValue(label) ? (
+    <RequestValueBadge text={label} />
+  ) : (
+    <span className="truncate text-muted-foreground">{label}</span>
+  );
+}
 
 type Point = { label: string; value: number };
 
@@ -98,18 +121,21 @@ function BarChart({
 }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
-    <div className="grid gap-3" role="list">
-      {data.map((d) => (
+    <div className="grid gap-3.5" role="list">
+      {data.map((d, i) => (
         <div
           key={d.label}
           role="listitem"
-          className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm"
+          className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm"
         >
-          <span className="truncate text-muted-foreground">{d.label}</span>
-          <div className="h-2.5 rounded-full bg-muted">
+          <PointLabel label={d.label} />
+          <div className="h-3 rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${(d.value / max) * 100}%` }}
+              className="h-full rounded-full"
+              style={{
+                width: `${(d.value / max) * 100}%`,
+                background: colorOf(d.label, i),
+              }}
             />
           </div>
           <span className="text-right font-medium tabular-nums">
@@ -190,7 +216,7 @@ function PieChart({ data = [] }: { data?: Point[] }) {
                 cy="21"
                 r="15.915"
                 fill="none"
-                stroke={CHART_COLORS[i % CHART_COLORS.length]}
+                stroke={colorOf(d.label, i)}
                 strokeWidth="6"
                 strokeDasharray={`${length} ${circumference - length}`}
                 strokeDashoffset={-offset}
@@ -200,14 +226,14 @@ function PieChart({ data = [] }: { data?: Point[] }) {
             return slice;
           })}
       </svg>
-      <ul className="grid gap-1.5 text-sm">
+      <ul className="grid gap-2 text-sm">
         {data.map((d, i) => (
           <li key={d.label} className="flex items-center gap-2">
             <span
-              className="size-2.5 rounded-full"
-              style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ background: colorOf(d.label, i) }}
             />
-            <span className="text-muted-foreground">{d.label}</span>
+            <PointLabel label={d.label} />
             <span className="font-medium tabular-nums">{format(d.value)}</span>
           </li>
         ))}
@@ -309,11 +335,16 @@ export const { registry } = defineRegistry(catalog, {
       </div>
     ),
 
-    Badge: ({ props }) => (
-      <Badge variant="outline" className={toneClass(props.tone)}>
-        {props.text}
-      </Badge>
-    ),
+    // A priority, team or status gets WorkBot's own badge, so it looks the
+    // same as on every other page; any other text takes the model's tone.
+    Badge: ({ props }) =>
+      isRequestValue(props.text) ? (
+        <RequestValueBadge text={props.text} />
+      ) : (
+        <Badge variant="outline" className={toneClass(props.tone)}>
+          {props.text}
+        </Badge>
+      ),
     Alert: ({ props }) => (
       <Alert className={toneClass(props.tone)}>
         <AlertTitle>{props.title}</AlertTitle>
@@ -326,36 +357,54 @@ export const { registry } = defineRegistry(catalog, {
     Table: ({ props }) => {
       const columns = props.columns ?? [];
       const rows = props.rows ?? [];
+      // Styled like the request list: a white card, a tinted header row,
+      // and a priority, team or status cell shown as its badge.
       return (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {columns.map((c) => (
-                <TableHead key={c.key}>{c.label}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={Math.max(1, columns.length)}
-                  className="text-center text-muted-foreground"
-                >
-                  {props.emptyText ?? "Nothing to show."}
-                </TableCell>
+        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                {columns.map((c) => (
+                  <TableHead
+                    key={c.key}
+                    className="h-11 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    {c.label}
+                  </TableHead>
+                ))}
               </TableRow>
-            ) : (
-              rows.map((row, i) => (
-                <TableRow key={i}>
-                  {columns.map((c) => (
-                    <TableCell key={c.key}>{row?.[c.key] ?? ""}</TableCell>
-                  ))}
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={Math.max(1, columns.length)}
+                    className="text-center text-muted-foreground"
+                  >
+                    {props.emptyText ?? "Nothing to show."}
+                  </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                rows.map((row, i) => (
+                  <TableRow key={i} className="h-13">
+                    {columns.map((c) => {
+                      const cell = row?.[c.key] ?? "";
+                      return (
+                        <TableCell key={c.key} className="px-3">
+                          {typeof cell === "string" && isRequestValue(cell) ? (
+                            <RequestValueBadge text={cell} />
+                          ) : (
+                            cell
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       );
     },
     BarChart: ({ props }) => <BarChart data={props.data} unit={props.unit} />,

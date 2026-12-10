@@ -151,3 +151,84 @@ describe("GeneratedUI", () => {
     );
   });
 });
+
+describe("charts and tables of requests", () => {
+  const page = (elements: Spec["elements"]): Spec => ({
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: { title: "Requests", description: null },
+        children: Object.keys(elements),
+      },
+      ...elements,
+    },
+  });
+
+  it("colors a priority chart like the priority badges, with each label as its badge", () => {
+    const html = renderToStaticMarkup(
+      <GeneratedUI
+        spec={page({
+          bars: {
+            type: "BarChart",
+            props: {
+              data: [
+                { label: "High", value: 4 },
+                { label: "Normal", value: 2 },
+                { label: "Low", value: 1 },
+              ],
+              unit: null,
+            },
+            children: [],
+          },
+        })}
+      />,
+    );
+    expect(html).toContain("background:#ef4444");
+    expect(html).toContain("background:#f59e0b");
+    expect(html).toContain("background:#10b981");
+    expect(html).toContain('data-priority="high"');
+  });
+
+  it("uses the palette for other labels, as plain text", () => {
+    const html = renderToStaticMarkup(
+      <GeneratedUI
+        spec={page({
+          pie: {
+            type: "PieChart",
+            props: { data: [{ label: "Laptops", value: 3 }] },
+            children: [],
+          },
+        })}
+      />,
+    );
+    expect(html).toContain('stroke="#6366f1"');
+    expect(html).toContain(">Laptops<");
+    expect(html).not.toContain("data-priority");
+  });
+
+  it("shows a team or status cell in a table as its badge", () => {
+    const html = renderToStaticMarkup(
+      <GeneratedUI
+        spec={page({
+          table: {
+            type: "Table",
+            props: {
+              columns: [
+                { key: "title", label: "Title" },
+                { key: "team", label: "Team" },
+                { key: "status", label: "Status" },
+              ],
+              rows: [{ title: "VPN access", team: "Support", status: "Open" }],
+              emptyText: null,
+            },
+            children: [],
+          },
+        })}
+      />,
+    );
+    expect(html).toContain('data-team="support"');
+    expect(html).toContain('data-status="open"');
+    expect(html).toContain(">VPN access<");
+  });
+});

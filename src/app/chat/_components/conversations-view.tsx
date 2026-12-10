@@ -5,6 +5,7 @@ import type { UIMessage } from "ai";
 import { Trash2Icon } from "lucide-react";
 
 import { Chat } from "@/components/chat/chat";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -68,17 +69,17 @@ export function ConversationsView({ newId }: { newId: string }) {
                 >
                   {c.title}
                 </button>
-                <Button
-                  type="button"
+                <ConfirmButton
+                  action={() => remove(c.id)}
+                  title="Delete this conversation?"
+                  description={`“${c.title}” will be deleted from this browser. This can't be undone.`}
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => remove(c.id)}
                   aria-label={`Delete conversation: ${c.title}`}
-                  title="Delete conversation"
-                  className="mr-1 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  className="mr-1 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100"
                 >
                   <Trash2Icon />
-                </Button>
+                </ConfirmButton>
               </li>
             ))}
           </ul>
@@ -102,13 +103,15 @@ export function ConversationsView({ newId }: { newId: string }) {
           ))}
         </NativeSelect>
         {active && (
-          <Button
-            variant="outline"
-            onClick={() => remove(activeId)}
+          <ConfirmButton
+            action={() => remove(activeId)}
+            title="Delete this conversation?"
+            description={`“${active.title}” will be deleted from this browser. This can't be undone.`}
+            size="icon"
             aria-label={`Delete conversation: ${active.title}`}
           >
             <Trash2Icon />
-          </Button>
+          </ConfirmButton>
         )}
         <Button onClick={newChat}>New chat</Button>
       </div>
