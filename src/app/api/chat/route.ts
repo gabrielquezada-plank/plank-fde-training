@@ -12,6 +12,11 @@ import { MAX_ROUNDS } from "@/lib/providers";
 import { chatModel, chatTools } from "@/lib/chat";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 
+// A tool loop on the large model can outlast the platform's default limit;
+// this raises it for this route, up to the plan's ceiling. The route runs on
+// the Node.js runtime, the default, which the SDKs and the database need.
+export const maxDuration = 60;
+
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
 

@@ -11,7 +11,7 @@ vi.mock("@/lib/chat", async (importOriginal) => {
   return { ...actual, chatModel: () => model.current };
 });
 
-const { POST } = await import("@/app/api/chat/route");
+const { POST, maxDuration } = await import("@/app/api/chat/route");
 
 const usage = {
   inputTokens: {
@@ -135,6 +135,10 @@ describe("POST /api/chat", () => {
     expect(call.tools?.map((t) => t.name)).toEqual(
       expect.arrayContaining(["calculator", "read_url", "save_note"]),
     );
+  });
+
+  it("allows 60 seconds, so a long tool loop is not cut off", () => {
+    expect(maxDuration).toBe(60);
   });
 
   it("answers 400 when the body has no id", async () => {
