@@ -26,7 +26,13 @@ export function ToolCall({ part }: { part: ToolPart }) {
     part.state === "output-available" || part.state === "output-error";
 
   return (
-    <details className="rounded-lg border bg-muted/40 text-sm" open={!done}>
+    // A details element ignores later changes to its open prop once the user
+    // has toggled it, so the key remounts it closed when the tool finishes.
+    <details
+      key={done ? "done" : "running"}
+      className="rounded-lg border bg-muted/40 text-sm"
+      open={!done}
+    >
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-2">
         <span className="font-mono font-medium">{getToolName(part)}</span>
         <Badge
