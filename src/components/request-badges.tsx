@@ -159,3 +159,29 @@ export function isRequestValue(text: string): boolean {
     STATUS_BY_LABEL.has(key)
   );
 }
+
+/**
+ * The chart color for a priority, team or status, matching its badge, so a
+ * generated chart of requests reads like the request pages. Undefined for any
+ * other label.
+ */
+const VALUE_COLORS: Record<string, string> = {
+  high: "#ef4444",
+  normal: "#f59e0b",
+  low: "#10b981",
+  operations: "#0ea5e9",
+  support: "#8b5cf6",
+  finance: "#14b8a6",
+  open: "#3b82f6",
+  in_progress: "#f97316",
+  done: "#a1a1aa",
+};
+
+export function requestValueColor(text: string): string | undefined {
+  const key = text.trim().toLowerCase();
+  const value =
+    PRIORITY_BY_LABEL.get(key) ??
+    TEAM_BY_LABEL.get(key) ??
+    STATUS_BY_LABEL.get(key);
+  return value && VALUE_COLORS[value];
+}
