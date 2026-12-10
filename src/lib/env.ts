@@ -124,3 +124,13 @@ export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
  * provider's default model. The live suite sets it to the small model.
  */
 export const CHAT_MODEL = readOptional("CHAT_MODEL");
+
+/**
+ * Which provider writes generated pages: "anthropic" (the default, on the API
+ * key) or "claude-cli" (the Claude Code subscription, for local testing only).
+ * On Vercel there is no `claude` CLI, so the setting is ignored there.
+ */
+export const GENERATE_PROVIDER: "anthropic" | "claude-cli" =
+  !VERCEL_ENV && readOptional("GENERATE_PROVIDER") === "claude-cli"
+    ? "claude-cli"
+    : "anthropic";
