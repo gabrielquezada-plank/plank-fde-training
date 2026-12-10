@@ -94,7 +94,8 @@ export function ConfirmButton({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          {/* Cancel stays available, so a slow delete never traps the dialog. */}
+          <AlertDialogCancel>{pending ? "Close" : "Cancel"}</AlertDialogCancel>
           <AlertDialogAction
             onClick={confirm}
             disabled={pending}
