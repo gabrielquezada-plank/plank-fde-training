@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -39,12 +40,16 @@ function Header({
   sort?: TableSort;
   className?: string;
 }) {
-  if (!sort) return <TableHead className={className}>{label}</TableHead>;
+  const head = cn(
+    "h-11 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase",
+    className,
+  );
+  if (!sort) return <TableHead className={head}>{label}</TableHead>;
   const active = sort.column === column;
   const Arrow = sort.dir === "asc" ? ArrowUpIcon : ArrowDownIcon;
   return (
     <TableHead
-      className={className}
+      className={head}
       aria-sort={
         active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
       }
@@ -79,56 +84,63 @@ export function RequestTable({
   sort?: TableSort;
 }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <Header column="title" label="Request" sort={sort} />
-          <Header column="team" label="Team" sort={sort} className="w-45" />
-          <Header
-            column="priority"
-            label="Priority"
-            sort={sort}
-            className="w-39"
-          />
-          <Header column="status" label="Status" sort={sort} className="w-30" />
-          {sort && (
+    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <Table>
+        <TableHeader className="bg-muted/50">
+          <TableRow className="hover:bg-transparent">
+            <Header column="title" label="Request" sort={sort} />
+            <Header column="team" label="Team" sort={sort} className="w-45" />
             <Header
-              column="created"
-              label="Created"
+              column="priority"
+              label="Priority"
               sort={sort}
-              className="w-32"
+              className="w-39"
             />
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {requests.map((request) => (
-          <TableRow key={request.id}>
-            <TableCell>
-              <Link
-                href={`/requests/${request.id}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {request.title}
-              </Link>
-            </TableCell>
-            <TableCell>
-              <TeamBadge team={request.team} />
-            </TableCell>
-            <TableCell>
-              <PriorityBadge priority={request.priority} />
-            </TableCell>
-            <TableCell>
-              <StatusBadge status={request.status} />
-            </TableCell>
+            <Header
+              column="status"
+              label="Status"
+              sort={sort}
+              className="w-30"
+            />
             {sort && (
-              <TableCell className="text-muted-foreground">
-                {dateFormat.format(new Date(request.createdAt))}
-              </TableCell>
+              <Header
+                column="created"
+                label="Created"
+                sort={sort}
+                className="w-32"
+              />
             )}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {requests.map((request) => (
+            <TableRow key={request.id} className="h-13">
+              <TableCell>
+                <Link
+                  href={`/requests/${request.id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {request.title}
+                </Link>
+              </TableCell>
+              <TableCell>
+                <TeamBadge team={request.team} />
+              </TableCell>
+              <TableCell>
+                <PriorityBadge priority={request.priority} />
+              </TableCell>
+              <TableCell>
+                <StatusBadge status={request.status} />
+              </TableCell>
+              {sort && (
+                <TableCell className="text-muted-foreground">
+                  {dateFormat.format(new Date(request.createdAt))}
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

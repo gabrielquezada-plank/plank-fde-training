@@ -1,11 +1,14 @@
+import { XIcon } from "lucide-react";
+
+import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { MEMORY_KIND_LABELS, MEMORY_KINDS, type Memory } from "@/lib/memory";
 import { forgetAllMemories, forgetMemory } from "@/lib/memory-actions";
 
 /**
  * The visitor's memories grouped by kind, each with a Forget button, and one
- * button for all. Each button posts to a Server Function, so the change runs
- * on the server, where the visitor is checked.
+ * button for all, which asks first. Each button posts to a Server Function,
+ * so the change runs on the server, where the visitor is checked.
  */
 export function MemoryList({
   memories,
@@ -14,7 +17,7 @@ export function MemoryList({
 }) {
   if (memories.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="rounded-xl border border-dashed px-6 py-8 text-center text-muted-foreground">
         WorkBot hasn&apos;t kept anything about you yet.
       </p>
     );
@@ -26,19 +29,19 @@ export function MemoryList({
   })).filter((group) => group.memories.length > 0);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       {groups.map((group) => (
         <section key={group.kind} className="grid gap-2">
-          <h3 className="text-sm text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {MEMORY_KIND_LABELS[group.kind]}
           </h3>
-          <ul className="grid gap-1">
+          <ul className="divide-y rounded-xl border bg-card">
             {group.memories.map((memory) => (
               <li
                 key={memory.id}
-                className="flex items-center justify-between gap-4"
+                className="flex items-center justify-between gap-4 px-4 py-3"
               >
-                <span className="text-sm">{memory.text}</span>
+                <span>{memory.text}</span>
                 <form>
                   <Button
                     type="submit"
@@ -46,7 +49,9 @@ export function MemoryList({
                     size="sm"
                     formAction={forgetMemory.bind(null, memory.id)}
                     aria-label={`Forget: ${memory.text}`}
+                    className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
+                    <XIcon aria-hidden />
                     Forget
                   </Button>
                 </form>
@@ -55,11 +60,17 @@ export function MemoryList({
           </ul>
         </section>
       ))}
-      <form>
-        <Button type="submit" variant="outline" formAction={forgetAllMemories}>
+      <div>
+        <ConfirmButton
+          action={forgetAllMemories}
+          title="Forget everything?"
+          description={`WorkBot will forget all ${memories.length} things it remembers about you. This can't be undone.`}
+          confirmLabel="Forget everything"
+          size="default"
+        >
           Forget everything
-        </Button>
-      </form>
+        </ConfirmButton>
+      </div>
     </div>
   );
 }

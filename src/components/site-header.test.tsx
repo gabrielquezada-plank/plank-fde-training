@@ -33,3 +33,13 @@ describe("SiteHeader", () => {
     }
   });
 });
+
+describe("NavLinks", () => {
+  it("marks the section you're in, including its subpages", async () => {
+    const { NavLinks } = await import("@/components/site-nav");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = renderToStaticMarkup(<NavLinks pathname="/requests/abc" />);
+    expect(html).toMatch(/aria-current="page"[^>]*>Requests</);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  });
+});

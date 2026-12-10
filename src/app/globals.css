@@ -50,7 +50,8 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
+  /* A faint cool gray page, so white cards and tables stand out. */
+  --background: oklch(0.985 0.002 247);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -61,7 +62,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* Darker than shadcn's default, so secondary text stays readable. */
+  --muted-foreground: oklch(0.48 0.01 257);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -127,6 +129,19 @@
   }
   html {
     @apply font-sans;
+    /* 17px instead of 16px: every size in rem grows with it. */
+    font-size: 106.25%;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-balance;
+  }
+  /* Fields are transparent in shadcn; on the gray page they read as white. */
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="native-select"] {
+    @apply bg-card;
   }
 }
 
