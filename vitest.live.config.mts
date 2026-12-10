@@ -17,7 +17,9 @@ export default defineConfig({
   test: {
     alias: { "@/": new URL("./src/", import.meta.url).pathname },
     include: ["src/**/*.live.test.ts"],
-    env,
+    // The web chat runs on the small model here: this proves the
+    // integration, not the quality of the answers.
+    env: { ...env, CHAT_MODEL: "claude-haiku-5-5" },
     // A turn that calls tools, from Day 7 on, can take minutes.
     testTimeout: 180_000,
   },
