@@ -107,6 +107,114 @@ describe("listRequests", () => {
   });
 });
 
+describe("listRequests with filters, search and sort", () => {
+  /** Files requests in this order, then returns their titles as listed. */
+  const titles = async (filters: Parameters<typeof listRequests>[0]) =>
+    (await listRequests(filters)).map((r) => r.title);
+
+  beforeEach(async () => {
+    await createRequest({
+      ...valid,
+      title: "Badge printer",
+      details: "Out of toner.",
+      team: "operations",
+      priority: "low",
+    });
+    await createRequest({
+      ...valid,
+      title: "Refund for order",
+      details: "Customer asked twice.",
+      team: "support",
+      priority: "high",
+    });
+    const vpn = await createRequest({
+      ...valid,
+      title: "vpn access",
+      details: "Needs a REFUND of the old licence.",
+      team: "finance",
+      priority: "normal",
+    });
+    await updateRequest(vpn.id, "done");
+  });
+
+  it("filters by team and status", async () => {
+    expect(await titles({ team: "support" })).toEqual(["Refund for order"]);
+    expect(await titles({ status: "done" })).toEqual(["vpn access"]);
+    expect(await titles({ team: "support", status: "done" })).toEqual([]);
+  });
+
+  it("searches title and details, ignoring case", async () => {
+    expect(await titles({ q: "refund" })).toEqual([
+      "vpn access",
+      "Refund for order",
+    ]);
+    expect(await titles({ q: "TONER" })).toEqual(["Badge printer"]);
+  });
+
+  it("combines a search with a filter", async () => {
+    expect(await titles({ q: "refund", team: "finance" })).toEqual([
+      "vpn access",
+    ]);
+  });
+
+  it("treats typed wildcards and quotes as plain text", async () => {
+    expect(await titles({ q: "%" })).toEqual([]);
+    expect(await titles({ q: "_" })).toEqual([]);
+    expect(await titles({ q: "' or '1'='1" })).toEqual([]);
+    await createRequest({ ...valid, title: "Save 50% on _licences_" });
+    expect(await titles({ q: "50%" })).toEqual(["Save 50% on _licences_"]);
+    expect(await titles({ q: "_licences_" })).toEqual([
+      "Save 50% on _licences_",
+    ]);
+  });
+
+  it("sorts by title, ignoring case, either way", async () => {
+    expect(await titles({ sort: "title", dir: "asc" })).toEqual([
+      "Badge printer",
+      "Refund for order",
+      "vpn access",
+    ]);
+    expect(await titles({ sort: "title", dir: "desc" })).toEqual([
+      "vpn access",
+      "Refund for order",
+      "Badge printer",
+    ]);
+  });
+
+  it("sorts by team", async () => {
+    expect(await titles({ sort: "team", dir: "asc" })).toEqual([
+      "vpn access",
+      "Badge printer",
+      "Refund for order",
+    ]);
+  });
+
+  it("sorts priority and status by their order, not alphabetically", async () => {
+    expect(await titles({ sort: "priority", dir: "desc" })).toEqual([
+      "Refund for order",
+      "vpn access",
+      "Badge printer",
+    ]);
+    expect(await titles({ sort: "priority", dir: "asc" })).toEqual([
+      "Badge printer",
+      "vpn access",
+      "Refund for order",
+    ]);
+    expect((await titles({ sort: "status", dir: "desc" }))[0]).toBe(
+      "vpn access",
+    );
+  });
+
+  it("sorts by created date either way, newest first by default", async () => {
+    const newest = ["vpn access", "Refund for order", "Badge printer"];
+    expect(await titles({})).toEqual(newest);
+    expect(await titles({ sort: "created", dir: "desc" })).toEqual(newest);
+    expect(await titles({ sort: "created", dir: "asc" })).toEqual(
+      [...newest].reverse(),
+    );
+  });
+});
+
 describe("getRequest and hasRequest", () => {
   it("find a stored request by id and miss an unknown one", async () => {
     const created = await createRequest(valid);

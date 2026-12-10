@@ -37,9 +37,21 @@ describe("RequestList", () => {
     const html = await render();
 
     expect(html).toContain("<table");
-    for (const header of ["Request", "Team", "Priority", "Status"]) {
-      expect(html).toMatch(new RegExp(`<th[^>]*>${header}</th>`));
+    // Each header links to sorting by its column; Created is newest first.
+    for (const [header, href] of [
+      ["Request", "/requests?sort=title&amp;dir=asc"],
+      ["Team", "/requests?sort=team&amp;dir=asc"],
+      ["Priority", "/requests?sort=priority&amp;dir=desc"],
+      ["Status", "/requests?sort=status&amp;dir=asc"],
+      ["Created", "/requests?sort=created&amp;dir=asc"],
+    ]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<th[^>]*><a[^>]*href="${href.replace("?", "\\?")}"[^>]*>${header}`,
+        ),
+      );
     }
+    expect(html).toMatch(/<th[^>]*aria-sort="descending"[^>]*><a[^>]*>Created/);
     expect(html.indexOf("Refund a duplicate invoice")).toBeLessThan(
       html.indexOf("Renew the parking permits"),
     );
