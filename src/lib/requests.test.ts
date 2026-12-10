@@ -141,3 +141,51 @@ describe("updateRequest", () => {
     expect((await getRequest(created.id))?.status).toBe("open");
   });
 });
+
+describe("requestSummary", () => {
+  it("counts by status, team and priority, with zeros, and lists the latest", async () => {
+    const { requestSummary } = await import("@/lib/requests");
+    await createRequest(valid);
+    await createRequest({
+      ...valid,
+      title: "Refund",
+      team: "finance",
+      priority: "normal",
+    });
+    const last = await createRequest({
+      ...valid,
+      title: "Wifi",
+      team: "support",
+      priority: "low",
+    });
+    await updateRequest(last.id, "done");
+
+    const summary = await requestSummary();
+
+    expect(summary.total).toBe(3);
+    expect(summary.byStatus).toEqual({ open: 2, in_progress: 0, done: 1 });
+    expect(summary.byTeam).toEqual({ operations: 1, support: 1, finance: 1 });
+    expect(summary.byPriority).toEqual({ low: 1, normal: 1, high: 1 });
+    expect(summary.latest.map((r) => r.title)).toEqual([
+      "Wifi",
+      "Refund",
+      valid.title,
+    ]);
+  });
+
+  it("keeps only the 10 latest, and reports zeros when there are none", async () => {
+    const { requestSummary } = await import("@/lib/requests");
+    expect(await requestSummary()).toMatchObject({
+      total: 0,
+      byTeam: { operations: 0, support: 0, finance: 0 },
+      latest: [],
+    });
+
+    for (let i = 0; i < 12; i++)
+      await createRequest({ ...valid, title: `R${i}` });
+    const summary = await requestSummary();
+    expect(summary.total).toBe(12);
+    expect(summary.latest).toHaveLength(10);
+    expect(summary.latest[0].title).toBe("R11");
+  });
+});
