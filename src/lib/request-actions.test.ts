@@ -95,7 +95,7 @@ describe("setStatus", () => {
     await setStatus(id, "done");
 
     const html = renderToStaticMarkup(await RequestDetail({ id }));
-    expect(html).toMatch(/data-slot="badge"[^>]*>Done</);
+    expect(html).toMatch(/data-status="done"[^>]*>(?:<[^>]+>)*Done</);
     const labels = [...html.matchAll(/<button[^>]*>([^<]+)</g)].map(
       ([, label]) => label,
     );

@@ -99,7 +99,7 @@ export const catalog = defineCatalog(schema, {
     Badge: {
       props: z.object({ text: z.string(), tone }),
       description:
-        "A short label, such as a status or a priority, shown inline. Use danger for high priority or failures.",
+        "A short label, such as a status or a priority, shown inline. Write a priority, team or status by its label (High, Normal, Low; Operations, Support, Finance; Open, In progress, Done) and WorkBot gives it its own color and icon; use tone only for other labels, such as danger for failures.",
     },
     Alert: {
       props: z.object({

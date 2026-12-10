@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
-import { PriorityBadge, StatusBadge } from "@/components/request-badges";
-import { Badge } from "@/components/ui/badge";
+import {
+  PriorityBadge,
+  StatusBadge,
+  TeamBadge,
+} from "@/components/request-badges";
 import { track } from "@/lib/analytics";
-import { TEAM_LABELS } from "@/lib/request-model";
 import { getRequest } from "@/lib/requests";
 
 // UTC so the server renders the same text wherever it runs.
@@ -29,7 +31,7 @@ export async function RequestDetail({ id }: { id: string }) {
     <article>
       <h1 className="text-3xl font-bold tracking-tight">{request.title}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{TEAM_LABELS[request.team]}</Badge>
+        <TeamBadge team={request.team} />
         <PriorityBadge priority={request.priority} />
         <StatusBadge status={request.status} />
       </div>

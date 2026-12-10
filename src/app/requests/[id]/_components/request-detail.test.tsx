@@ -43,9 +43,9 @@ describe("RequestDetail", () => {
     });
     const html = await render(request.id);
 
-    expect(html).toMatch(/data-slot="badge"[^>]*>Finance</);
-    expect(html).toMatch(/data-slot="badge"[^>]*>High</);
-    expect(html).toMatch(/data-slot="badge"[^>]*>Open</);
+    expect(html).toMatch(/data-team="finance"[^>]*>(?:<[^>]+>)*Finance</);
+    expect(html).toMatch(/data-priority="high"[^>]*>(?:<[^>]+>)*High</);
+    expect(html).toMatch(/data-status="open"[^>]*>(?:<[^>]+>)*Open</);
   });
 
   it("shows a status button for each status other than the current one", async () => {

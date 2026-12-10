@@ -1,7 +1,11 @@
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import Link from "next/link";
 
-import { PriorityBadge, StatusBadge } from "@/components/request-badges";
+import {
+  PriorityBadge,
+  StatusBadge,
+  TeamBadge,
+} from "@/components/request-badges";
 import {
   Table,
   TableBody,
@@ -11,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { SortColumn, SortDirection } from "@/lib/request-filters";
-import { TEAM_LABELS, type WorkRequest } from "@/lib/request-model";
+import type { WorkRequest } from "@/lib/request-model";
 
 /** The current sort and the address each column header links to. */
 export type TableSort = {
@@ -108,7 +112,9 @@ export function RequestTable({
                 {request.title}
               </Link>
             </TableCell>
-            <TableCell>{TEAM_LABELS[request.team]}</TableCell>
+            <TableCell>
+              <TeamBadge team={request.team} />
+            </TableCell>
             <TableCell>
               <PriorityBadge priority={request.priority} />
             </TableCell>

@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { isRequestValue, RequestValueBadge } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -309,11 +310,16 @@ export const { registry } = defineRegistry(catalog, {
       </div>
     ),
 
-    Badge: ({ props }) => (
-      <Badge variant="outline" className={toneClass(props.tone)}>
-        {props.text}
-      </Badge>
-    ),
+    // A priority, team or status gets WorkBot's own badge, so it looks the
+    // same as on every other page; any other text takes the model's tone.
+    Badge: ({ props }) =>
+      isRequestValue(props.text) ? (
+        <RequestValueBadge text={props.text} />
+      ) : (
+        <Badge variant="outline" className={toneClass(props.tone)}>
+          {props.text}
+        </Badge>
+      ),
     Alert: ({ props }) => (
       <Alert className={toneClass(props.tone)}>
         <AlertTitle>{props.title}</AlertTitle>
