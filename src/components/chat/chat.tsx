@@ -38,10 +38,13 @@ const transport = new DefaultChatTransport({ api: "/api/chat" });
 export function Chat({
   id,
   initialMessages,
+  onMessages,
   className,
 }: {
   id?: string;
   initialMessages?: UIMessage[];
+  /** Called with the whole conversation each time a reply finishes. */
+  onMessages?: (messages: UIMessage[]) => void;
   className?: string;
 }) {
   const { messages, sendMessage, status, stop, error } = useChat({
@@ -52,6 +55,15 @@ export function Chat({
   const [input, setInput] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const lastStatus = useRef(status);
+
+  // Fires when the status returns to ready, so the page saves once per
+  // reply, not once per token.
+  useEffect(() => {
+    const finished = status === "ready" && lastStatus.current !== "ready";
+    lastStatus.current = status;
+    if (finished && messages.length > 0) onMessages?.(messages);
+  }, [status, messages, onMessages]);
 
   useEffect(() => {
     const el = list.current;

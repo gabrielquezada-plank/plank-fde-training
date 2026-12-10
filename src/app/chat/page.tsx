@@ -1,14 +1,25 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { Chat } from "@/components/chat/chat";
+import { Conversations } from "@/app/chat/_components/conversations";
+import { SiteHeader } from "@/components/site-header";
 
 export const metadata: Metadata = { title: "Chat" };
 
 export default function ChatPage() {
   return (
-    <main className="mx-auto flex h-[calc(100dvh-8rem)] w-full max-w-3xl flex-col px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold">Chat</h1>
-      <Chat className="flex-1 rounded-lg border" />
-    </main>
+    <>
+      <SiteHeader />
+      <main className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-5xl flex-col px-6 py-6">
+        {/* The conversations render on each request; the fallback is in the static shell. */}
+        <Suspense
+          fallback={
+            <p className="text-sm text-muted-foreground">Loading chat…</p>
+          }
+        >
+          <Conversations />
+        </Suspense>
+      </main>
+    </>
   );
 }

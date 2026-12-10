@@ -1,0 +1,104 @@
+import type { UIMessage } from "ai";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  getConversations,
+  getServerConversations,
+  saveConversation,
+  saveConversations,
+  subscribe,
+  titleOf,
+  upsert,
+} from "@/lib/conversations";
+
+const user = (id: string, text: string): UIMessage => ({
+  id,
+  role: "user",
+  parts: [{ type: "text", text }],
+});
+const reply = (id: string, text: string): UIMessage => ({
+  id,
+  role: "assistant",
+  parts: [{ type: "text", text }],
+});
+
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  });
+  vi.stubGlobal("window", {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+});
+
+describe("upsert", () => {
+  it("titles a conversation from its first question and puts it first", () => {
+    const older = upsert([], "a", [user("1", "Older question")], 1);
+    const list = upsert(older, "b", [user("2", "  What is\n18% of 2450? ")], 2);
+
+    expect(list.map((c) => c.id)).toEqual(["b", "a"]);
+    expect(list[0].title).toBe("What is 18% of 2450?");
+  });
+
+  it("keeps the title and moves an updated conversation to the front", () => {
+    let list = upsert([], "a", [user("1", "First question")], 1);
+    list = upsert(list, "b", [user("2", "Another")], 2);
+    list = upsert(
+      list,
+      "a",
+      [
+        user("1", "First question"),
+        reply("2", "Answer"),
+        user("3", "Follow-up"),
+      ],
+      3,
+    );
+
+    expect(list.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(list[0].title).toBe("First question");
+    expect(list[0].messages).toHaveLength(3);
+    expect(list[0].updatedAt).toBe(3);
+  });
+
+  it("cuts a long question to a short title", () => {
+    const title = titleOf([user("1", "word ".repeat(30))]);
+
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(title.endsWith("…")).toBe(true);
+  });
+});
+
+describe("the store", () => {
+  it("reads back what it saved, and notifies subscribers", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+
+    saveConversation("a", [user("1", "Hello")]);
+
+    expect(listener).toHaveBeenCalledOnce();
+    expect(getConversations()).toMatchObject([{ id: "a", title: "Hello" }]);
+    unsubscribe();
+    saveConversations([]);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("returns the same array while the stored data is unchanged", () => {
+    saveConversation("a", [user("1", "Hello")]);
+
+    expect(getConversations()).toBe(getConversations());
+  });
+
+  it("reads missing or unreadable data as no conversations", () => {
+    expect(getConversations()).toEqual([]);
+    localStorage.setItem("workbot.conversations", "{not json");
+    expect(getConversations()).toEqual([]);
+  });
+
+  it("gives the server a constant empty list", () => {
+    expect(getServerConversations()).toEqual([]);
+    expect(getServerConversations()).toBe(getServerConversations());
+  });
+});
