@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { METHOD_HEADER, VISITOR_COOKIE } from "@/lib/analytics";
+import { METHOD_HEADER } from "@/lib/analytics";
+import { VISITOR_COOKIE } from "@/lib/visitor";
 import { hasRequest } from "@/lib/requests";
 
 /** A year, in seconds. */
