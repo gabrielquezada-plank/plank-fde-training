@@ -41,7 +41,8 @@ export function generateInstructions(
     }),
     `COMPANY DATA (use these numbers as they are and never invent figures):\n${JSON.stringify(summary, null, 2)}`,
   ];
-  if (currentSpec) {
+  // useUIStream sends an empty spec (root "") for a fresh page: no edit then.
+  if (currentSpec?.root) {
     parts.push(
       `CURRENT PAGE (the page on screen). Edit it with patches: change only what the request asks for and keep the rest.\n${JSON.stringify(currentSpec)}`,
     );

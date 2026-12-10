@@ -118,6 +118,20 @@ describe("POST /api/generate", () => {
     expect(JSON.stringify(user)).not.toContain("never invent figures");
   });
 
+  it("treats the empty spec useUIStream sends for a fresh page as no edit", async () => {
+    const mock = patchModel();
+    model.current = mock;
+
+    await (
+      await post({
+        prompt: "A timeline",
+        currentSpec: { root: "", elements: {} },
+      })
+    ).text();
+
+    expect(instructions(mock)).not.toContain("CURRENT PAGE");
+  });
+
   it("includes the page on screen for an edit", async () => {
     const mock = patchModel();
     model.current = mock;
