@@ -57,3 +57,9 @@ describe("catalog", () => {
     ).toBe(true);
   });
 });
+
+describe("submit_request", () => {
+  it("tells the model where the outcome goes, so the page can show it", () => {
+    expect(catalog.prompt()).toContain("/submission/message");
+  });
+});

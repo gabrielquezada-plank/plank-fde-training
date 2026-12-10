@@ -20,4 +20,11 @@ describe("Generator", () => {
     expect(markup).toContain("A form to file an IT request");
     expect(markup).toContain("A timeline of the latest requests");
   });
+
+  it("starts with no page, so the first description makes a new one", () => {
+    const markup = renderToStaticMarkup(<Generator />);
+
+    expect(markup).not.toContain("Start over");
+    expect(markup).not.toContain("Update page");
+  });
 });

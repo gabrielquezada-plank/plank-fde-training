@@ -230,7 +230,7 @@ export const catalog = defineCatalog(schema, {
         team: z.enum(TEAMS),
         priority: z.enum(PRIORITIES),
       }),
-      description: `Files a work request in WorkBot, as the request form does. Pass the form's values from state, such as {"title": {"$state": "/form/title"}}. team is one of ${TEAMS.join(", ")}; priority is one of ${PRIORITIES.join(", ")}.`,
+      description: `Files a work request in WorkBot, as the request form does. Pass the form's values from state, such as {"title": {"$state": "/form/title"}}. team is one of ${TEAMS.join(", ")}; priority is one of ${PRIORITIES.join(", ")}. The outcome is written to state at /submission as { status: "success" | "error", message }: show it with an Alert whose title is {"$state": "/submission/message"}, visible when {"$state": "/submission/status"}.`,
     },
   },
 });
