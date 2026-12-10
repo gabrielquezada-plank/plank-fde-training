@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
  * A red button for an action that deletes something. It opens a dialog that
  * says what will happen, and runs the action only when the person confirms.
  * The action can be a Server Function, which runs in a transition, so the
- * dialog shows that it's working and closes when it's done.
+ * dialog shows that it's working and closes when it's done. If it fails,
+ * the dialog stays open and says so, so the person can try again.
  */
 export function ConfirmButton({
   action,
@@ -45,16 +46,27 @@ export function ConfirmButton({
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const confirm = () =>
     startTransition(async () => {
-      await action();
-      setOpen(false);
+      setFailed(false);
+      try {
+        await action();
+        setOpen(false);
+      } catch {
+        setFailed(true);
+      }
     });
 
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) setFailed(false);
+  };
+
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger
         render={
           <Button
@@ -76,6 +88,11 @@ export function ConfirmButton({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {failed && (
+          <p role="alert" className="text-sm text-destructive">
+            That didn&apos;t work. Nothing was deleted; try again.
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
