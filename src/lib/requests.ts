@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
+import { sortOf, type RequestFilters } from "@/lib/request-filters";
 import {
   PRIORITIES,
   RequestInput,
@@ -33,13 +34,53 @@ export async function createRequest(input: RequestInput): Promise<WorkRequest> {
 }
 
 /** Every request, newest first. Runs at request time, never in the static shell. */
-export async function listRequests(): Promise<WorkRequest[]> {
+export async function listRequests(
+  filters: RequestFilters = {},
+): Promise<WorkRequest[]> {
   await io();
+  const params: unknown[] = [];
+  const param = (value: unknown) => `$${params.push(value)}`;
+
+  const where: string[] = [];
+  if (filters.team) where.push(`team = ${param(filters.team)}`);
+  if (filters.status) where.push(`status = ${param(filters.status)}`);
+  if (filters.q) {
+    const term = param(`%${escapeLike(filters.q)}%`);
+    where.push(
+      `(title ilike ${term} escape '\\' or details ilike ${term} escape '\\')`,
+    );
+  }
+
+  // Sort by an expression from this fixed map, never by the URL's text.
+  // Priority and status sort by their order in the model, not alphabetically.
+  const { column, dir } = sortOf(filters);
+  const order = {
+    title: () => "lower(title)",
+    team: () => "team",
+    priority: () =>
+      `array_position(${param([...PRIORITIES])}::text[], priority)`,
+    status: () => `array_position(${param([...STATUSES])}::text[], status)`,
+    created: () => "created_at",
+  }[column]();
+  const direction = dir === "asc" ? "asc" : "desc";
+
   return parse(
     await query(
-      `select ${COLUMNS} from requests order by created_at desc, seq desc`,
+      `select ${COLUMNS} from requests
+       ${where.length ? `where ${where.join(" and ")}` : ""}
+       order by ${
+         column === "created"
+           ? `created_at ${direction}, seq ${direction}`
+           : `${order} ${direction}, created_at desc, seq desc`
+       }`,
+      params,
     ),
   );
+}
+
+/** Escapes LIKE's wildcards, so a typed % or _ matches itself. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**

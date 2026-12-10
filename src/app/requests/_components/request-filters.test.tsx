@@ -34,6 +34,39 @@ beforeEach(async () => {
 });
 
 describe("RequestFilters", () => {
+  it("has a search box that keeps the filters and sort, and filter links that keep the search", async () => {
+    const html = await renderFilters({
+      team: "finance",
+      q: "refund",
+      sort: "title",
+      dir: "asc",
+    });
+
+    const form = html.match(/<form[^>]*>/)?.[0] ?? "";
+    expect(form).toContain('role="search"');
+    expect(form).toContain('action="/requests"');
+    expect(html).toMatch(/<input[^>]*name="q"[^>]*value="refund"/);
+    expect(html).toContain(
+      '<input type="hidden" name="team" value="finance"/>',
+    );
+    expect(html).toContain('<input type="hidden" name="sort" value="title"/>');
+    expect(html).toContain('<input type="hidden" name="dir" value="asc"/>');
+    expect(links(html)).toContainEqual([
+      "Support",
+      "/requests?team=support&q=refund&sort=title&dir=asc",
+    ]);
+    expect(links(html)).toContainEqual([
+      "Clear",
+      "/requests?team=finance&sort=title&dir=asc",
+    ]);
+  });
+
+  it("has no Clear link without a search", async () => {
+    expect(links(await renderFilters()).map(([text]) => text)).not.toContain(
+      "Clear",
+    );
+  });
+
   it("shows a row of team links and a row of status links, each starting with All", async () => {
     const html = await renderFilters();
 

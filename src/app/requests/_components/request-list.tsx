@@ -3,30 +3,36 @@ import Link from "next/link";
 import { RequestTable } from "@/components/request-table";
 import { buttonVariants } from "@/components/ui/button";
 import {
-  filterRequests,
   parseRequestFilters,
+  sortHref,
+  sortOf,
+  SORT_COLUMNS,
   type SearchParams,
 } from "@/lib/request-filters";
 import { listRequests } from "@/lib/requests";
 
 /**
- * Every request that matches the team and status in the query, newest first.
- * listRequests runs at request time.
+ * Every request that matches the team, status and search in the query, in
+ * the chosen order (newest first by default). listRequests runs at request
+ * time, and the database does the filtering, searching and sorting.
  */
 export async function RequestList({
   searchParams = Promise.resolve({}),
 }: {
   searchParams?: Promise<SearchParams>;
 } = {}) {
-  const all = await listRequests();
-  const requests = filterRequests(all, parseRequestFilters(await searchParams));
+  const filters = parseRequestFilters(await searchParams);
+  const requests = await listRequests(filters);
+  const narrowed = Boolean(filters.team || filters.status || filters.q);
 
-  if (all.length > 0 && requests.length === 0) {
+  if (requests.length === 0 && narrowed) {
     return (
       <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed px-6 py-10 text-center">
         <p className="font-medium">No matching requests</p>
         <p className="text-sm text-muted-foreground">
-          No request has this team and status.
+          {filters.q
+            ? `No request matches “${filters.q}” with these filters.`
+            : "No request has this team and status."}
         </p>
         <Link
           href="/requests"
@@ -55,5 +61,17 @@ export async function RequestList({
     );
   }
 
-  return <RequestTable requests={requests} />;
+  const { column, dir } = sortOf(filters);
+  return (
+    <RequestTable
+      requests={requests}
+      sort={{
+        column,
+        dir,
+        hrefs: Object.fromEntries(
+          SORT_COLUMNS.map((c) => [c, sortHref(filters, c)]),
+        ) as Record<(typeof SORT_COLUMNS)[number], string>,
+      }}
+    />
+  );
 }
