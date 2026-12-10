@@ -16,12 +16,28 @@ beforeEach(() => {
 });
 
 describe("AdminNav", () => {
-  it("links to Overview and Settings under an Admin label", () => {
+  it("links to Overview, Assistant and Settings under an Admin label", () => {
     const html = renderToStaticMarkup(<AdminNav />);
 
     expect(html).toMatch(/<p[^>]*uppercase[^>]*>Admin<\/p>/);
     expect(html).toMatch(/href="\/admin"[^>]*>Overview</);
+    expect(html).toMatch(/href="\/admin\/assistant"[^>]*>Assistant</);
     expect(html).toMatch(/href="\/admin\/settings"[^>]*>Settings</);
+    // Assistant sits between Overview and Settings.
+    expect(html.indexOf(">Overview<")).toBeLessThan(
+      html.indexOf(">Assistant<"),
+    );
+    expect(html.indexOf(">Assistant<")).toBeLessThan(
+      html.indexOf(">Settings<"),
+    );
+  });
+
+  it("highlights Assistant on /admin/assistant", () => {
+    navigation.segment = "assistant";
+    const html = renderToStaticMarkup(<AdminNav />);
+
+    expect(linkTo(html, "/admin/assistant")).toContain('aria-current="page"');
+    expect(linkTo(html, "/admin")).not.toContain("aria-current");
   });
 
   it("highlights Overview on /admin", () => {

@@ -6,12 +6,14 @@ import { useSelectedLayoutSegment } from "next/navigation";
 
 const links = [
   { href: "/admin", label: "Overview", segment: null },
+  { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
   { href: "/admin/settings", label: "Settings", segment: "settings" },
 ] as const;
 
 /** The admin side navigation. The link for the current page is highlighted. */
 export function AdminNav() {
-  // The segment below /admin: null on /admin itself, "settings" on /admin/settings.
+  // The segment below /admin: null on /admin itself, "assistant" on
+  // /admin/assistant, "settings" on /admin/settings.
   const segment = useSelectedLayoutSegment();
 
   return (
