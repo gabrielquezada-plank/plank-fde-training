@@ -2,7 +2,14 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
-import { RequestInput, RequestStatus, WorkRequest } from "@/lib/request-model";
+import {
+  PRIORITIES,
+  RequestInput,
+  RequestStatus,
+  STATUSES,
+  TEAMS,
+  WorkRequest,
+} from "@/lib/request-model";
 
 // The columns every query returns, named the way WorkRequest expects them.
 const COLUMNS = `id, title, details, team, priority, status,
@@ -70,4 +77,62 @@ export async function updateRequest(
     [id, next],
   );
   return parse(rows)[0];
+}
+
+type Counts<K extends string> = Record<K, number>;
+
+export type RequestSummary = {
+  total: number;
+  byStatus: Counts<(typeof STATUSES)[number]>;
+  byTeam: Counts<(typeof TEAMS)[number]>;
+  byPriority: Counts<(typeof PRIORITIES)[number]>;
+  /** The 10 latest requests, newest first. */
+  latest: WorkRequest[];
+};
+
+const zeros = <K extends string>(keys: readonly K[]) =>
+  Object.fromEntries(keys.map((k) => [k, 0])) as Counts<K>;
+
+const GroupRow = z.object({
+  status: z.enum(STATUSES).nullable(),
+  team: z.enum(TEAMS).nullable(),
+  priority: z.enum(PRIORITIES).nullable(),
+  n: z.number(),
+});
+
+/**
+ * The numbers a generated page may show. One grouped query counts every
+ * request by status, by team and by priority, plus the total; every value
+ * starts at 0, so a team with no requests still shows. Runs at request time.
+ */
+export async function requestSummary(): Promise<RequestSummary> {
+  await io();
+  const [groups, latest] = await Promise.all([
+    query(
+      `select status, team, priority, count(*)::int as n
+       from requests
+       group by grouping sets ((status), (team), (priority), ())`,
+    ),
+    query(
+      `select ${COLUMNS} from requests
+       order by created_at desc, seq desc limit 10`,
+    ),
+  ]);
+
+  const summary: RequestSummary = {
+    total: 0,
+    byStatus: zeros(STATUSES),
+    byTeam: zeros(TEAMS),
+    byPriority: zeros(PRIORITIES),
+    latest: parse(latest),
+  };
+  for (const { status, team, priority, n } of groups.map((row) =>
+    GroupRow.parse(row),
+  )) {
+    if (status) summary.byStatus[status] = n;
+    else if (team) summary.byTeam[team] = n;
+    else if (priority) summary.byPriority[priority] = n;
+    else summary.total = n;
+  }
+  return summary;
 }

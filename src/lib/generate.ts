@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+import { catalog } from "@/lib/catalog";
+import type { RequestSummary } from "@/lib/requests";
+
+/** A json-render spec: the page on screen, sent back for an edit. */
+export const PageSpec = z.object({
+  root: z.string(),
+  elements: z.record(
+    z.string(),
+    z.looseObject({
+      type: z.string(),
+      props: z.record(z.string(), z.unknown()),
+    }),
+  ),
+  state: z.record(z.string(), z.unknown()).optional(),
+});
+export type PageSpec = z.infer<typeof PageSpec>;
+
+const RULES = [
+  "Build the page for WorkBot's employees from the company data below. Use these numbers as they are and never invent figures.",
+  "Start with a Page as the root. Use the catalog's components only.",
+  "Show counts with Metric, comparisons with BarChart or PieChart, and lists of requests with Table or Timeline.",
+  "A form files a request with the submit_request action, binding its fields to state under /form.",
+];
+
+/**
+ * The instructions for one page: the catalog's prompt, the company's numbers
+ * and, for an edit, the page on screen. The data goes here rather than in the
+ * user message, so an edit keeps the same numbers in view.
+ */
+export function generateInstructions(
+  summary: RequestSummary,
+  currentSpec?: PageSpec,
+): string {
+  const parts = [
+    catalog.prompt({
+      system:
+        "You are WorkBot's page builder. You turn a request for a dashboard, a form or a timeline into a page, as JSONL patches.",
+      customRules: RULES,
+    }),
+    `COMPANY DATA (use these numbers as they are and never invent figures):\n${JSON.stringify(summary, null, 2)}`,
+  ];
+  if (currentSpec) {
+    parts.push(
+      `CURRENT PAGE (the page on screen). Edit it with patches: change only what the request asks for and keep the rest.\n${JSON.stringify(currentSpec)}`,
+    );
+  }
+  return parts.join("\n\n");
+}

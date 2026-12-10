@@ -1,0 +1,162 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BadRequest } from "@/app/api/generate/types";
+import { query } from "@/lib/db";
+import { createRequest } from "@/lib/requests";
+
+const model = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("@/lib/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/chat")>();
+  return { ...actual, chatModel: () => model.current };
+});
+
+const { POST } = await import("@/app/api/generate/route");
+
+type StreamPart =
+  Awaited<
+    ReturnType<MockLanguageModelV4["doStream"]>
+  >["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+
+const PATCHES = [
+  '{"op":"add","path":"/root","value":"page"}\n',
+  '{"op":"add","path":"/elements/page","value":{"type":"Page","props":{"title":"Operations","description":null},"children":[]}}\n',
+];
+
+/** A model that writes the 2 patches as text, in several deltas. */
+function patchModel() {
+  return new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream<StreamPart>({
+        chunks: [
+          { type: "text-start", id: "t1" },
+          ...PATCHES.flatMap((line) => [
+            { type: "text-delta" as const, id: "t1", delta: line.slice(0, 20) },
+            { type: "text-delta" as const, id: "t1", delta: line.slice(20) },
+          ]),
+          { type: "text-end", id: "t1" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            usage: {
+              inputTokens: {
+                total: 5,
+                noCache: 5,
+                cacheRead: undefined,
+                cacheWrite: undefined,
+              },
+              outputTokens: { total: 5, text: 5, reasoning: undefined },
+            },
+          },
+        ],
+      }),
+    }),
+  });
+}
+
+const post = (body: unknown) =>
+  POST(
+    new Request("http://localhost/api/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+
+/** The system message the model received. */
+const instructions = (mock: MockLanguageModelV4) => {
+  const system = mock.doStreamCalls[0].prompt[0];
+  return system.role === "system" ? system.content : "";
+};
+
+describe("POST /api/generate", () => {
+  beforeEach(async () => {
+    await query("delete from requests");
+    model.current = patchModel();
+  });
+
+  it("streams the model's patches through as text, the first setting /root", async () => {
+    const response = await post({ prompt: "An operations dashboard" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    const text = await response.text();
+    expect(text).toBe(PATCHES.join(""));
+    expect(JSON.parse(text.split("\n")[0])).toEqual({
+      op: "add",
+      path: "/root",
+      value: "page",
+    });
+  });
+
+  it("puts the catalog and the live numbers in the instructions, not the user message", async () => {
+    await createRequest({
+      title: "Badge printer out of labels",
+      details: "Reception.",
+      team: "operations",
+      priority: "high",
+    });
+    const mock = patchModel();
+    model.current = mock;
+
+    await (await post({ prompt: "An operations dashboard" })).text();
+
+    const system = instructions(mock);
+    expect(system).toContain(
+      "use these numbers as they are and never invent figures",
+    );
+    expect(system).toContain('"total": 1');
+    expect(system).toContain("Badge printer out of labels");
+    expect(system).toContain("submit_request");
+    expect(system).not.toContain("CURRENT PAGE");
+    const user = mock.doStreamCalls[0].prompt.at(-1);
+    expect(JSON.stringify(user)).toContain("An operations dashboard");
+    expect(JSON.stringify(user)).not.toContain("never invent figures");
+  });
+
+  it("includes the page on screen for an edit", async () => {
+    const mock = patchModel();
+    model.current = mock;
+    const currentSpec = {
+      root: "page",
+      elements: {
+        page: {
+          type: "Page",
+          props: { title: "Ops", description: null },
+          children: ["chart"],
+        },
+        chart: {
+          type: "BarChart",
+          props: { data: [], unit: null },
+          children: [],
+        },
+      },
+      state: {},
+    };
+
+    await (await post({ prompt: "Make the chart a pie", currentSpec })).text();
+
+    const system = instructions(mock);
+    expect(system).toContain("CURRENT PAGE");
+    expect(system).toContain('"type":"BarChart"');
+  });
+
+  it("answers 400 without a prompt, with a malformed spec, or with a body that is not JSON", async () => {
+    for (const body of [
+      {},
+      { prompt: "   " },
+      { prompt: "Edit", currentSpec: { elements: {} } },
+      "not json",
+    ]) {
+      const response = await post(body);
+      expect(response.status).toBe(400);
+      expect(
+        BadRequest.parse(await response.json()).issues.length,
+      ).toBeGreaterThan(0);
+    }
+  });
+});
