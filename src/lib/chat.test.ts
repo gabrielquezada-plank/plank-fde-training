@@ -7,13 +7,13 @@ import { tool } from "@/lib/tools";
 describe("chatModel", () => {
   it("uses the provider's default model, or the id it is given", () => {
     const fallback = chatModel("");
-    const chosen = chatModel("claude-haiku-5-5");
+    const chosen = chatModel("claude-sonnet-5-5");
 
     expect(typeof fallback === "object" && fallback.modelId).toBe(
-      "claude-opus-5-5",
+      "claude-haiku-5-5",
     );
     expect(typeof chosen === "object" && chosen.modelId).toBe(
-      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
     );
   });
 });

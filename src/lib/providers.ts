@@ -76,11 +76,12 @@ export function anthropic(options: ProviderOptions = {}): Provider {
   return {
     name: "anthropic",
     // Prices from Anthropic's published rates; Haiku's apply up to 100K
-    // input tokens per request.
+    // input tokens per request. Haiku comes first, so every call that spends
+    // API money defaults to the cheapest model; pick another by name.
     models: [
-      { id: "claude-opus-5-5", price: { input: 4, output: 20 } },
-      { id: "claude-sonnet-5-5", price: { input: 2, output: 10 } },
       { id: "claude-haiku-5-5", price: { input: 0.1, output: 0.5 } },
+      { id: "claude-sonnet-5-5", price: { input: 2, output: 10 } },
+      { id: "claude-opus-5-5", price: { input: 4, output: 20 } },
     ],
     async stream(completion, events) {
       const tools = completion.tools ?? [];

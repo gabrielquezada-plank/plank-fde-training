@@ -124,10 +124,12 @@ describe("anthropic()", () => {
     });
   });
 
-  it("lists priced models, with the default first", () => {
+  it("lists priced models, with the cheapest, Haiku, first as the default", () => {
     const { models } = anthropic();
-    expect(models[0].id).toBe("claude-opus-5-5");
-    expect(models.map((m) => m.id)).toContain("claude-haiku-5-5");
+    expect(models[0].id).toBe("claude-haiku-5-5");
+    expect(models.map((m) => m.id)).toContain("claude-opus-5-5");
+    const prices = models.map((m) => m.price!.input);
+    expect(prices[0]).toBe(Math.min(...prices));
     expect(models.every((m) => m.price)).toBe(true);
   });
 
