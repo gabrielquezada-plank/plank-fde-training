@@ -7,7 +7,10 @@ const models = vi.hoisted(() => ({
   small: undefined as unknown,
 }));
 
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => undefined }));
+vi.mock("@/lib/visitor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visitor")>()),
+  visitorId: async () => undefined,
+}));
 // A small budget, so a few messages go over it.
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),

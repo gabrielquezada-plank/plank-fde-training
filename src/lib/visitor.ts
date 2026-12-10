@@ -14,3 +14,15 @@ export const VISITOR_COOKIE = "visitor";
 export async function visitorId(): Promise<string | undefined> {
   return (await cookies()).get(VISITOR_COOKIE)?.value || undefined;
 }
+
+/**
+ * The same id, read from a Request's Cookie header, for code that holds the
+ * request itself, such as the rate limiter.
+ */
+export function visitorIdOf(request: Request): string | undefined {
+  for (const pair of (request.headers.get("cookie") ?? "").split(";")) {
+    const [name, ...value] = pair.trim().split("=");
+    if (name === VISITOR_COOKIE) return value.join("=") || undefined;
+  }
+  return undefined;
+}

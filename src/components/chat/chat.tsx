@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
@@ -132,8 +133,10 @@ export function Chat({
           />
         )}
         {error && (
-          <p className="text-sm text-destructive">
-            Something went wrong. Try again.
+          <p role="alert" className="text-sm text-destructive">
+            {error.message.includes("Too many requests")
+              ? "You've reached this hour's limit of messages. Try again later."
+              : "Something went wrong. Try again."}
           </p>
         )}
       </div>
@@ -149,6 +152,7 @@ export function Chat({
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Message WorkBot"
+          maxLength={MAX_MESSAGE_LENGTH}
           aria-label="Message"
           rows={1}
           className="max-h-48 min-h-10 resize-none"

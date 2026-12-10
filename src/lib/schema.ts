@@ -34,4 +34,11 @@ export const SCHEMA: readonly string[] = [
     created_at timestamptz not null default now(),
     unique (visitor, text)
   )`,
+  // Paid requests per caller per hour, shared by every server instance.
+  `create table if not exists rate_limits (
+    key text not null,
+    window_start timestamptz not null,
+    count int not null,
+    primary key (key, window_start)
+  )`,
 ];

@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { query } from "@/lib/db";
+import { callerKey, hit } from "@/lib/rate-limit";
+
+beforeEach(async () => {
+  await query("delete from rate_limits");
+});
+
+const at = (iso: string) => new Date(iso);
+
+describe("hit", () => {
+  it("allows the limit, then refuses with the seconds to the next window", async () => {
+    const now = at("2026-12-10T10:15:00Z");
+    for (let i = 1; i <= 3; i++) {
+      expect(await hit("visitor:a", 3, now)).toMatchObject({
+        allowed: true,
+        count: i,
+      });
+    }
+    expect(await hit("visitor:a", 3, now)).toEqual({
+      allowed: false,
+      count: 4,
+      retryAfter: 45 * 60,
+    });
+  });
+
+  it("resets in the next hour's window", async () => {
+    for (let i = 0; i < 3; i++)
+      await hit("visitor:a", 2, at("2026-12-10T10:59:00Z"));
+    expect(await hit("visitor:a", 2, at("2026-12-10T11:00:00Z"))).toMatchObject(
+      {
+        allowed: true,
+        count: 1,
+      },
+    );
+  });
+
+  it("counts each caller apart", async () => {
+    const now = at("2026-12-10T10:00:00Z");
+    await hit("visitor:a", 1, now);
+    expect((await hit("visitor:a", 1, now)).allowed).toBe(false);
+    expect((await hit("visitor:b", 1, now)).allowed).toBe(true);
+  });
+
+  it("counts requests sent at once exactly", async () => {
+    const now = at("2026-12-10T10:00:00Z");
+    const hits = await Promise.all(
+      Array.from({ length: 10 }, () => hit("ip:1.2.3.4", 5, now)),
+    );
+    expect(hits.filter((h) => h.allowed)).toHaveLength(5);
+    expect(hits.map((h) => h.count).sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
+  });
+
+  it("clears windows older than a day", async () => {
+    await hit("visitor:a", 5, at("2026-12-08T10:00:00Z"));
+    await hit("visitor:b", 5, at("2026-12-10T10:00:00Z"));
+    const rows = await query<{ key: string }>("select key from rate_limits");
+    expect(rows.map((r) => r.key)).toEqual(["visitor:b"]);
+  });
+});
+
+describe("callerKey", () => {
+  const request = (headers: Record<string, string>) =>
+    new Request("http://localhost/api/chat", { headers });
+
+  it("is the visitor cookie when there is one", () => {
+    expect(
+      callerKey(
+        request({
+          cookie: "theme=dark; visitor=abc-123",
+          "x-forwarded-for": "1.2.3.4",
+        }),
+      ),
+    ).toBe("visitor:abc-123");
+  });
+
+  it("falls back to the first forwarded IP without a cookie", () => {
+    expect(callerKey(request({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe(
+      "ip:1.2.3.4",
+    );
+  });
+
+  it("shares one key when there is neither", () => {
+    expect(callerKey(request({}))).toBe("ip:unknown");
+  });
+});
+
+describe("rateLimited", () => {
+  it("answers 429 with Retry-After once the caller is over the limit", async () => {
+    vi.resetModules();
+    vi.stubEnv("RATE_LIMIT_PER_HOUR", "1");
+    const { rateLimited } = await import("@/lib/rate-limit");
+    const request = () =>
+      new Request("http://localhost/api/chat", {
+        headers: { "x-forwarded-for": "5.6.7.8" },
+      });
+
+    expect(await rateLimited(request())).toBeUndefined();
+    const refused = await rateLimited(request());
+    expect(refused?.status).toBe(429);
+    expect(Number(refused?.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await refused?.json()).toEqual({
+      error: expect.stringContaining("Too many requests"),
+    });
+    vi.unstubAllEnvs();
+  });
+});

@@ -10,6 +10,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_DETAILS_LENGTH, MAX_TITLE_LENGTH } from "@/lib/request-model";
 import { submitRequest, type SubmitRequestState } from "@/lib/request-actions";
 
 const initialState: SubmitRequestState = {};
@@ -47,6 +48,7 @@ export function RequestForm({
         <Input
           id="title"
           name="title"
+          maxLength={MAX_TITLE_LENGTH}
           defaultValue={values?.title}
           {...invalid("title")}
         />
@@ -58,6 +60,7 @@ export function RequestForm({
         <Textarea
           id="details"
           name="details"
+          maxLength={MAX_DETAILS_LENGTH}
           defaultValue={values?.details}
           {...invalid("details")}
         />

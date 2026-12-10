@@ -6,7 +6,9 @@ export default defineConfig({
     // Live tests call the real API; they run only with pnpm test:live.
     exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
     // Tests run against an embedded database held in memory.
-    env: { DATABASE_URL: "memory://" },
+    // A high rate limit, so route tests never trip it; the limiter's own
+    // tests pass their limit.
+    env: { DATABASE_URL: "memory://", RATE_LIMIT_PER_HOUR: "10000" },
     // Each test file boots its own embedded Postgres on its first query, and
     // many boot at once, so that query can take longer than the 5s default on
     // a busy machine.

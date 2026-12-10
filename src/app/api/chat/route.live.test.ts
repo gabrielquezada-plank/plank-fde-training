@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 // No visitor, so this call reads and keeps no memory.
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => undefined }));
+vi.mock("@/lib/visitor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visitor")>()),
+  visitorId: async () => undefined,
+}));
 
 const { POST } = await import("@/app/api/chat/route");
 import { LIVE_PROVIDER } from "@/lib/env";

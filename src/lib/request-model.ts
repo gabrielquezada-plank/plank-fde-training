@@ -28,9 +28,27 @@ export const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
  * What someone submits: the form parses FormData with it and the API parses
  * JSON with it, so both reject the same input with the same messages.
  */
+/** The longest title and details a request may have. */
+export const MAX_TITLE_LENGTH = 120;
+export const MAX_DETAILS_LENGTH = 5_000;
+
 export const RequestInput = z.object({
-  title: z.string().trim().min(1, "Enter a title."),
-  details: z.string().trim().min(1, "Add some details."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Enter a title.")
+    .max(
+      MAX_TITLE_LENGTH,
+      `Keep the title under ${MAX_TITLE_LENGTH} characters.`,
+    ),
+  details: z
+    .string()
+    .trim()
+    .min(1, "Add some details.")
+    .max(
+      MAX_DETAILS_LENGTH,
+      `Keep the details under ${MAX_DETAILS_LENGTH.toLocaleString("en-US")} characters.`,
+    ),
   team: z.enum(TEAMS, "Choose a team."),
   priority: z.enum(PRIORITIES, "Choose a priority.").default("normal"),
 });

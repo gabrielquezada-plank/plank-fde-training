@@ -3,6 +3,7 @@ import { createTextStreamResponse, streamText, toTextStream } from "ai";
 import { PostRequest, type BadRequest } from "@/app/api/generate/types";
 import { chatModel } from "@/lib/chat";
 import { generateInstructions } from "@/lib/generate";
+import { rateLimited } from "@/lib/rate-limit";
 import { requestSummary } from "@/lib/requests";
 
 // A page can take a while to write; the same limit as the chat route.
@@ -36,6 +37,10 @@ export async function POST(request: Request) {
       })),
     );
   }
+
+  // Checked before the model call, so a refused request costs nothing.
+  const limited = await rateLimited(request);
+  if (limited) return limited;
 
   const result = streamText({
     model: chatModel(),
