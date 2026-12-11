@@ -52,6 +52,9 @@ const run = (
   input: PreToolUseHookInput | PostToolUseHookInput,
 ) => hook(input, "t1", signal);
 
+const SLUGS = ["customer-refunds", "support-response-times"];
+const guard = guardrail(SLUGS);
+
 const SOURCED = `- Support agents can approve refunds up to $200 per order. [customer-refunds]
 - Larger refunds need the support lead. [customer-refunds]`;
 
@@ -79,7 +82,7 @@ describe("foreground", () => {
 describe("guardrail", () => {
   it("blocks a researcher answer with an unsourced fact, naming it", async () => {
     const output = await run(
-      guardrail,
+      guard,
       post("researcher", `${SOURCED}\n- Refunds always arrive within 3 days.`),
     );
     expect(output).toMatchObject({ decision: "block" });
@@ -88,16 +91,27 @@ describe("guardrail", () => {
     );
   });
 
+  it("blocks a fact whose citation isn't a policy", async () => {
+    const output = await run(
+      guard,
+      post("researcher", `${SOURCED}\n- Refunds take 3 days. [refund-faq]`),
+    );
+    expect(output).toMatchObject({ decision: "block" });
+    expect((output as { reason: string }).reason).toContain(
+      "Refunds take 3 days. [refund-faq]",
+    );
+  });
+
   it("passes a researcher answer whose facts are all sourced", async () => {
-    expect(await run(guardrail, post("researcher", SOURCED))).toEqual({});
+    expect(await run(guard, post("researcher", SOURCED))).toEqual({});
     expect(
-      await run(guardrail, post("researcher", "No policy covers this.")),
+      await run(guard, post("researcher", "No policy covers this.")),
     ).toEqual({});
   });
 
   it("blocks an editor's REVISE without numbered edits", async () => {
     const output = await run(
-      guardrail,
+      guard,
       post("editor", "REVISE\nThe tone is a bit cold, and the figure is off."),
     );
     expect(output).toMatchObject({ decision: "block" });
@@ -107,10 +121,10 @@ describe("guardrail", () => {
   });
 
   it("passes APPROVED and a REVISE with numbered edits", async () => {
-    expect(await run(guardrail, post("editor", "APPROVED"))).toEqual({});
+    expect(await run(guard, post("editor", "APPROVED"))).toEqual({});
     expect(
       await run(
-        guardrail,
+        guard,
         post(
           "editor",
           "REVISE\n1. Say $200, not $250.\n2. Name the support lead.",
@@ -120,25 +134,26 @@ describe("guardrail", () => {
   });
 
   it("blocks an editor answer that is neither verdict", async () => {
-    expect(
-      await run(guardrail, post("editor", "Looks good to me!")),
-    ).toMatchObject({ decision: "block" });
+    expect(await run(guard, post("editor", "Looks good to me!"))).toMatchObject(
+      { decision: "block" },
+    );
   });
 
   it("doesn't check the writer", async () => {
-    expect(
-      await run(guardrail, post("writer", "- An unsourced bullet")),
-    ).toEqual({});
+    expect(await run(guard, post("writer", "- An unsourced bullet"))).toEqual(
+      {},
+    );
   });
 });
 
 describe("unsourcedFacts and agentText", () => {
-  it("finds fact lines without a trailing source", () => {
+  it("finds fact lines without a known slug at the end", () => {
     expect(
       unsourcedFacts(
-        "Facts:\n- A. [a]\n* B.\n1. C [c].\n2. D [d] and more.\nA closing note.",
+        "Facts:\n- A. [a]\n* B.\n1. C [c].\n2. D [d] and more.\n3. E [e]\nA closing note.",
+        ["a", "c", "d"],
       ),
-    ).toEqual(["* B.", "2. D [d] and more."]);
+    ).toEqual(["* B.", "2. D [d] and more.", "3. E [e]"]);
   });
 
   it("reads a string or the content parts of an Agent response", () => {
@@ -254,13 +269,13 @@ describe("the pipeline's setup", () => {
 
   it("puts foreground and guardrail on Agent calls and record on every call", () => {
     const record = recorder([]);
-    const hooks = pipelineHooks(record);
+    const hooks = pipelineHooks({ guard, record });
     expect(hooks.PreToolUse).toEqual([
       { matcher: "Agent", hooks: [foreground] },
       { hooks: [record] },
     ]);
     expect(hooks.PostToolUse).toEqual([
-      { matcher: "Agent", hooks: [guardrail] },
+      { matcher: "Agent", hooks: [guard] },
       { hooks: [record] },
     ]);
   });

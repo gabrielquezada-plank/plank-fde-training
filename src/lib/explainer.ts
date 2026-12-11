@@ -168,27 +168,40 @@ export const foreground: HookCallback = async (input) => {
 };
 
 const FACT_LINE = /^\s*(?:[-*•]|\d+[.)])\s+\S/;
-const SOURCED = /\[[^\]\s][^\]]*\]\s*\.?\s*$/;
+/** A source in brackets at the end of a line, before an optional period. */
+const SOURCE = /\[([^\]]+)\]\s*\.?\s*$/;
 const NUMBERED_EDIT = /^\s*\d+[.)]\s+\S/m;
 
-/** The researcher's fact lines that don't end with a source in brackets. */
-export function unsourcedFacts(text: string): string[] {
+/**
+ * The researcher's fact lines that don't end with a known policy's slug in
+ * brackets: no brackets, or a citation that isn't one of the policies.
+ */
+export function unsourcedFacts(text: string, slugs: string[]): string[] {
+  const known = new Set(slugs);
   return text
     .split("\n")
-    .filter((line) => FACT_LINE.test(line) && !SOURCED.test(line))
+    .filter((line) => {
+      if (!FACT_LINE.test(line)) return false;
+      const source = SOURCE.exec(line)?.[1].trim();
+      return !source || !known.has(source);
+    })
     .map((line) => line.trim());
 }
 
 /**
  * Why a subagent's answer breaks the pipeline's rules, or undefined when it
- * passes: a researcher fact without a source, or an editor's verdict that is
- * neither APPROVED nor a REVISE with numbered edits.
+ * passes: a researcher fact without a policy's slug as its source, or an
+ * editor's verdict that is neither APPROVED nor a REVISE with numbered edits.
  */
-export function violation(agent: string, text: string): string | undefined {
+export function violation(
+  agent: string,
+  text: string,
+  slugs: string[],
+): string | undefined {
   if (agent === "researcher") {
-    const unsourced = unsourcedFacts(text);
+    const unsourced = unsourcedFacts(text, slugs);
     if (unsourced.length === 0) return undefined;
-    return `The researcher's answer was rejected: these facts have no source in brackets:\n${unsourced.join("\n")}\nCall the researcher again and ask it to end every fact with its policy's slug in brackets, such as [customer-refunds], and to leave out what no policy says.`;
+    return `The researcher's answer was rejected: these facts don't end with a policy's slug in brackets:\n${unsourced.join("\n")}\nCall the researcher again and ask it to end every fact with its policy's slug in brackets, such as [customer-refunds], and to leave out what no policy says.`;
   }
   if (agent === "editor") {
     const verdict = text.trim();
@@ -205,19 +218,22 @@ export function violation(agent: string, text: string): string | undefined {
 /**
  * PostToolUse on the Agent tool: the guardrails are code, not prompt text.
  * A blocked answer goes back to the orchestrator with the reason, which says
- * to run that subagent again.
+ * to run that subagent again. A citation counts only if it names one of the
+ * policies, so a made-up source is caught too.
  */
-export const guardrail: HookCallback = async (input) => {
-  if (
-    input.hook_event_name !== "PostToolUse" ||
-    input.tool_name !== AGENT_TOOL
-  ) {
-    return {};
-  }
-  const agent = agentCall(input.tool_input).subagent_type ?? "";
-  const reason = violation(agent, agentText(input.tool_response));
-  return reason ? { decision: "block", reason } : {};
-};
+export function guardrail(slugs: string[]): HookCallback {
+  return async (input) => {
+    if (
+      input.hook_event_name !== "PostToolUse" ||
+      input.tool_name !== AGENT_TOOL
+    ) {
+      return {};
+    }
+    const agent = agentCall(input.tool_input).subagent_type ?? "";
+    const reason = violation(agent, agentText(input.tool_response), slugs);
+    return reason ? { decision: "block", reason } : {};
+  };
+}
 
 /** One step of a run: a tool call or a handoff to a subagent, and its result. */
 export type TraceEntry = {
@@ -264,17 +280,18 @@ export function recorder(
 }
 
 /** The hooks option for query(): foreground, guardrail and record. */
-export function pipelineHooks(
-  record: HookCallback,
-): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
+export function pipelineHooks({
+  guard,
+  record,
+}: {
+  guard: HookCallback;
+  record: HookCallback;
+}): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
   return {
     PreToolUse: [
       { matcher: AGENT_TOOL, hooks: [foreground] },
       { hooks: [record] },
     ],
-    PostToolUse: [
-      { matcher: AGENT_TOOL, hooks: [guardrail] },
-      { hooks: [record] },
-    ],
+    PostToolUse: [{ matcher: AGENT_TOOL, hooks: [guard] }, { hooks: [record] }],
   };
 }
