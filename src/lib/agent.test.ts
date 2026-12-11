@@ -294,6 +294,21 @@ describe("runAgent's limits", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
+  it("returns at the deadline even when the model ignores the abort signal", async () => {
+    const deaf = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doGenerate: () => new Promise(() => {}),
+    });
+    const started = Date.now();
+    const result = await runAgent({
+      ...base,
+      model: deaf,
+      limits: { seconds: 0.05 },
+    });
+    expect(result).toMatchObject({ stopped: "time", steps: 0 });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it("cuts off a slow tool at the deadline, keeping what came before", async () => {
     let calls = 0;
     const slowThenStuck = tool({

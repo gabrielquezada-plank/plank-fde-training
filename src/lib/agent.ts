@@ -143,27 +143,33 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
   });
 
   // Time is enforced in 3 places: the clock is checked before each call, the
-  // model call is aborted at the deadline, and each tool call is raced
-  // against the time left.
+  // model call is aborted at the deadline (and raced against it), and each
+  // tool call is raced against the time left.
   while (true) {
     if (steps >= limits.steps) return result("steps");
     if (remaining() <= 0) return result("time");
     if ((cost() ?? 0) >= limits.dollars) return result("dollars");
 
+    // The signal cancels the request; the race returns at the deadline even
+    // if a model ignores the signal.
     const signal = AbortSignal.timeout(remaining());
     let response;
     try {
-      response = await generateText({
-        model: run.model,
-        system: run.system,
-        messages,
-        tools,
-        abortSignal: signal,
-      });
+      response = await beforeDeadline(
+        generateText({
+          model: run.model,
+          system: run.system,
+          messages,
+          tools,
+          abortSignal: signal,
+        }),
+        remaining(),
+      );
     } catch (error) {
       if (signal.aborted) return result("time");
       throw error;
     }
+    if (!response) return result("time");
     steps += 1;
     usage = add(usage, response.usage);
     // The SDK writes its own error results for an unknown tool or invalid
