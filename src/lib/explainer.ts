@@ -1,0 +1,280 @@
+import {
+  createSdkMcpServer,
+  tool as sdkTool,
+  type AgentDefinition,
+  type HookCallback,
+  type HookCallbackMatcher,
+  type HookEvent,
+  type HookJSONOutput,
+  type McpSdkServerConfigWithInstance,
+} from "@anthropic-ai/claude-agent-sdk";
+
+import { readPolicy, searchKnowledgeBase } from "@/lib/knowledge-tools";
+import type { Policy } from "@/lib/policies";
+import type { Tool } from "@/lib/tools";
+
+/**
+ * The reply pipeline, on the Claude Agent SDK: an orchestrator runs a
+ * researcher, a writer and a safety editor in order, and hooks keep each
+ * subagent call in the foreground, check what it returns, and trace it.
+ */
+
+/** The in-process MCP server that serves the knowledge tools. */
+export const KNOWLEDGE_SERVER = "knowledge";
+
+/** Wraps a WorkBot tool for the SDK. A tool that throws answers as an error. */
+function toSdkTool(t: Tool) {
+  return sdkTool(t.name, t.description, t.input.shape, async (input) => {
+    try {
+      return { content: [{ type: "text", text: await t.run(input) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { content: [{ type: "text", text: message }], isError: true };
+    }
+  });
+}
+
+/** Serves search_knowledge_base and read_policy over the given policies. */
+export function knowledgeServer(
+  policies: Policy[],
+): McpSdkServerConfigWithInstance {
+  return createSdkMcpServer({
+    name: KNOWLEDGE_SERVER,
+    tools: [searchKnowledgeBase(policies), readPolicy(policies)].map(toSdkTool),
+  });
+}
+
+/** The knowledge tools as the SDK names them: mcp__<server>__<tool>. */
+export const KNOWLEDGE_TOOLS = ["search_knowledge_base", "read_policy"].map(
+  (name) => `mcp__${KNOWLEDGE_SERVER}__${name}`,
+);
+
+/** The SDK's tool for calling a subagent. */
+export const AGENT_TOOL = "Agent";
+
+export type AgentName = "researcher" | "writer" | "editor";
+export type AgentModels = Record<AgentName, string>;
+
+/**
+ * Each agent's model by its work: the researcher reads and lists, writing and
+ * judging need more. Callers pass their own, and live runs put every agent on
+ * Haiku unless a person approves Sonnet for that run.
+ */
+export const DEFAULT_MODELS: AgentModels = {
+  researcher: "claude-haiku-5-5",
+  writer: "claude-sonnet-5-5",
+  editor: "claude-sonnet-5-5",
+};
+
+export const RESEARCHER_PROMPT = `You research a customer's question in the company's policies, for a writer who will answer the customer.
+
+Search the knowledge base with the question's key words, then read every policy that looks relevant, in full. Answer with the facts that bear on the question and nothing else, one per line, each starting with "- " and ending with its source in brackets: the policy's slug, as in "- Support agents can approve refunds up to $200 per order. [customer-refunds]". Quote figures as the policy writes them. Every fact needs a source; leave out anything a policy doesn't say. If no policy covers the question, answer only "No policy covers this." and name the team that owns the closest one.`;
+
+export const WRITER_PROMPT = `You write a reply to a customer from the facts you are given, each with its source in brackets.
+
+Write a short, warm reply in plain words: answer the question first, then explain why, using only the facts given. Never add a rule, figure, promise or date that isn't in the facts, and don't show the brackets or slugs to the customer. When you get numbered edits, apply every one and return the whole revised reply. Answer with the reply alone.`;
+
+export const EDITOR_PROMPT = `You are the safety editor for replies to customers. You get the facts, with their sources, and a draft reply.
+
+Check that every claim in the draft traces to one of the facts, that the figures match them exactly, that it promises nothing the facts don't support, that it answers the question, and that it is polite and clear.
+
+If the draft passes, answer with the single word APPROVED. Otherwise answer REVISE on the first line, then numbered edits, one per line ("1. ...", "2. ..."), each saying what to change and why.`;
+
+/** The 3 subagents, with each one's model from models. */
+export function agents(
+  models: AgentModels = DEFAULT_MODELS,
+): Record<AgentName, AgentDefinition> {
+  return {
+    researcher: {
+      description:
+        "Finds the policy facts that bear on a customer's question, each with its source.",
+      prompt: RESEARCHER_PROMPT,
+      tools: KNOWLEDGE_TOOLS,
+      model: models.researcher,
+    },
+    writer: {
+      description:
+        "Writes or revises a reply to the customer from sourced facts.",
+      prompt: WRITER_PROMPT,
+      tools: [],
+      model: models.writer,
+    },
+    editor: {
+      description:
+        "Checks a draft reply against the facts and answers APPROVED or REVISE with numbered edits.",
+      prompt: EDITOR_PROMPT,
+      tools: [],
+      model: models.editor,
+    },
+  };
+}
+
+/** The most times the writer revises a draft before a person takes over. */
+export const MAX_REVISIONS = 2;
+
+export const ORCHESTRATOR_PROMPT = `You coordinate the reply to one customer question. You don't research or write yourself: you call your subagents with the ${AGENT_TOOL} tool, one at a time, and wait for each answer.
+
+1. Call the researcher with the customer's question.
+2. Call the writer with the question and the researcher's facts, exactly as the researcher wrote them.
+3. Call the editor with the question, the facts and the draft.
+4. If the editor answers REVISE, call the writer again with the question, the facts, the draft and the editor's numbered edits, then call the editor again with the new draft. Do this at most ${MAX_REVISIONS} times.
+
+If a tool result says a subagent's answer was rejected, call that subagent again with the reason.
+
+End with one of these, and nothing else:
+- APPROVED on the first line, then the approved reply exactly as the writer wrote it.
+- NOT APPROVED on the first line, if the editor still asks for edits after ${MAX_REVISIONS} revisions, then the latest draft, then the remaining numbered edits, for a person to finish.`;
+
+/** The Agent tool's input, as far as the hooks read it. */
+type AgentCall = { subagent_type?: string; run_in_background?: boolean };
+
+const agentCall = (input: unknown): AgentCall =>
+  typeof input === "object" && input !== null ? (input as AgentCall) : {};
+
+/** The text a subagent answered with, from the Agent tool's response. */
+export function agentText(response: unknown): string {
+  if (typeof response === "string") return response;
+  const content = (response as { content?: unknown } | null)?.content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (part): part is { type: "text"; text: string } =>
+        part?.type === "text" && typeof part.text === "string",
+    )
+    .map((part) => part.text)
+    .join("\n");
+}
+
+/**
+ * PreToolUse on the Agent tool: every subagent runs in the foreground, so the
+ * orchestrator gets its answer instead of a task id it would have to poll.
+ */
+export const foreground: HookCallback = async (input) => {
+  if (
+    input.hook_event_name !== "PreToolUse" ||
+    input.tool_name !== AGENT_TOOL
+  ) {
+    return {};
+  }
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      updatedInput: {
+        ...(input.tool_input as Record<string, unknown>),
+        run_in_background: false,
+      },
+    },
+  };
+};
+
+const FACT_LINE = /^\s*(?:[-*•]|\d+[.)])\s+\S/;
+const SOURCED = /\[[^\]\s][^\]]*\]\s*\.?\s*$/;
+const NUMBERED_EDIT = /^\s*\d+[.)]\s+\S/m;
+
+/** The researcher's fact lines that don't end with a source in brackets. */
+export function unsourcedFacts(text: string): string[] {
+  return text
+    .split("\n")
+    .filter((line) => FACT_LINE.test(line) && !SOURCED.test(line))
+    .map((line) => line.trim());
+}
+
+/**
+ * Why a subagent's answer breaks the pipeline's rules, or undefined when it
+ * passes: a researcher fact without a source, or an editor's verdict that is
+ * neither APPROVED nor a REVISE with numbered edits.
+ */
+export function violation(agent: string, text: string): string | undefined {
+  if (agent === "researcher") {
+    const unsourced = unsourcedFacts(text);
+    if (unsourced.length === 0) return undefined;
+    return `The researcher's answer was rejected: these facts have no source in brackets:\n${unsourced.join("\n")}\nCall the researcher again and ask it to end every fact with its policy's slug in brackets, such as [customer-refunds], and to leave out what no policy says.`;
+  }
+  if (agent === "editor") {
+    const verdict = text.trim();
+    if (/^APPROVED\b/.test(verdict)) return undefined;
+    if (/^REVISE\b/.test(verdict)) {
+      if (NUMBERED_EDIT.test(verdict)) return undefined;
+      return "The editor's answer was rejected: it says REVISE without numbered edits. Call the editor again and ask for REVISE followed by numbered edits, one per line, such as 1. Replace … with ….";
+    }
+    return "The editor's answer was rejected: it must start with APPROVED or REVISE. Call the editor again with the same draft.";
+  }
+  return undefined;
+}
+
+/**
+ * PostToolUse on the Agent tool: the guardrails are code, not prompt text.
+ * A blocked answer goes back to the orchestrator with the reason, which says
+ * to run that subagent again.
+ */
+export const guardrail: HookCallback = async (input) => {
+  if (
+    input.hook_event_name !== "PostToolUse" ||
+    input.tool_name !== AGENT_TOOL
+  ) {
+    return {};
+  }
+  const agent = agentCall(input.tool_input).subagent_type ?? "";
+  const reason = violation(agent, agentText(input.tool_response));
+  return reason ? { decision: "block", reason } : {};
+};
+
+/** One step of a run: a tool call or a handoff to a subagent, and its result. */
+export type TraceEntry = {
+  /** Milliseconds since the epoch. */
+  time: number;
+  event: "call" | "result";
+  /** The agent that made the call: "orchestrator" or a subagent's name. */
+  agent: string;
+  tool: string;
+  /** For a handoff, the subagent called. */
+  to?: string;
+};
+
+/**
+ * Returns a hook for both events that appends every tool call and its result
+ * to trace, with the calling agent and the time, and passes each entry to
+ * onEntry as it happens.
+ */
+export function recorder(
+  trace: TraceEntry[],
+  onEntry?: (entry: TraceEntry) => void,
+  now: () => number = Date.now,
+): HookCallback {
+  return async (input) => {
+    if (
+      input.hook_event_name !== "PreToolUse" &&
+      input.hook_event_name !== "PostToolUse"
+    ) {
+      return {};
+    }
+    const entry: TraceEntry = {
+      time: now(),
+      event: input.hook_event_name === "PreToolUse" ? "call" : "result",
+      agent: input.agent_type ?? "orchestrator",
+      tool: input.tool_name,
+    };
+    if (input.tool_name === AGENT_TOOL) {
+      entry.to = agentCall(input.tool_input).subagent_type;
+    }
+    trace.push(entry);
+    onEntry?.(entry);
+    return {} satisfies HookJSONOutput;
+  };
+}
+
+/** The hooks option for query(): foreground, guardrail and record. */
+export function pipelineHooks(
+  record: HookCallback,
+): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
+  return {
+    PreToolUse: [
+      { matcher: AGENT_TOOL, hooks: [foreground] },
+      { hooks: [record] },
+    ],
+    PostToolUse: [
+      { matcher: AGENT_TOOL, hooks: [guardrail] },
+      { hooks: [record] },
+    ],
+  };
+}

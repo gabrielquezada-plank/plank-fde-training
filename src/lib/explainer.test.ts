@@ -1,0 +1,267 @@
+import type {
+  HookCallback,
+  PostToolUseHookInput,
+  PreToolUseHookInput,
+} from "@anthropic-ai/claude-agent-sdk";
+import { describe, expect, it } from "vitest";
+
+import {
+  agents,
+  agentText,
+  foreground,
+  guardrail,
+  KNOWLEDGE_SERVER,
+  KNOWLEDGE_TOOLS,
+  knowledgeServer,
+  ORCHESTRATOR_PROMPT,
+  pipelineHooks,
+  recorder,
+  unsourcedFacts,
+  type TraceEntry,
+} from "@/lib/explainer";
+import type { Policy } from "@/lib/policies";
+
+const base = { session_id: "s1", transcript_path: "/t", cwd: "/" };
+const signal = { signal: new AbortController().signal };
+
+const pre = (
+  tool_name: string,
+  tool_input: unknown,
+  agent_type?: string,
+): PreToolUseHookInput => ({
+  ...base,
+  hook_event_name: "PreToolUse",
+  tool_name,
+  tool_input,
+  tool_use_id: "t1",
+  ...(agent_type && { agent_type, agent_id: "a1" }),
+});
+
+/** An Agent call to a subagent that answered with text. */
+const post = (subagent: string, text: string): PostToolUseHookInput => ({
+  ...base,
+  hook_event_name: "PostToolUse",
+  tool_name: "Agent",
+  tool_input: { description: "d", prompt: "p", subagent_type: subagent },
+  tool_response: { agentId: "a1", content: [{ type: "text", text }] },
+  tool_use_id: "t1",
+});
+
+const run = (
+  hook: HookCallback,
+  input: PreToolUseHookInput | PostToolUseHookInput,
+) => hook(input, "t1", signal);
+
+const SOURCED = `- Support agents can approve refunds up to $200 per order. [customer-refunds]
+- Larger refunds need the support lead. [customer-refunds]`;
+
+describe("foreground", () => {
+  it("sets run_in_background: false on an Agent call, keeping the rest", async () => {
+    const input = {
+      description: "Research",
+      prompt: "Why $200?",
+      subagent_type: "researcher",
+      run_in_background: true,
+    };
+    expect(await run(foreground, pre("Agent", input))).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        updatedInput: { ...input, run_in_background: false },
+      },
+    });
+  });
+
+  it("leaves other tools alone", async () => {
+    expect(await run(foreground, pre("Read", { file_path: "/x" }))).toEqual({});
+  });
+});
+
+describe("guardrail", () => {
+  it("blocks a researcher answer with an unsourced fact, naming it", async () => {
+    const output = await run(
+      guardrail,
+      post("researcher", `${SOURCED}\n- Refunds always arrive within 3 days.`),
+    );
+    expect(output).toMatchObject({ decision: "block" });
+    expect((output as { reason: string }).reason).toMatch(
+      /Refunds always arrive within 3 days[\s\S]*Call the researcher again/,
+    );
+  });
+
+  it("passes a researcher answer whose facts are all sourced", async () => {
+    expect(await run(guardrail, post("researcher", SOURCED))).toEqual({});
+    expect(
+      await run(guardrail, post("researcher", "No policy covers this.")),
+    ).toEqual({});
+  });
+
+  it("blocks an editor's REVISE without numbered edits", async () => {
+    const output = await run(
+      guardrail,
+      post("editor", "REVISE\nThe tone is a bit cold, and the figure is off."),
+    );
+    expect(output).toMatchObject({ decision: "block" });
+    expect((output as { reason: string }).reason).toMatch(
+      /numbered edits[\s\S]*Call the editor again/,
+    );
+  });
+
+  it("passes APPROVED and a REVISE with numbered edits", async () => {
+    expect(await run(guardrail, post("editor", "APPROVED"))).toEqual({});
+    expect(
+      await run(
+        guardrail,
+        post(
+          "editor",
+          "REVISE\n1. Say $200, not $250.\n2. Name the support lead.",
+        ),
+      ),
+    ).toEqual({});
+  });
+
+  it("blocks an editor answer that is neither verdict", async () => {
+    expect(
+      await run(guardrail, post("editor", "Looks good to me!")),
+    ).toMatchObject({ decision: "block" });
+  });
+
+  it("doesn't check the writer", async () => {
+    expect(
+      await run(guardrail, post("writer", "- An unsourced bullet")),
+    ).toEqual({});
+  });
+});
+
+describe("unsourcedFacts and agentText", () => {
+  it("finds fact lines without a trailing source", () => {
+    expect(
+      unsourcedFacts(
+        "Facts:\n- A. [a]\n* B.\n1. C [c].\n2. D [d] and more.\nA closing note.",
+      ),
+    ).toEqual(["* B.", "2. D [d] and more."]);
+  });
+
+  it("reads a string or the content parts of an Agent response", () => {
+    expect(agentText("plain")).toBe("plain");
+    expect(
+      agentText({
+        content: [
+          { type: "text", text: "one" },
+          { type: "image" },
+          { type: "text", text: "two" },
+        ],
+      }),
+    ).toBe("one\ntwo");
+    expect(agentText(undefined)).toBe("");
+  });
+});
+
+describe("record", () => {
+  it("traces each call and result with its agent and time, and handoffs", async () => {
+    const trace: TraceEntry[] = [];
+    const seen: TraceEntry[] = [];
+    let clock = 1000;
+    const record = recorder(
+      trace,
+      (e) => seen.push(e),
+      () => clock++,
+    );
+
+    await run(record, pre("Agent", { subagent_type: "researcher" }));
+    await run(
+      record,
+      pre(
+        "mcp__knowledge__search_knowledge_base",
+        { query: "refund" },
+        "researcher",
+      ),
+    );
+    await run(record, post("researcher", SOURCED));
+
+    expect(trace).toEqual([
+      {
+        time: 1000,
+        event: "call",
+        agent: "orchestrator",
+        tool: "Agent",
+        to: "researcher",
+      },
+      {
+        time: 1001,
+        event: "call",
+        agent: "researcher",
+        tool: "mcp__knowledge__search_knowledge_base",
+      },
+      {
+        time: 1002,
+        event: "result",
+        agent: "orchestrator",
+        tool: "Agent",
+        to: "researcher",
+      },
+    ]);
+    expect(seen).toEqual(trace);
+  });
+});
+
+describe("the pipeline's setup", () => {
+  it("defines researcher, writer and editor, only the researcher with tools", () => {
+    const defined = agents();
+    expect(defined.researcher).toMatchObject({
+      tools: KNOWLEDGE_TOOLS,
+      model: "claude-haiku-5-5",
+    });
+    expect(defined.writer).toMatchObject({
+      tools: [],
+      model: "claude-sonnet-5-5",
+    });
+    expect(defined.editor).toMatchObject({
+      tools: [],
+      model: "claude-sonnet-5-5",
+    });
+    expect(defined.researcher.prompt).toMatch(/source in brackets/);
+    expect(defined.editor.prompt).toMatch(
+      /APPROVED[\s\S]*REVISE[\s\S]*numbered/,
+    );
+  });
+
+  it("lets every model be chosen, such as all Haiku for a live run", () => {
+    const haiku = "claude-haiku-5-5";
+    const defined = agents({ researcher: haiku, writer: haiku, editor: haiku });
+    expect(Object.values(defined).map((a) => a.model)).toEqual([
+      haiku,
+      haiku,
+      haiku,
+    ]);
+  });
+
+  it("the orchestrator's prompt is the workflow, with at most 2 revisions", () => {
+    expect(ORCHESTRATOR_PROMPT).toMatch(/researcher[\s\S]*writer[\s\S]*editor/);
+    expect(ORCHESTRATOR_PROMPT).toMatch(/at most 2 times/);
+    expect(ORCHESTRATOR_PROMPT).toMatch(/^- APPROVED/m);
+    expect(ORCHESTRATOR_PROMPT).toMatch(/^- NOT APPROVED/m);
+  });
+
+  it("serves the knowledge tools over an in-process server named knowledge", () => {
+    const policies: Policy[] = [];
+    const server = knowledgeServer(policies);
+    expect(server).toMatchObject({ type: "sdk", name: KNOWLEDGE_SERVER });
+    expect(KNOWLEDGE_TOOLS).toEqual([
+      "mcp__knowledge__search_knowledge_base",
+      "mcp__knowledge__read_policy",
+    ]);
+  });
+
+  it("puts foreground and guardrail on Agent calls and record on every call", () => {
+    const record = recorder([]);
+    const hooks = pipelineHooks(record);
+    expect(hooks.PreToolUse).toEqual([
+      { matcher: "Agent", hooks: [foreground] },
+      { hooks: [record] },
+    ]);
+    expect(hooks.PostToolUse).toEqual([
+      { matcher: "Agent", hooks: [guardrail] },
+      { hooks: [record] },
+    ]);
+  });
+});
