@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import {
   PriorityBadge,
@@ -79,9 +80,12 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 export function RequestTable({
   requests,
   sort,
+  actions,
 }: {
   requests: WorkRequest[];
   sort?: TableSort;
+  /** A last column of buttons for each request, such as the console's Delete. */
+  actions?: (request: WorkRequest) => ReactNode;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -110,6 +114,11 @@ export function RequestTable({
                 className="w-32"
               />
             )}
+            {actions && (
+              <TableHead className="w-24">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -136,6 +145,9 @@ export function RequestTable({
                 <TableCell className="text-muted-foreground">
                   {dateFormat.format(new Date(request.createdAt))}
                 </TableCell>
+              )}
+              {actions && (
+                <TableCell className="text-right">{actions(request)}</TableCell>
               )}
             </TableRow>
           ))}

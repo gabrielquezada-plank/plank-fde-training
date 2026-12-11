@@ -6,7 +6,12 @@ import { z } from "zod";
 
 import { track } from "@/lib/analytics";
 import { RequestInput, RequestStatus } from "@/lib/request-model";
-import { createRequest, getRequest, updateRequest } from "@/lib/requests";
+import {
+  createRequest,
+  deleteRequest,
+  getRequest,
+  updateRequest,
+} from "@/lib/requests";
 
 type Field = "title" | "details" | "team" | "priority";
 
@@ -74,6 +79,26 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
     team: updated.team,
     status: updated.status,
     previousStatus: previous.status,
+  });
+
+  refresh();
+}
+
+/**
+ * The admin console's Delete button. Deletes the request for good, which
+ * anyone could POST to, so the id is checked as a string here and as a UUID
+ * by deleteRequest: an unknown or invalid id deletes nothing. The event
+ * records what was deleted, and refresh() re-renders the list without it.
+ */
+export async function removeRequest(id: unknown): Promise<void> {
+  if (typeof id !== "string") return;
+  const deleted = await deleteRequest(id);
+  if (!deleted) return;
+
+  await track("request_deleted", {
+    requestId: deleted.id,
+    team: deleted.team,
+    status: deleted.status,
   });
 
   refresh();
