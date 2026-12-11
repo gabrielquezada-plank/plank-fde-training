@@ -146,3 +146,58 @@ export async function getPolicy(slug: string): Promise<Policy | undefined> {
   const policies = await listPolicies();
   return policies.find((policy) => policy.slug === slug);
 }
+
+/** Words too common to tell policies apart. */
+const STOP_WORDS = new Set(
+  "the and for are can a an to of in on at by or is it be as with without what when who how does do any our you your their this that from has have may not alone".split(
+    " ",
+  ),
+);
+
+/** A text's words, lowercased, with a plural s dropped, so refunds finds refund. */
+function words(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
+    .map((word) => (word.length > 3 ? word.replace(/s$/, "") : word));
+}
+
+/** A policy that mentions the question's words, and the lines that matched. */
+export type PolicyMatch = {
+  slug: string;
+  title: string;
+  owner: string;
+  score: number;
+  lines: string[];
+};
+
+/**
+ * The policies that mention a question's words, best first. Each matching
+ * line of the body counts once, and each question word in the title counts 3
+ * times. Plain word matching is enough for a handful of documents.
+ */
+export async function searchPolicies(
+  question: string,
+  policies?: Policy[],
+): Promise<PolicyMatch[]> {
+  const asked = new Set(words(question));
+  if (asked.size === 0) return [];
+  const all = policies ?? (await readPolicies());
+  return all
+    .map((policy) => {
+      const lines = policy.body
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && words(line).some((w) => asked.has(w)));
+      const inTitle = new Set(words(policy.title).filter((w) => asked.has(w)))
+        .size;
+      return {
+        slug: policy.slug,
+        title: policy.title,
+        owner: policy.owner,
+        score: lines.length + 3 * inTitle,
+        lines,
+      };
+    })
+    .filter((match) => match.score > 0)
+    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+}
