@@ -9,7 +9,8 @@ import {
   type Stopped,
 } from "@/lib/agent";
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
-import { readPolicies, searchPolicies, type Policy } from "@/lib/policies";
+import { searchKnowledgeBase, readPolicy } from "@/lib/knowledge-tools";
+import { readPolicies, type Policy } from "@/lib/policies";
 import { readUrl, tool, webSearch, type Tool } from "@/lib/tools";
 
 /** The tool that ends an investigation. */
@@ -53,45 +54,8 @@ export function investigationTools(
   braveKey = BRAVE_SEARCH_KEY,
 ): Tool[] {
   return [
-    tool({
-      name: "search_knowledge_base",
-      description:
-        "Searches the company's policies for a question's words and returns the matching policies, best first, with their slugs and the lines that matched. Call it first.",
-      input: z.object({
-        query: z.string().min(1).describe("The question or its key words"),
-      }),
-      run: async ({ query }) => {
-        const matches = await searchPolicies(query, policies);
-        if (matches.length === 0) return "No policy mentions those words.";
-        return matches
-          .map(
-            (m) =>
-              `${m.slug}: ${m.title} (owner: ${m.owner}, score ${m.score})\n` +
-              m.lines
-                .slice(0, 5)
-                .map((line) => `  ${line}`)
-                .join("\n"),
-          )
-          .join("\n\n");
-      },
-    }),
-    tool({
-      name: "read_policy",
-      description:
-        "Reads one policy in full by its slug, as search_knowledge_base lists it. Call it before relying on a policy.",
-      input: z.object({
-        slug: z.string().min(1).describe("The policy's slug"),
-      }),
-      run: ({ slug }) => {
-        const policy = policies.find((p) => p.slug === slug);
-        if (!policy) {
-          throw new Error(
-            `No policy has the slug "${slug}". Search the knowledge base for the right slug.`,
-          );
-        }
-        return `${policy.title} (slug: ${policy.slug}, owner: ${policy.owner}, updated ${policy.updated})\n\n${policy.body}`;
-      },
-    }),
+    searchKnowledgeBase(policies),
+    readPolicy(policies),
     tool({
       name: "save_finding",
       description:
