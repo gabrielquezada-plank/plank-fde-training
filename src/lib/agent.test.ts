@@ -1,0 +1,207 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { runAgent } from "@/lib/agent";
+import { tool, type ToolCall } from "@/lib/tools";
+
+type Step =
+  | { text: string }
+  | { text?: string; calls: { name: string; input: unknown }[] };
+
+/** A model that answers from a script, one step per call. */
+function scriptedModel(script: Step[]) {
+  let step = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      const next = script[step++];
+      const calls = "calls" in next ? next.calls : [];
+      return {
+        content: [
+          ...(next.text ? [{ type: "text" as const, text: next.text }] : []),
+          ...calls.map((call, i) => ({
+            type: "tool-call" as const,
+            toolCallId: `call-${step}-${i}`,
+            toolName: call.name,
+            input: JSON.stringify(call.input),
+          })),
+        ],
+        finishReason: {
+          unified: calls.length ? ("tool-calls" as const) : ("stop" as const),
+          raw: undefined,
+        },
+        usage: {
+          inputTokens: {
+            total: 10,
+            noCache: 10,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 5, text: 5, reasoning: undefined },
+        },
+        warnings: [],
+      };
+    },
+  });
+}
+
+const lookup = tool({
+  name: "lookup",
+  description: "Looks up a word.",
+  input: z.object({ word: z.string() }),
+  run: ({ word }) => `${word} means a small thing.`,
+});
+
+const broken = tool({
+  name: "broken",
+  description: "Always fails.",
+  input: z.object({}),
+  run: () => {
+    throw new Error("The archive is offline.");
+  },
+});
+
+const report = tool({
+  name: "write_report",
+  description: "Ends the task with a report.",
+  input: z.object({ report: z.string() }),
+  run: ({ report }) => `Report saved: ${report}`,
+});
+
+/** The tool results the model received in its prompt on a given call. */
+function toolResults(model: MockLanguageModelV4, call: number) {
+  return model.doGenerateCalls[call].prompt
+    .filter((message) => message.role === "tool")
+    .flatMap((message) => message.content);
+}
+
+describe("runAgent", () => {
+  it("runs a tool, hands its result to the next call, and ends with the done tool", async () => {
+    const model = scriptedModel([
+      {
+        text: "I'll look the word up.",
+        calls: [{ name: "lookup", input: { word: "mote" } }],
+      },
+      {
+        calls: [
+          { name: "write_report", input: { report: "A mote is small." } },
+        ],
+      },
+    ]);
+    const thoughts: string[] = [];
+    const seen: ToolCall[] = [];
+
+    const result = await runAgent({
+      model,
+      system: "You investigate words.",
+      task: "What is a mote?",
+      tools: [lookup, report],
+      done: "write_report",
+      on: { thought: (t) => thoughts.push(t), tool: (c) => seen.push(c) },
+    });
+
+    expect(result.stopped).toBe("answered");
+    expect(result.steps).toBe(2);
+    expect(result.done).toMatchObject({
+      name: "write_report",
+      input: { report: "A mote is small." },
+      isError: false,
+    });
+    // The second call's prompt holds the lookup's result, tied to its call.
+    expect(toolResults(model, 1)).toEqual([
+      expect.objectContaining({
+        type: "tool-result",
+        toolCallId: "call-1-0",
+        toolName: "lookup",
+        output: { type: "text", value: "mote means a small thing." },
+      }),
+    ]);
+    expect(thoughts).toEqual(["I'll look the word up."]);
+    expect(seen.map((c) => c.name)).toEqual(["lookup", "write_report"]);
+    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 });
+  });
+
+  it("sends a failing tool back as an error and keeps going", async () => {
+    const model = scriptedModel([
+      { calls: [{ name: "broken", input: {} }] },
+      { calls: [{ name: "lookup", input: { word: "mote" } }] },
+      { text: "A mote is a small thing." },
+    ]);
+
+    const result = await runAgent({
+      model,
+      system: "",
+      task: "What is a mote?",
+      tools: [broken, lookup, report],
+      done: "write_report",
+    });
+
+    expect(toolResults(model, 1)).toEqual([
+      expect.objectContaining({
+        toolName: "broken",
+        output: { type: "error-text", value: "The archive is offline." },
+      }),
+    ]);
+    expect(result.calls.map((c) => [c.name, c.isError])).toEqual([
+      ["broken", true],
+      ["lookup", false],
+    ]);
+    // Text without the done tool also ends the run.
+    expect(result).toMatchObject({
+      stopped: "answered",
+      text: "A mote is a small thing.",
+      steps: 3,
+      done: undefined,
+    });
+  });
+
+  it("answers an unknown tool or invalid input with an error result, not an exception", async () => {
+    const model = scriptedModel([
+      {
+        calls: [
+          { name: "delete_everything", input: {} },
+          { name: "lookup", input: { word: 42 } },
+        ],
+      },
+      { text: "Done." },
+    ]);
+
+    await runAgent({
+      model,
+      system: "",
+      task: "Go.",
+      tools: [lookup],
+      done: "write_report",
+    });
+
+    // One result per call, all from runTool, none duplicated by the SDK.
+    expect(toolResults(model, 1)).toHaveLength(2);
+    const [unknown, invalid] = toolResults(model, 1);
+    expect(unknown).toMatchObject({
+      output: { type: "error-text", value: "Unknown tool: delete_everything." },
+    });
+    expect(invalid).toMatchObject({ output: { type: "error-text" } });
+  });
+
+  it("stops at the step limit with what it has so far", async () => {
+    const model = scriptedModel(
+      Array.from({ length: 5 }, () => ({
+        calls: [{ name: "lookup", input: { word: "mote" } }],
+      })),
+    );
+
+    const result = await runAgent({
+      model,
+      system: "",
+      task: "Keep looking.",
+      tools: [lookup],
+      done: "write_report",
+      limits: { steps: 3 },
+    });
+
+    expect(result.stopped).toBe("steps");
+    expect(result.steps).toBe(3);
+    expect(model.doGenerateCalls).toHaveLength(3);
+    expect(result.calls).toHaveLength(3);
+  });
+});
