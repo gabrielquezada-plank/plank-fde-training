@@ -120,6 +120,22 @@ export async function updateRequest(
   return parse(rows)[0];
 }
 
+/**
+ * Deletes a request for good. Returns the deleted request, or undefined when
+ * no request has that id; an id that isn't a UUID is refused before the
+ * query runs.
+ */
+export async function deleteRequest(
+  id: string,
+): Promise<WorkRequest | undefined> {
+  if (!isId(id)) return undefined;
+  const rows = await query(
+    `delete from requests where id = $1 returning ${COLUMNS}`,
+    [id],
+  );
+  return parse(rows)[0];
+}
+
 type Counts<K extends string> = Record<K, number>;
 
 export type RequestSummary = {
