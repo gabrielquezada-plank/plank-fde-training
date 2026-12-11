@@ -14,12 +14,13 @@ import { readPage, searchWeb } from "@/lib/tools/web";
 export type Tool = {
   name: string;
   description: string;
-  input: z.ZodType;
+  /** An object schema: the Agent SDK's tool() takes its .shape. */
+  input: z.ZodObject;
   run(input: unknown): Promise<string>;
 };
 
 /** Defines a tool, typing run's input from the schema. */
-export function tool<Schema extends z.ZodType>(definition: {
+export function tool<Schema extends z.ZodObject>(definition: {
   name: string;
   description: string;
   input: Schema;
