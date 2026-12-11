@@ -167,3 +167,14 @@ export const providers: Record<string, () => Provider> = {
   anthropic,
   "claude-cli": () => claudeCli(),
 };
+
+/**
+ * A model's published price per million tokens, looked up by id in the
+ * providers' model lists, or undefined when none is published. The lists are
+ * the one place prices live.
+ */
+export function priceOf(modelId: string): Model["price"] {
+  return Object.values(providers)
+    .flatMap((provider) => provider().models)
+    .find((model) => model.id === modelId && model.price)?.price;
+}

@@ -7,17 +7,22 @@ import {
   type ToolSet,
 } from "ai";
 
+import { priceOf } from "@/lib/providers";
 import { runTool, type Tool, type ToolCall } from "@/lib/tools";
 
-/** The most model calls one run makes, unless the caller sets its own. */
-export const DEFAULT_STEPS = 15;
+/** Each run's limits, unless the caller sets its own. */
+export const DEFAULT_LIMITS = { steps: 15, dollars: 0.5, seconds: 120 };
 
 export type AgentLimits = {
   /** The most model calls the run makes. */
   steps?: number;
+  /** The most the run may spend, priced by the model's published rates. */
+  dollars?: number;
+  /** The longest the run may take, from its start, in seconds. */
+  seconds?: number;
 };
 
-/** Why a run ended. dollars and time arrive with their limits. */
+/** Why a run ended. */
 export type Stopped = "answered" | "steps" | "dollars" | "time";
 
 /** What a run reports as it happens, so a caller can show it live. */
@@ -53,6 +58,11 @@ export type AgentResult = {
   /** How many model calls the run made. */
   steps: number;
   usage: { inputTokens: number; outputTokens: number };
+  /**
+   * What the run spent in dollars, or undefined when the model has no
+   * published price: its cost is unknown, so the dollar limit can't apply.
+   */
+  cost: number | undefined;
 };
 
 /**
@@ -76,19 +86,40 @@ const add = (
   outputTokens: total.outputTokens + (usage.outputTokens ?? 0),
 });
 
+/** A promise's value, or undefined when the time left runs out first. */
+async function beforeDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([work, timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Runs a task to its end: asks the model, runs the tools it calls, hands back
  * the results and asks again, until the model answers in text or calls the
- * done tool, or a limit stops it. A run that stops early still returns what it
- * has so far. Unlike the chat's tool loop, which lives inside one turn, this
- * loop owns the whole task.
+ * done tool. Unlike the chat's tool loop, which lives inside one turn, this
+ * loop owns the whole task, so it has limits on steps, dollars and time, and
+ * each one ends the run with what it has so far.
  *
  * A tool that throws, a tool the run was not given, or input the tool's
  * schema rejects comes back to the model as an error result, never as an
  * exception, so the model can read what went wrong and recover.
  */
 export async function runAgent(run: AgentRun): Promise<AgentResult> {
-  const maxSteps = run.limits?.steps ?? DEFAULT_STEPS;
+  const limits = { ...DEFAULT_LIMITS, ...run.limits };
+  const deadline = Date.now() + limits.seconds * 1000;
+  const remaining = () => deadline - Date.now();
+  const price = priceOf(
+    typeof run.model === "string" ? run.model : run.model.modelId,
+  );
   const tools = declare(run.tools);
   const messages: ModelMessage[] = [{ role: "user", content: run.task }];
   const calls: ToolCall[] = [];
@@ -96,6 +127,10 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
   let text = "";
   let steps = 0;
 
+  const cost = () =>
+    price &&
+    (usage.inputTokens * price.input + usage.outputTokens * price.output) /
+      1_000_000;
   const result = (stopped: Stopped, done?: ToolCall): AgentResult => ({
     stopped,
     text,
@@ -104,15 +139,31 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
     messages,
     steps,
     usage,
+    cost: cost(),
   });
 
-  while (steps < maxSteps) {
-    const response = await generateText({
-      model: run.model,
-      system: run.system,
-      messages,
-      tools,
-    });
+  // Time is enforced in 3 places: the clock is checked before each call, the
+  // model call is aborted at the deadline, and each tool call is raced
+  // against the time left.
+  while (true) {
+    if (steps >= limits.steps) return result("steps");
+    if (remaining() <= 0) return result("time");
+    if ((cost() ?? 0) >= limits.dollars) return result("dollars");
+
+    const signal = AbortSignal.timeout(remaining());
+    let response;
+    try {
+      response = await generateText({
+        model: run.model,
+        system: run.system,
+        messages,
+        tools,
+        abortSignal: signal,
+      });
+    } catch (error) {
+      if (signal.aborted) return result("time");
+      throw error;
+    }
     steps += 1;
     usage = add(usage, response.usage);
     // The SDK writes its own error results for an unknown tool or invalid
@@ -129,7 +180,11 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
     // Run every call, then send all the results back in one tool message.
     const results: ToolCall[] = [];
     for (const toolCall of response.toolCalls) {
-      const call = await runTool(run.tools, toolCall.toolName, toolCall.input);
+      const call = await beforeDeadline(
+        runTool(run.tools, toolCall.toolName, toolCall.input),
+        remaining(),
+      );
+      if (!call) return result("time");
       results.push(call);
       calls.push(call);
       run.on?.tool?.(call);
@@ -149,5 +204,4 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
     const done = results.find((c) => c.name === run.done && !c.isError);
     if (done) return result("answered", done);
   }
-  return result("steps");
 }
