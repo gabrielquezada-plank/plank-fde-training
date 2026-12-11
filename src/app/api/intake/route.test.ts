@@ -1,0 +1,139 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  BadRequest,
+  MAX_MESSAGE_LENGTH,
+  PostResponse,
+  TriageFailed,
+} from "@/app/api/intake/types";
+import { track } from "@/lib/analytics";
+import { query } from "@/lib/db";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { listRequests } from "@/lib/requests";
+
+const model = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("@/lib/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/chat")>();
+  return { ...actual, chatModel: () => model.current };
+});
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
+
+const { POST } = await import("@/app/api/intake/route");
+
+/** A model that answers with the given triage. */
+const triageModel = (value: unknown) =>
+  new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: JSON.stringify(value) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: {
+          total: 5,
+          noCache: 5,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    }),
+  });
+
+const post = (body: unknown, ip = "203.0.113.7") =>
+  POST(
+    new Request("http://localhost/api/intake", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+
+const EMAIL =
+  "Hi team,\n\nThe badge printer in the lobby ran out of labels on Monday and visitors are waiting.\n\nThanks,\nAna";
+
+beforeEach(async () => {
+  await query("delete from requests");
+  await query("delete from rate_limits");
+  vi.mocked(track).mockClear();
+  model.current = triageModel({
+    title: "Badge printer out of labels",
+    body: "The lobby badge printer has had no labels since Monday.",
+    team: "operations",
+    priority: "high",
+  });
+});
+
+describe("POST /api/intake", () => {
+  it("triages the message, answers 201 with the request and tracks it", async () => {
+    const response = await post({ message: EMAIL });
+
+    expect(response.status).toBe(201);
+    const created = PostResponse.parse(await response.json());
+    expect(created).toMatchObject({
+      title: "Badge printer out of labels",
+      team: "operations",
+      priority: "high",
+    });
+    expect((await listRequests()).map((r) => r.id)).toEqual([created.id]);
+    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
+      requestId: created.id,
+      team: "operations",
+      priority: "high",
+      channel: "api",
+    });
+  });
+
+  it.each([
+    ["no message", {}, ["message"]],
+    ["a message under 10 characters", { message: "  printer " }, ["message"]],
+    [
+      "a message over the limit",
+      { message: "x".repeat(MAX_MESSAGE_LENGTH + 1) },
+      ["message"],
+    ],
+  ])("answers 400 for %s, before any model call", async (_, body, path) => {
+    const response = await post(body);
+
+    expect(response.status).toBe(400);
+    const { issues } = BadRequest.parse(await response.json());
+    expect(issues[0].path).toEqual(path);
+    expect(await listRequests()).toEqual([]);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a body that isn't JSON", async () => {
+    const response = await post("{not json");
+    expect(response.status).toBe(400);
+    expect(BadRequest.parse(await response.json()).issues[0].code).toBe(
+      "invalid_json",
+    );
+  });
+
+  it("answers 502 and stores nothing when the triage is invalid", async () => {
+    model.current = triageModel({ title: "x", body: "y", team: "design" });
+    const response = await post({ message: EMAIL });
+
+    expect(response.status).toBe(502);
+    TriageFailed.parse(await response.json());
+    expect(await listRequests()).toEqual([]);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+    await query(
+      "insert into rate_limits (key, window_start, count) values ('ip:198.51.100.9', $1, $2)",
+      [hour.toISOString(), RATE_LIMIT_PER_HOUR],
+    );
+    const response = await post({ message: EMAIL }, "198.51.100.9");
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toMatch(/^\d+$/);
+    expect((model.current as MockLanguageModelV4).doGenerateCalls).toHaveLength(
+      0,
+    );
+    expect(await listRequests()).toEqual([]);
+  });
+});

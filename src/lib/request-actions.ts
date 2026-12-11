@@ -50,6 +50,7 @@ export async function submitRequest(
     requestId: request.id,
     team: request.team,
     priority: request.priority,
+    channel: "form",
   });
   redirect("/requests");
 }
