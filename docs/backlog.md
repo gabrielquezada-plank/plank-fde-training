@@ -8,44 +8,60 @@ Sizes: **S** is under an hour, **M** is 2 to 4 hours. Put the ticket id in a com
 subject, such as `Add the intake form (WB-6)`, to link the commit to its criteria.
 Ticket ids go in commit subjects only, never in code.
 
-| ID    | Title                                         | Size | Status |
-| ----- | --------------------------------------------- | ---- | ------ |
-| WB-1  | Landing page                                  | M    | Done   |
-| WB-2  | Settings page with the environment and commit | S    | Done   |
-| WB-3  | Health check endpoint                         | S    | Done   |
-| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done   |
-| WB-5  | Request data model                            | M    | Done   |
-| WB-6  | Intake form                                   | M    | Done   |
-| WB-7  | Request list                                  | M    | Done   |
-| WB-8  | Requests API                                  | M    | Done   |
-| WB-9  | Admin layout                                  | S    | Done   |
-| WB-10 | Admin overview                                | S    | Done   |
-| WB-11 | Move settings into admin                      | S    | Done   |
-| WB-12 | Request detail page                           | S    | Done   |
-| WB-13 | Change a request's status                     | S    | Done   |
-| WB-14 | Filter the request list                       | M    | Done   |
-| WB-15 | Company policies                              | M    | Done   |
-| WB-16 | Move requests into Postgres                   | M    | Done   |
-| WB-17 | Use a hosted Postgres in production           | M    | Done   |
-| WB-18 | Build a database MCP server                   | M    | Done   |
-| WB-19 | Track the intake funnel                       | M    | Done   |
-| WB-20 | Build a PostHog MCP server                    | M    | Done   |
-| WB-21 | Two SDKs behind one interface                 | S    | Done   |
-| WB-22 | Write the system prompt                       | S    | Done   |
-| WB-23 | A chatbot in the terminal                     | M    | Done   |
-| WB-24 | Live tests on the real API                    | S    | Done   |
-| WB-25 | Four tools in one registry                    | M    | Done   |
-| WB-26 | The tool loop                                 | M    | Done   |
-| WB-27 | A research chain with citations               | M    | Done   |
-| WB-28 | Stream chat from a route                      | M    | Done   |
-| WB-29 | Build the chat window                         | M    | Done   |
-| WB-30 | Keep conversations in the browser             | M    | Done   |
-| WB-31 | Add the console assistant                     | S    | Done   |
-| WB-32 | Deploy and verify                             | S    | Done   |
-| WB-33 | Define the component catalog                  | M    | Done   |
-| WB-34 | Stream a page from a route                    | M    | Done   |
-| WB-35 | Render the page as it streams                 | M    | Done   |
-| WB-36 | Edit pages and file requests                  | S    | Done   |
+| ID    | Title                                         | Size | Status  |
+| ----- | --------------------------------------------- | ---- | ------- |
+| WB-1  | Landing page                                  | M    | Done    |
+| WB-2  | Settings page with the environment and commit | S    | Done    |
+| WB-3  | Health check endpoint                         | S    | Done    |
+| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done    |
+| WB-5  | Request data model                            | M    | Done    |
+| WB-6  | Intake form                                   | M    | Done    |
+| WB-7  | Request list                                  | M    | Done    |
+| WB-8  | Requests API                                  | M    | Done    |
+| WB-9  | Admin layout                                  | S    | Done    |
+| WB-10 | Admin overview                                | S    | Done    |
+| WB-11 | Move settings into admin                      | S    | Done    |
+| WB-12 | Request detail page                           | S    | Done    |
+| WB-13 | Change a request's status                     | S    | Done    |
+| WB-14 | Filter the request list                       | M    | Done    |
+| WB-15 | Company policies                              | M    | Done    |
+| WB-16 | Move requests into Postgres                   | M    | Done    |
+| WB-17 | Use a hosted Postgres in production           | M    | Done    |
+| WB-18 | Build a database MCP server                   | M    | Done    |
+| WB-19 | Track the intake funnel                       | M    | Done    |
+| WB-20 | Build a PostHog MCP server                    | M    | Done    |
+| WB-21 | Two SDKs behind one interface                 | S    | Done    |
+| WB-22 | Write the system prompt                       | S    | Done    |
+| WB-23 | A chatbot in the terminal                     | M    | Done    |
+| WB-24 | Live tests on the real API                    | S    | Done    |
+| WB-25 | Four tools in one registry                    | M    | Done    |
+| WB-26 | The tool loop                                 | M    | Done    |
+| WB-27 | A research chain with citations               | M    | Done    |
+| WB-28 | Stream chat from a route                      | M    | Done    |
+| WB-29 | Build the chat window                         | M    | Done    |
+| WB-30 | Keep conversations in the browser             | M    | Done    |
+| WB-31 | Add the console assistant                     | S    | Done    |
+| WB-32 | Deploy and verify                             | S    | Done    |
+| WB-33 | Define the component catalog                  | M    | Done    |
+| WB-34 | Stream a page from a route                    | M    | Done    |
+| WB-35 | Render the page as it streams                 | M    | Done    |
+| WB-36 | Edit pages and file requests                  | S    | Done    |
+| WB-37 | Know who is asking                            | S    | Done    |
+| WB-38 | Extract and store memories                    | M    | Done    |
+| WB-39 | View and forget memories                      | S    | Done    |
+| WB-40 | Fit long conversations to a budget            | M    | Done    |
+| WB-41 | Sort and search the request list              | S    | Done    |
+| WB-42 | Colors and icons for priority and team        | S    | Done    |
+| WB-43 | Delete requests from the admin console        | S    | Backlog |
+| WB-44 | Rate-limit paid routes and cap input sizes    | S    | Done    |
+| WB-45 | The agent loop                                | M    | Done    |
+| WB-46 | Limits on steps, cost and time                | S    | Done    |
+| WB-47 | The investigation agent                       | M    | Done    |
+| WB-48 | Run the agent from the terminal               | S    | Done    |
+| WB-49 | Share the knowledge tools                     | S    | Backlog |
+| WB-50 | The intake workflow                           | M    | Backlog |
+| WB-51 | Agents, hooks and guardrails                  | M    | Backlog |
+| WB-52 | Run and test the pipeline                     | M    | Backlog |
 
 ## WB-1: Landing page
 
@@ -419,3 +435,205 @@ The action's logic is src/lib/submit-request.ts, and a small Actions component h
 ActionProvider with the page's store. It writes the outcome to /submission, and the catalog
 tells the model to show it in an Alert. Tests run it through the real POST /api/requests
 handler and check the request appears in listRequests.
+
+## WB-37: Know who is asking
+
+Memory belongs to a person, so WorkBot first needs to know who is asking. Until sign-in
+arrives on Day 30, the anonymous visitor cookie from Day 5 is the person's identity, read in
+one function. (PR #71)
+
+- [x] src/lib/visitor.ts exports visitorId(), which returns the visitor cookie's value, or undefined for a request without the cookie, such as an API call
+- [x] src/lib/analytics.tsx reads the id through visitorId() instead of from the cookie jar
+- [x] pnpm test passes
+- [x] A curl to /api/chat without the cookie still gets an answer
+
+A caller without an id gets no memory: WorkBot reads nothing for it and keeps nothing,
+rather than mixing strangers' facts in a shared bucket.
+
+## WB-38: Extract and store memories
+
+A small model reads each exchange after the reply and returns any lasting facts as structured
+data, and the next conversation's prompt carries what is stored. (PR #72)
+
+- [x] A memories table, unique on (visitor, text), is one more statement in the schema list
+- [x] src/lib/memory.ts has listMemories, forget, forgetAll, remember (on conflict do nothing) and memoryNote
+- [x] extractMemories(model, exchange, known) returns at most 3 facts about "the person", on the small model
+- [x] The chat route puts the visitor's memories in the instructions before the reply, and extracts and stores new facts in after() once the reply has gone out
+- [x] Tests cover the table, the note, extraction with a mock model and the route round trip; live smoke tests run on Haiku
+- [x] Telling the chat your team and that you want short answers makes the next conversation's reply short
+
+The prompt carries at most the 30 newest memories. Figma frame "Chat – memory" is pending.
+
+## WB-39: View and forget memories
+
+People can see what WorkBot keeps about them and remove it. (PR #73)
+
+- [x] /settings lists the visitor's memories grouped by kind, with a Forget button per memory and a "Forget everything" button
+- [x] The buttons call Server Functions that check the visitor and scope every write by it
+- [x] /settings lists the facts, with a way to forget each one
+
+/settings is the person's own page again (the redirect to /admin/settings was removed), and it
+can also delete one chat or all chats from the browser. Figma frame "Settings – memory" is
+pending.
+
+## WB-40: Fit long conversations to a budget
+
+When a long history exceeds the budget, WorkBot fits it before each reply and summarizes the
+part it drops. (PR #74)
+
+- [x] src/lib/context.ts has sizeOf, fitContext (keeps the first message and the newest that fit), summarize (under 150 words) and compact
+- [x] The chat route compacts with the small model and adds "Earlier in this conversation: …" to the instructions when there is a summary
+- [x] Tests: within budget nothing changes; over budget the first and latest stay; a large tool result counts; only the dropped part is summarized
+- [x] A live test summarizes 3 real messages
+- [x] A conversation pushed past the budget still answers, referring to something said at the start
+
+The budget is CONTEXT_BUDGET, 24,000 tokens by default. Within budget no summary call is made.
+
+## WB-41: Sort and search the request list
+
+/requests gets sortable columns and a keyword search, kept in the URL like the filters. (PR #75)
+
+- [x] Clicking a column header sorts by it, and again reverses it (?sort=created&dir=desc)
+- [x] A search box filters by a keyword in the title or details (?q=refund), alongside the filters
+- [x] Unknown sort or direction values fall back to newest first
+- [x] The search is a parameterized query, so quotes or % can't change the SQL
+- [x] Tests cover each column and direction, the fallback, and searches with and without a filter
+
+## WB-42: Colors and icons for priority and team
+
+Priority, team and status badges get colors and icons, the same on every page. (PR #76)
+
+- [x] Priority: High red, Normal yellow, Low green
+- [x] Teams: Operations a wrench, Support a headset, Finance a dollar sign, each in its own color
+- [x] The same badges on the request list, the detail page, the admin overview and generated dashboards
+- [x] Readable in light and dark mode, with decorative icons
+- [x] Tests check each badge and that the pages use the shared badges
+
+The same PR fixed the app font (Geist never loaded), restyled the pages, added confirmation
+dialogs to deletes, colored generated charts and tables like the request pages, and made the
+favicon the header's robot head.
+
+## WB-43: Delete requests from the admin console
+
+Requests are shared company data and there is no sign-in until Day 30, so deleting one belongs
+only in the admin console, as a hard delete after a confirmation.
+
+- [ ] /admin/requests lists every request with a Delete button per row, linked from the console's navigation
+- [ ] Delete asks for confirmation, then removes the request for good
+- [ ] The public pages have no delete button
+- [ ] Deleting sends a request_deleted event with the request's id, team and status
+- [ ] An unknown or invalid id deletes nothing, and the list refreshes after a delete
+- [ ] Tests cover a delete, an unknown id, a non-UUID id and the event
+
+## WB-44: Rate-limit paid routes and cap input sizes
+
+Every chat message and generated page is billed to the API key, so each caller's paid
+requests are limited and input sizes are capped. (PR #77)
+
+- [x] /api/chat and /api/generate allow 20 requests per caller per hour, then answer 429 with Retry-After
+- [x] A caller is their visitor cookie, or their IP without one
+- [x] The limit holds across instances and restarts (a rate_limits table in Postgres)
+- [x] The chat and the generator say when the limit is reached
+- [x] Caps: a chat message 4,000 characters, a page description 2,000, a request title 120 and details 5,000; over a cap the API answers 400 naming the field
+- [x] Tests cover the limit, the reset, the IP fallback, the 429 and each cap
+
+RATE_LIMIT_PER_HOUR changes the limit. A caller can drop or rotate the cookie; sign-in closes that.
+
+## WB-45: The agent loop
+
+An agent asks the model, runs the tools it calls and hands back the results, until the model
+answers in text or calls the tool that ends the task. (PR #78)
+
+- [x] runAgent({ model, system, task, tools, done, limits, on }) in src/lib/agent.ts
+- [x] Up to limits.steps model calls (15 by default); each step's tool results go back in one tool message, failures as errors
+- [x] It returns when the model answers in text or the done tool runs, with the reason in stopped
+- [x] Events: thought(text) between tool calls, and tool(call) for each call
+- [x] Tests show the model receives each tool's result before its next call
+- [x] A failing tool reaches the model as an error, and the loop keeps going
+
+## WB-46: Limits on steps, cost and time
+
+Every run has 3 limits, and each ends the run with what it has so far. (PR #79)
+
+- [x] priceOf(modelId) looks up a model's price in the provider lists
+- [x] The loop stops once the run's cost reaches the dollar limit
+- [x] Time counts from a deadline: model calls get it as an abortSignal (and are raced against it), tool calls are raced against it
+- [x] Tests show each limit ending the run, the time limit with a slow model and a slow tool
+- [x] pnpm test covers all 4 endings: answered, steps, dollars and time
+
+Defaults: 15 steps, $0.50 and 120 seconds. An unpriced model's cost is unknown, so the dollar
+limit can't apply to it.
+
+## WB-47: The investigation agent
+
+The first agent investigates a question from the knowledge base, the 8 policies. (PR #80)
+
+- [x] searchPolicies(question) returns the matching policies with their lines, best first (a line counts once, a title word 3 times)
+- [x] src/lib/investigate.ts: search_knowledge_base, read_policy, save_finding and write_report (the done tool), plus web_search and read_url with a Brave key
+- [x] The prompt names the order of work, asks for one sentence before each tool call, and forbids guesses
+- [x] A run cut off before the report returns "The investigation stopped (steps) before a report was written" and the findings so far
+- [x] Tests: the full path, and a cut-off run that keeps its findings
+
+## WB-48: Run the agent from the terminal
+
+The investigation agent joins the terminal chat and the live suite. (PR #81)
+
+- [x] /investigate <question> in pnpm chat shows thoughts and tool calls as they happen, and the run counts in /cost
+- [x] /investigate Can a support agent approve a $250 refund alone? searches, reads the refunds policy, saves findings and writes a report with sources
+- [x] A live test on Haiku (10 steps, $0.10, 150 seconds) expects a report citing the $200 limit
+- [x] The live test passes
+
+The agent runs WorkBot's tools itself through the AI SDK, so /investigate and its live test
+use the API key (pnpm test:live:api). A real run took 4 steps and $0.0013.
+
+## WB-49: Share the knowledge tools
+
+The pipeline's agents need the investigation agent's knowledge tools, so they move into a
+module of their own.
+
+- [ ] src/lib/knowledge-tools.ts holds searchKnowledgeBase and readPolicy, built with tool()
+- [ ] The investigation agent imports them, so its own tool list is 2 definitions shorter
+- [ ] The Tool type's input is a ZodObject, because the Agent SDK's tool() takes the schema's .shape
+- [ ] pnpm test passes unchanged
+
+## WB-50: The intake workflow
+
+Intake is 2 steps in a fixed order, so it is a plain function: the small model triages the
+message, then WorkBot creates a request for a person to review.
+
+- [ ] src/lib/intake.ts has a Triage schema (title, body, team, priority) whose descriptions hold the routing rules
+- [ ] triage(message, model) returns a Triage, and intake(message, model) validates it with the request schema and creates the request
+- [ ] POST /api/intake takes { message } of 10 to 10,000 characters and answers 201 with the request; its request_submitted event carries channel: "api"
+- [ ] A unit test with a mock model, and a route test
+- [ ] A live test triages a printer message to operations, at high or normal priority, with a title naming the printer
+- [ ] curl with an email-style message creates a request on /requests with a short title, a team and a priority
+
+The route sits behind the rate limit, since every call is a paid model call.
+
+## WB-51: Agents, hooks and guardrails
+
+A customer reply goes through a researcher, a writer and a safety editor, run in order by an
+orchestrator with at most 2 revisions, on the Claude Agent SDK.
+
+- [ ] src/lib/explainer.ts serves the 2 knowledge tools to the SDK over an in-process MCP server named knowledge
+- [ ] researcher (Haiku, knowledge tools, every fact sourced in brackets); writer and editor (no tools; the editor answers APPROVED or REVISE with numbered edits)
+- [ ] The orchestrator's prompt is the workflow, ending APPROVED with the reply or NOT APPROVED with the draft and remaining edits
+- [ ] Hooks: foreground (run_in_background: false on Agent calls), guardrail (blocks unsourced facts and REVISE without numbered edits), record (traces every call and handoff)
+- [ ] pnpm test shows guardrail blocking both cases and foreground setting run_in_background: false
+
+The course puts the writer and editor on Sonnet; models stay configurable, and live runs use
+Haiku unless approved otherwise.
+
+## WB-52: Run and test the pipeline
+
+The pipeline is wrapped in one function, run from the command line and tested end to end.
+
+- [ ] explain(question, on, run, model?) returns { approved, reply, trace, cost, turns }
+- [ ] pnpm explain "<question>" prints the trace as it happens, then the reply
+- [ ] Scripted tests for an approved run, a not-approved run and an error
+- [ ] A live test on Haiku: the researcher runs first, the writer before the last editor, and the reply contains 200
+- [ ] pnpm explain "Why was my refund only $200 when I paid $250?" prints an approved reply with the $200 limit
+- [ ] pnpm test:live passes
+
+The SDK bills the Claude Code sign-in, not the API key, as long as ANTHROPIC_API_KEY is kept
+out of its environment. maxTurns: 24 bounds the orchestrator.
