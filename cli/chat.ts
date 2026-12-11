@@ -5,7 +5,9 @@
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
-import { providers, type Completion } from "@/lib/providers";
+import { chatModel } from "@/lib/chat";
+import { investigate } from "@/lib/investigate";
+import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
@@ -21,6 +23,8 @@ const HELP = `Commands:
   /system [text]             show the system prompt, or replace it
   /research <question>       answer from the policies (and the web, with
                              a Brave key), citing each source
+  /investigate <question>    an agent searches and reads the policies,
+                             saves findings and writes a report (API key)
   /cost                      tokens and dollars so far
   /help                      this list
   /exit                      quit`;
@@ -76,6 +80,7 @@ async function main() {
       const [command, ...args] = line.split(/\s+/);
       if (command === "/exit") break;
       if (command === "/research") await runResearch(session, line);
+      else if (command === "/investigate") await runInvestigate(session, line);
       else runCommand(session, command, args, line);
     } else {
       try {
@@ -196,6 +201,57 @@ async function runResearch(session: Session, line: string) {
     );
   } catch (error) {
     console.error(`\nResearch failed: ${(error as Error).message}`);
+  }
+}
+
+/** The longest tool input the terminal shows, so a report isn't printed twice. */
+const MAX_INPUT_SHOWN = 160;
+
+async function runInvestigate(session: Session, line: string) {
+  const question = line.slice("/investigate".length).trim();
+  if (!question) {
+    console.error("Usage: /investigate <question>");
+    return;
+  }
+  // The agent runs WorkBot's tools itself through the AI SDK, which the
+  // Claude Code CLI can't stand in for, so it always uses the API key: the
+  // session's model when it's on the API already, otherwise the small one.
+  const api = anthropic();
+  const model =
+    session.provider.name === "anthropic" ? session.model : api.models[0].id;
+  process.stdout.write(
+    `${DIM}Investigating on anthropic ${model} (API key)…${RESET}\n`,
+  );
+  try {
+    const result = await investigate(question, {
+      model: chatModel(model),
+      on: {
+        thought: (text) => process.stdout.write(`${text}\n`),
+        tool: (call) => {
+          const input = JSON.stringify(call.input);
+          const shown =
+            input.length > MAX_INPUT_SHOWN
+              ? `${input.slice(0, MAX_INPUT_SHOWN)}…`
+              : input;
+          const outcome = call.isError ? ` → error: ${call.result}` : "";
+          process.stdout.write(
+            `${DIM}[${call.name} ${shown}${outcome}]${RESET}\n`,
+          );
+        },
+      },
+    });
+    // /cost counts the run's tokens, priced by the API's model list.
+    session.record(model, result.usage, api);
+    process.stdout.write(`\n${result.report}\n`);
+    process.stdout.write(
+      `${DIM}(${result.steps} steps, ${result.stopped}${result.cost === undefined ? "" : `, $${result.cost.toFixed(4)}`})${RESET}\n`,
+    );
+    session.history.push(
+      { role: "user", content: question },
+      { role: "assistant", content: result.report },
+    );
+  } catch (error) {
+    console.error(`\nInvestigation failed: ${(error as Error).message}`);
   }
 }
 
