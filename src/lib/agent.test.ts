@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { runAgent } from "@/lib/agent";
+import { priceOf } from "@/lib/providers";
 import { tool, type ToolCall } from "@/lib/tools";
 
 type Step =
@@ -203,5 +204,133 @@ describe("runAgent", () => {
     expect(result.steps).toBe(3);
     expect(model.doGenerateCalls).toHaveLength(3);
     expect(result.calls).toHaveLength(3);
+  });
+});
+
+/** A model that calls lookup every step and reports large usage. */
+function loopingModel(modelId: string, delayMs = 0) {
+  return new MockLanguageModelV4({
+    modelId,
+    doGenerate: async ({ abortSignal }) => {
+      if (delayMs) {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, delayMs);
+          abortSignal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(abortSignal.reason);
+          });
+        });
+      }
+      return {
+        content: [
+          {
+            type: "tool-call" as const,
+            toolCallId: `call-${Math.random()}`,
+            toolName: "lookup",
+            input: JSON.stringify({ word: "mote" }),
+          },
+        ],
+        finishReason: { unified: "tool-calls" as const, raw: undefined },
+        // 100,000 in and 10,000 out: $0.015 a call at Haiku's prices.
+        usage: {
+          inputTokens: {
+            total: 100_000,
+            noCache: 100_000,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 10_000, text: 10_000, reasoning: undefined },
+        },
+        warnings: [],
+      };
+    },
+  });
+}
+
+describe("priceOf", () => {
+  it("finds a model's published price, and nothing for an unpriced model", () => {
+    expect(priceOf("claude-haiku-5-5")).toEqual({ input: 0.1, output: 0.5 });
+    expect(priceOf("mock-model-id")).toBeUndefined();
+  });
+});
+
+describe("runAgent's limits", () => {
+  const base = {
+    system: "",
+    task: "Keep looking.",
+    tools: [lookup],
+    done: "write_report",
+  };
+
+  it("stops once the spend reaches the dollar limit, with the cost so far", async () => {
+    const result = await runAgent({
+      ...base,
+      model: loopingModel("claude-haiku-5-5"),
+      limits: { dollars: 0.04 },
+    });
+    // $0.015 a call: after 3 calls the total, $0.045, is over $0.04.
+    expect(result).toMatchObject({ stopped: "dollars", steps: 3 });
+    expect(result.cost).toBeCloseTo(0.045);
+    expect(result.calls).toHaveLength(3);
+  });
+
+  it("can't apply a dollar limit to an unpriced model, and says its cost is unknown", async () => {
+    const result = await runAgent({
+      ...base,
+      model: loopingModel("mock-model-id"),
+      limits: { dollars: 0.000001, steps: 2 },
+    });
+    expect(result).toMatchObject({ stopped: "steps", cost: undefined });
+  });
+
+  it("aborts a slow model call at the deadline", async () => {
+    const started = Date.now();
+    const result = await runAgent({
+      ...base,
+      model: loopingModel("claude-haiku-5-5", 5_000),
+      limits: { seconds: 0.05 },
+    });
+    expect(result).toMatchObject({ stopped: "time", steps: 0 });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("returns at the deadline even when the model ignores the abort signal", async () => {
+    const deaf = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doGenerate: () => new Promise(() => {}),
+    });
+    const started = Date.now();
+    const result = await runAgent({
+      ...base,
+      model: deaf,
+      limits: { seconds: 0.05 },
+    });
+    expect(result).toMatchObject({ stopped: "time", steps: 0 });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("cuts off a slow tool at the deadline, keeping what came before", async () => {
+    let calls = 0;
+    const slowThenStuck = tool({
+      name: "lookup",
+      description: "Looks up a word, slowly the second time.",
+      input: z.object({ word: z.string() }),
+      run: async () =>
+        ++calls === 1
+          ? "found it"
+          : new Promise<string>((resolve) =>
+              setTimeout(() => resolve("late"), 5_000),
+            ),
+    });
+    const started = Date.now();
+    const result = await runAgent({
+      ...base,
+      tools: [slowThenStuck],
+      model: loopingModel("claude-haiku-5-5"),
+      limits: { seconds: 0.2 },
+    });
+    expect(result).toMatchObject({ stopped: "time", steps: 2 });
+    expect(result.calls.map((c) => c.result)).toEqual(["found it"]);
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 });
