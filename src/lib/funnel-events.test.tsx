@@ -47,6 +47,7 @@ describe("the intake funnel", () => {
       requestId: id,
       team: "operations",
       priority: "high",
+      channel: "form",
     });
   });
 
