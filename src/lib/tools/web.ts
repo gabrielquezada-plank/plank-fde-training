@@ -68,13 +68,16 @@ export async function fetchPage(
   }
 }
 
-/** Fetches a public web page with fetchPage's guards and returns its text. */
+/**
+ * Fetches a public web page with fetchPage's guards and returns its text, cut
+ * to chars (MAX_CHARS by default).
+ */
 export async function readPage(
   address: string,
-  options: WebOptions = {},
+  { chars = MAX_CHARS, ...options }: WebOptions & { chars?: number } = {},
 ): Promise<Page> {
   const { url, html } = await fetchPage(address, options);
-  return { url, ...extractText(html) };
+  return { url, ...extractText(html, chars) };
 }
 
 export type SearchResult = { title: string; url: string; snippet: string };

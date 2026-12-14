@@ -1,7 +1,7 @@
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 
-import { priceOf } from "@/lib/providers";
+import { costOf } from "@/lib/providers";
 import { extractText, fetchPage, type WebOptions } from "@/lib/tools/web";
 
 /**
@@ -227,15 +227,11 @@ export async function scrape<Item extends z.ZodType>(
   }
 
   const modelId = typeof model === "string" ? model : model.modelId;
-  const price = priceOf(modelId);
   return {
     items: items.slice(0, limit),
     pages: read,
     usage,
-    cost: price
-      ? (usage.inputTokens * price.input + usage.outputTokens * price.output) /
-        1_000_000
-      : undefined,
+    cost: costOf(modelId, usage),
   };
 }
 

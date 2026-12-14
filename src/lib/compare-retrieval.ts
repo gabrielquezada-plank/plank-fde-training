@@ -3,7 +3,7 @@ import { generateText, type LanguageModel } from "ai";
 import type { Embedder } from "@/lib/embeddings";
 import { investigate } from "@/lib/investigate";
 import { find, type FindResult } from "@/lib/knowledge";
-import { priceOf } from "@/lib/providers";
+import { costOf } from "@/lib/providers";
 
 /**
  * Two ways to answer a question over the knowledge base, side by side: the 5
@@ -216,14 +216,6 @@ Answer in one to three sentences, with figures exactly as the sections write the
 const modelId = (model: LanguageModel) =>
   typeof model === "string" ? model : model.modelId;
 
-function costOf(model: LanguageModel, usage: Usage): number | undefined {
-  const price = priceOf(modelId(model));
-  return price
-    ? (usage.inputTokens * price.input + usage.outputTokens * price.output) /
-        1_000_000
-    : undefined;
-}
-
 /** Answers from the 5 best chunks, pasted into one call. */
 export async function topFiveAnswer(
   question: string,
@@ -248,7 +240,7 @@ export async function topFiveAnswer(
     mode,
     text: result.text,
     usage,
-    cost: costOf(model, usage),
+    cost: costOf(modelId(model), usage),
     calls: 1,
   };
 }

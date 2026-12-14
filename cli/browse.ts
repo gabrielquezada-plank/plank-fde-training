@@ -34,7 +34,7 @@ async function main() {
   try {
     const result = await browse(goal, values.start, chatModel(MODEL), browser, {
       maxSteps,
-      on: (step, i) => console.log(formatStep(step, i)),
+      on: { step: (step, i) => console.log(formatStep(step, i)) },
     });
     const { outcome } = result;
     console.log(

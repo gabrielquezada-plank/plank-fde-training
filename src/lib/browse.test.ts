@@ -94,7 +94,7 @@ describe("browse", () => {
       model,
       browser,
       {
-        on: (step, i) => seen.push(formatStep(step, i)),
+        on: { step: (step, i) => seen.push(formatStep(step, i)) },
       },
     );
 
@@ -203,6 +203,22 @@ describe("browse", () => {
     const result = await browse("Find it", START, model, browser);
     expect(result.outcome.status).toBe("gave_up");
     expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("reports each model call's tokens as it returns", async () => {
+    const { browser } = fakeBrowser();
+    const spent: unknown[] = [];
+    const result = await browse(
+      "Find it",
+      START,
+      scriptedModel(FOUR_STEPS),
+      browser,
+      { on: { spend: (usage) => spent.push(usage) } },
+    );
+    expect(spent).toEqual(
+      Array(4).fill({ inputTokens: 1500, outputTokens: 50 }),
+    );
+    expect(result.usage).toEqual({ inputTokens: 6000, outputTokens: 200 });
   });
 
   it("caps a wait at 5 seconds", async () => {
