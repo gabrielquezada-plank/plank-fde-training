@@ -258,8 +258,13 @@ export async function agentAnswer(
   question: string,
   model: LanguageModel,
 ): Promise<Answer> {
-  // No web search, so both sides read only the knowledge base.
-  const result = await investigate(question, { model, braveKey: "" });
+  // The same model for the analyst and the specialists, and no web search
+  // or browser, so both sides read only the knowledge base.
+  const result = await investigate(
+    question,
+    { analyst: model, specialist: model },
+    { braveKey: "" },
+  );
   const sources = result.findings.map((f) => f.source);
   return {
     // The report, plus the sources its findings name, which are its citations.
@@ -267,7 +272,7 @@ export async function agentAnswer(
       ? `${result.report}\n\nFindings' sources: ${[...new Set(sources)].join(", ")}`
       : result.report,
     usage: result.usage,
-    cost: result.cost,
+    cost: result.total,
     calls: result.steps,
   };
 }

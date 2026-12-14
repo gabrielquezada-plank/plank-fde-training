@@ -1,17 +1,29 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
-import { investigate, investigationTools } from "@/lib/investigate";
+import type { Browser } from "@/lib/browser-agent";
+import {
+  analystTools,
+  browseSite,
+  investigate,
+  webSpecialistTools,
+  type Entry,
+  type Run,
+} from "@/lib/investigate";
 import { searchPolicies } from "@/lib/policies";
 
 type Call = { name: string; input: unknown };
 
 /** A model that answers from a script: each step is text, tool calls, or both. */
-function scriptedModel(script: { text?: string; calls?: Call[] }[]) {
+function scriptedModel(
+  script: { text?: string; calls?: Call[] }[],
+  delayMs = 0,
+) {
   let step = 0;
   return new MockLanguageModelV4({
     modelId: "claude-haiku-5-5",
     doGenerate: async () => {
+      if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
       const next = script[Math.min(step++, script.length - 1)];
       const calls = next.calls ?? [];
       return {
@@ -85,158 +97,310 @@ describe("searchPolicies", () => {
   });
 });
 
-describe("investigationTools", () => {
-  it("adds web search and page reading only with a search key", async () => {
-    const names = (key?: string) =>
-      investigationTools([], key).map((t) => t.name);
-    expect(names(undefined)).toEqual([
-      "find",
-      "ls",
-      "cat",
-      "grep",
-      "save_finding",
-      "write_report",
-    ]);
-    expect(names("brave-key")).toEqual(
-      expect.arrayContaining(["web_search", "read_url"]),
-    );
-  });
-});
+const SOURCE = "policies/customer-refunds#what-agents-can-approve";
+const FINDING = {
+  text: "Support agents can refund up to $200 per order; more goes to the support lead.",
+  source: SOURCE,
+};
+const REPORT = `No. A $250 refund needs the support lead: agents can approve up to $200 per order.\n\nSources: ${SOURCE}`;
+
+/** An analyst that delegates once, then writes the report. */
+const delegatingAnalyst = () =>
+  scriptedModel([
+    {
+      text: "I'll ask the knowledge base about refund limits first.",
+      calls: [
+        {
+          name: "ask_knowledge_base",
+          input: { question: "What refund can a support agent approve?" },
+        },
+      ],
+    },
+    { calls: [{ name: "write_report", input: { report: REPORT } }] },
+  ]);
+
+/** The log without times, for comparing order and content. */
+const shape = (log: Entry[]) =>
+  log.map((e) =>
+    e.kind === "thought"
+      ? `${e.agent} thought`
+      : e.kind === "tool"
+        ? `${e.agent} ${e.name}${e.failed ? " failed" : ""}`
+        : `${e.agent} done (${e.outcome})`,
+  );
 
 describe("investigate", () => {
-  it("finds, reads, saves findings and ends with the report, going on after a wrong path", async () => {
-    const model = scriptedModel([
-      {
-        text: "I'll search the knowledge base for refund limits.",
-        calls: [{ name: "find", input: { query: QUESTION } }],
-      },
-      { calls: [{ name: "cat", input: { path: "policies/refunds" } }] },
-      {
-        calls: [
-          {
-            name: "cat",
-            input: {
-              path: "policies/customer-refunds#what-agents-can-approve",
-            },
-          },
-        ],
-      },
-      {
-        calls: [
-          {
-            name: "save_finding",
-            input: {
-              text: "Support agents can refund up to $200 per order; more goes to the support lead.",
-              source: "policies/customer-refunds#what-agents-can-approve",
-            },
-          },
-        ],
-      },
-      {
-        calls: [
-          {
-            name: "write_report",
-            input: {
-              report:
-                "No. A $250 refund needs the support lead: agents can approve up to $200 per order.\n\nSources: policies/customer-refunds#what-agents-can-approve",
-            },
-          },
-        ],
-      },
+  it("delegates to the knowledge specialist, whose finding the report cites", async () => {
+    const analyst = delegatingAnalyst();
+    const knowledge = scriptedModel([
+      { calls: [{ name: "find", input: { query: "refund approve" } }] },
+      { calls: [{ name: "save_finding", input: FINDING }] },
+      { text: `Agents can approve up to $200 per order (${SOURCE}).` },
     ]);
-    const thoughts: string[] = [];
+    const seen: Entry[] = [];
 
-    const result = await investigate(QUESTION, {
-      model,
-      on: { thought: (t) => thoughts.push(t) },
-    });
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: knowledge },
+      { braveKey: "", on: { log: (e) => seen.push(e) } },
+    );
 
     expect(result).toMatchObject({
       complete: true,
       stopped: "answered",
-      steps: 5,
-      findings: [
-        {
-          text: "Support agents can refund up to $200 per order; more goes to the support lead.",
-          source: "policies/customer-refunds#what-agents-can-approve",
-        },
-      ],
+      report: REPORT,
+      findings: [FINDING],
     });
-    expect(result.report).toContain("$200 per order");
-    expect(thoughts).toEqual([
-      "I'll search the knowledge base for refund limits.",
+    expect(result.report).toContain(result.findings[0].source);
+    expect(shape(result.log)).toEqual([
+      "analyst thought",
+      "knowledge find",
+      "knowledge save_finding",
+      "knowledge thought",
+      "knowledge done (answered)",
+      "analyst ask_knowledge_base",
+      "analyst write_report",
+      "analyst done (answered)",
     ]);
+    // on.log saw every entry as it happened.
+    expect(seen).toEqual(result.log);
 
-    // The wrong path came back as an error, and the run went on.
-    const results = model.doGenerateCalls[2].prompt
-      .filter((m) => m.role === "tool")
-      .flatMap((m) => m.content);
-    expect(results.at(-1)).toMatchObject({
-      toolName: "cat",
-      output: { type: "error-text" },
-    });
-    // find's result reached the model before it read the section.
-    expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
-      "policies/customer-refunds#",
+    // The specialist got the question and the findings so far, and the
+    // analyst got the specialist's answer as the tool's result.
+    expect(JSON.stringify(knowledge.doGenerateCalls[0].prompt)).toContain(
+      "Known so far:\\nNo findings were saved.",
     );
-    // The system prompt names the order and forbids guesses.
-    expect(JSON.stringify(model.doGenerateCalls[0].prompt[0])).toContain(
-      "Never guess",
+    expect(JSON.stringify(analyst.doGenerateCalls[1].prompt)).toContain(
+      "Agents can approve up to $200 per order",
     );
+
+    // 2 analyst calls and 3 specialist calls, each 100 in and 20 out on Haiku.
+    expect(result.steps).toBe(5);
+    expect(result.usage).toEqual({ inputTokens: 500, outputTokens: 100 });
+    expect(result.cost.analyst).toBeCloseTo((2 / 3) * result.cost.knowledge);
+    expect(result.cost.web).toBe(0);
+    expect(result.total).toBeCloseTo(
+      result.cost.analyst + result.cost.knowledge,
+    );
+    const done = result.log.filter((e) => e.kind === "done");
+    expect(done.map((e) => e.kind === "done" && e.steps)).toEqual([3, 2]);
   });
 
-  it("returns the findings it saved when a limit cuts the run off before the report", async () => {
-    const model = scriptedModel([
+  it("hands each specialist the findings saved so far", async () => {
+    const analyst = scriptedModel([
+      { calls: [{ name: "save_finding", input: FINDING }] },
       {
-        calls: [
-          {
-            name: "save_finding",
-            input: {
-              text: "Agents can approve refunds up to $200 per order.",
-              source: "policies/customer-refunds#what-agents-can-approve",
-            },
-          },
-        ],
+        calls: [{ name: "ask_web", input: { question: "Anything newer?" } }],
       },
-      {
-        calls: [{ name: "find", input: { query: "refund" } }],
-      },
+      { calls: [{ name: "write_report", input: { report: REPORT } }] },
+    ]);
+    const web = scriptedModel([{ text: "Nothing newer on the web." }]);
+
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: web },
+      { braveKey: "" },
+    );
+
+    expect(JSON.stringify(web.doGenerateCalls[0].prompt)).toContain(
+      `Known so far:\\n1. ${FINDING.text} (source: ${SOURCE})`,
+    );
+    expect(shape(result.log)).toContain("web done (answered)");
+    expect(result.cost.web).toBeGreaterThan(0);
+  });
+
+  it("returns a sentence when a specialist stops on its step limit, keeping its findings", async () => {
+    const analyst = delegatingAnalyst();
+    const knowledge = scriptedModel([
+      { calls: [{ name: "save_finding", input: FINDING }] },
+      { calls: [{ name: "find", input: { query: "refund" } }] },
     ]);
 
-    const result = await investigate(QUESTION, {
-      model,
-      limits: { steps: 2 },
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: knowledge },
+      { braveKey: "" },
+    );
+
+    expect(knowledge.doGenerateCalls).toHaveLength(8);
+    expect(result.findings).toEqual([FINDING]);
+    const call = result.log.find(
+      (e) => e.kind === "tool" && e.name === "ask_knowledge_base",
+    );
+    expect(call).toMatchObject({
+      failed: false,
+      result:
+        "The knowledge specialist stopped (steps) before answering. The findings it saved are in the list.",
     });
+    expect(result.complete).toBe(true);
+  });
+
+  it("fails a specialist that runs into the analyst's deadline as a tool, and the analyst goes on", async () => {
+    const analyst = delegatingAnalyst();
+    // Each specialist call takes longer than the analyst's whole run.
+    const slow = scriptedModel([{ text: "Too late." }], 5_000);
+
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: slow },
+      { braveKey: "", limits: { seconds: 3 } },
+    );
+
+    const call = result.log.find(
+      (e) => e.kind === "tool" && e.name === "ask_knowledge_base",
+    );
+    expect(call).toMatchObject({
+      failed: true,
+      result: "The knowledge specialist ran out of the analyst's time.",
+    });
+    // The analyst still had its reserved time to write the report.
+    expect(result).toMatchObject({ complete: true, report: REPORT });
+    expect(shape(result.log)).toContain("knowledge done (time)");
+  }, 10_000);
+
+  it("returns the findings and log when a limit cuts the analyst off before the report", async () => {
+    const analyst = scriptedModel([
+      { calls: [{ name: "save_finding", input: FINDING }] },
+      { calls: [{ name: "save_finding", input: FINDING }] },
+    ]);
+
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: scriptedModel([{ text: "unused" }]) },
+      { braveKey: "", limits: { steps: 2 } },
+    );
 
     expect(result).toMatchObject({ complete: false, stopped: "steps" });
     expect(result.report).toBe(
       "The investigation stopped (steps) before a report was written.\n\n" +
         "Findings so far:\n" +
-        "1. Agents can approve refunds up to $200 per order. (source: policies/customer-refunds#what-agents-can-approve)",
+        `1. ${FINDING.text} (source: ${SOURCE})\n` +
+        `2. ${FINDING.text} (source: ${SOURCE})`,
     );
+    expect(shape(result.log).at(-1)).toBe("analyst done (steps)");
   });
 
-  it("treats a text answer without write_report as a finished report", async () => {
-    const result = await investigate(QUESTION, {
-      model: scriptedModel([{ text: "No: the limit is $200 per order." }]),
-    });
+  it("treats the analyst's text answer without write_report as the report", async () => {
+    const result = await investigate(
+      QUESTION,
+      {
+        analyst: scriptedModel([{ text: "No: the limit is $200 per order." }]),
+        specialist: scriptedModel([{ text: "unused" }]),
+      },
+      { braveKey: "" },
+    );
     expect(result).toMatchObject({
       complete: true,
       report: "No: the limit is $200 per order.",
     });
+    expect(shape(result.log)).toEqual([
+      "analyst thought",
+      "analyst done (answered)",
+    ]);
   });
 
   it("keeps each run's findings apart", async () => {
-    const save = (text: string) =>
-      scriptedModel([
+    const save = (text: string) => ({
+      analyst: scriptedModel([
         { calls: [{ name: "save_finding", input: { text, source: "x" } }] },
         { text: "Done." },
-      ]);
+      ]),
+      specialist: scriptedModel([{ text: "unused" }]),
+    });
     const [a, b] = await Promise.all([
-      investigate("A?", { model: save("first") }),
-      investigate("B?", { model: save("second") }),
+      investigate("A?", save("first"), { braveKey: "" }),
+      investigate("B?", save("second"), { braveKey: "" }),
     ]);
     expect(a.findings.map((f) => f.text)).toEqual(["first"]);
     expect(b.findings.map((f) => f.text)).toEqual(["second"]);
+  });
+});
+
+/** A run for testing one tool on its own. */
+function testRun(model = scriptedModel([{ text: "unused" }])) {
+  const spent: Array<[string, number | undefined]> = [];
+  const run: Run = {
+    model,
+    findings: [],
+    deadline: Date.now() + 60_000,
+    reserve: 0,
+    now: Date.now,
+    record: () => {},
+    spend: (agent, _usage, dollars) => void spent.push([agent, dollars]),
+  };
+  return { run, spent };
+}
+
+describe("the tools", () => {
+  it("gives the analyst the 2 specialists, save_finding and write_report", () => {
+    expect(analystTools(testRun().run, {}).map((t) => t.name)).toEqual([
+      "ask_knowledge_base",
+      "ask_web",
+      "save_finding",
+      "write_report",
+    ]);
+  });
+
+  it("gives the web specialist read_url, and browse_site and web_search only when given", () => {
+    const { run } = testRun();
+    const names = (options: Parameters<typeof webSpecialistTools>[1]) =>
+      webSpecialistTools(run, options).map((t) => t.name);
+    expect(names({})).toEqual(["read_url"]);
+    expect(
+      names({ braveKey: "key", browser: async () => ({}) as Browser }),
+    ).toEqual(["read_url", "browse_site", "web_search"]);
+  });
+
+  it("browse_site works the page in a browser, closes it and bills the web specialist", async () => {
+    const calls: string[] = [];
+    const browser: Browser = {
+      goto: async (url) => void calls.push(`goto ${url}`),
+      screenshot: async () => Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+      click: async () => {},
+      type: async () => {},
+      press: async () => {},
+      scroll: async () => {},
+      wait: async () => {},
+      url: () => "https://portal.example/",
+      close: async () => void calls.push("close"),
+    };
+    const answer = {
+      next: { action: "done", result: "Paid on 2026-09-10.", why: "shown" },
+    };
+    const model = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doGenerate: async () => ({
+        content: [{ type: "text", text: JSON.stringify(answer) }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: {
+          inputTokens: {
+            total: 1000,
+            noCache: 1000,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 50, text: 50, reasoning: undefined },
+        },
+        warnings: [],
+      }),
+    });
+    const { run, spent } = testRun(model);
+    const opened: string[] = [];
+    const tool = browseSite(run, async (start) => {
+      opened.push(start);
+      return browser;
+    });
+
+    const result = await tool.run({
+      url: "https://portal.example/",
+      task: "Find INV-4411's status",
+    });
+
+    expect(result).toBe("The browser finished: Paid on 2026-09-10.");
+    expect(opened).toEqual(["https://portal.example/"]);
+    expect(calls).toEqual(["goto https://portal.example/", "close"]);
+    expect(spent).toHaveLength(1);
+    expect(spent[0][0]).toBe("web");
+    expect(spent[0][1]).toBeGreaterThan(0);
   });
 });

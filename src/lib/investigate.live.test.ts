@@ -13,12 +13,13 @@ describe("investigate live", () => {
       const result = await investigate(
         "Can a support agent, a person on the support team, approve a $250 refund alone?",
         {
-          model: chatModel("claude-haiku-5-5"),
-          limits: { steps: 10, dollars: 0.1, seconds: 150 },
+          analyst: chatModel("claude-haiku-5-5"),
+          specialist: chatModel("claude-haiku-5-5"),
         },
+        { braveKey: "", limits: { steps: 10, dollars: 0.1, seconds: 150 } },
       );
       console.log(
-        `stopped: ${result.stopped}, ${result.steps} steps, $${result.cost?.toFixed(4)}\n${result.report}`,
+        `stopped: ${result.stopped}, ${result.steps} steps, $${result.total.toFixed(4)}\n${result.report}`,
       );
       expect(result.complete).toBe(true);
       expect(result.report).toContain("$200");

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 import { chatModel } from "@/lib/chat";
+import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { investigate } from "@/lib/investigate";
 import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
@@ -216,35 +217,51 @@ async function runInvestigate(session: Session, line: string) {
   // The agent runs WorkBot's tools itself through the AI SDK, which the
   // Claude Code CLI can't stand in for, so it always uses the API key: the
   // session's model when it's on the API already, otherwise the small one.
+  // The analyst runs on the session's model when it's on the API already,
+  // otherwise the small one; the specialists always run on the small one.
   const api = anthropic();
-  const model =
-    session.provider.name === "anthropic" ? session.model : api.models[0].id;
+  const small = api.models[0].id;
+  const model = session.provider.name === "anthropic" ? session.model : small;
   process.stdout.write(
-    `${DIM}Investigating on anthropic ${model} (API key)…${RESET}\n`,
+    `${DIM}Investigating on anthropic: analyst ${model}, specialists ${small} (API key)…${RESET}\n`,
   );
   try {
-    const result = await investigate(question, {
-      model: chatModel(model),
-      on: {
-        thought: (text) => process.stdout.write(`${text}\n`),
-        tool: (call) => {
-          const input = JSON.stringify(call.input);
-          const shown =
-            input.length > MAX_INPUT_SHOWN
-              ? `${input.slice(0, MAX_INPUT_SHOWN)}…`
-              : input;
-          const outcome = call.isError ? ` → error: ${call.result}` : "";
-          process.stdout.write(
-            `${DIM}[${call.name} ${shown}${outcome}]${RESET}\n`,
-          );
+    const result = await investigate(
+      question,
+      { analyst: chatModel(model), specialist: chatModel(small) },
+      {
+        browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
+        on: {
+          log: (entry) => {
+            if (entry.kind === "thought") {
+              process.stdout.write(`[${entry.agent}] ${entry.text}\n`);
+            } else if (entry.kind === "tool") {
+              const input = JSON.stringify(entry.input);
+              const shown =
+                input.length > MAX_INPUT_SHOWN
+                  ? `${input.slice(0, MAX_INPUT_SHOWN)}…`
+                  : input;
+              const outcome = entry.failed ? ` → error: ${entry.result}` : "";
+              process.stdout.write(
+                `${DIM}[${entry.agent}] ${entry.name} ${shown}${outcome}${RESET}\n`,
+              );
+            } else {
+              process.stdout.write(
+                `${DIM}[${entry.agent}] finished (${entry.outcome}), ${entry.steps} steps, $${entry.dollars.toFixed(4)}${RESET}\n`,
+              );
+            }
+          },
         },
       },
-    });
+    );
     // /cost counts the run's tokens, priced by the API's model list.
-    session.record(model, result.usage, api);
+    session.record(model, result.tokens.analyst, api);
+    for (const agent of ["knowledge", "web"] as const) {
+      session.record(small, result.tokens[agent], api);
+    }
     process.stdout.write(`\n${result.report}\n`);
     process.stdout.write(
-      `${DIM}(${result.steps} steps, ${result.stopped}${result.cost === undefined ? "" : `, $${result.cost.toFixed(4)}`})${RESET}\n`,
+      `${DIM}(${result.steps} steps, ${result.stopped}, analyst $${result.cost.analyst.toFixed(4)} · knowledge $${result.cost.knowledge.toFixed(4)} · web $${result.cost.web.toFixed(4)} · total $${result.total.toFixed(4)})${RESET}\n`,
     );
     session.history.push(
       { role: "user", content: question },
