@@ -8,60 +8,60 @@ Sizes: **S** is under an hour, **M** is 2 to 4 hours. Put the ticket id in a com
 subject, such as `Add the intake form (WB-6)`, to link the commit to its criteria.
 Ticket ids go in commit subjects only, never in code.
 
-| ID    | Title                                         | Size | Status  |
-| ----- | --------------------------------------------- | ---- | ------- |
-| WB-1  | Landing page                                  | M    | Done    |
-| WB-2  | Settings page with the environment and commit | S    | Done    |
-| WB-3  | Health check endpoint                         | S    | Done    |
-| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done    |
-| WB-5  | Request data model                            | M    | Done    |
-| WB-6  | Intake form                                   | M    | Done    |
-| WB-7  | Request list                                  | M    | Done    |
-| WB-8  | Requests API                                  | M    | Done    |
-| WB-9  | Admin layout                                  | S    | Done    |
-| WB-10 | Admin overview                                | S    | Done    |
-| WB-11 | Move settings into admin                      | S    | Done    |
-| WB-12 | Request detail page                           | S    | Done    |
-| WB-13 | Change a request's status                     | S    | Done    |
-| WB-14 | Filter the request list                       | M    | Done    |
-| WB-15 | Company policies                              | M    | Done    |
-| WB-16 | Move requests into Postgres                   | M    | Done    |
-| WB-17 | Use a hosted Postgres in production           | M    | Done    |
-| WB-18 | Build a database MCP server                   | M    | Done    |
-| WB-19 | Track the intake funnel                       | M    | Done    |
-| WB-20 | Build a PostHog MCP server                    | M    | Done    |
-| WB-21 | Two SDKs behind one interface                 | S    | Done    |
-| WB-22 | Write the system prompt                       | S    | Done    |
-| WB-23 | A chatbot in the terminal                     | M    | Done    |
-| WB-24 | Live tests on the real API                    | S    | Done    |
-| WB-25 | Four tools in one registry                    | M    | Done    |
-| WB-26 | The tool loop                                 | M    | Done    |
-| WB-27 | A research chain with citations               | M    | Done    |
-| WB-28 | Stream chat from a route                      | M    | Done    |
-| WB-29 | Build the chat window                         | M    | Done    |
-| WB-30 | Keep conversations in the browser             | M    | Done    |
-| WB-31 | Add the console assistant                     | S    | Done    |
-| WB-32 | Deploy and verify                             | S    | Done    |
-| WB-33 | Define the component catalog                  | M    | Done    |
-| WB-34 | Stream a page from a route                    | M    | Done    |
-| WB-35 | Render the page as it streams                 | M    | Done    |
-| WB-36 | Edit pages and file requests                  | S    | Done    |
-| WB-37 | Know who is asking                            | S    | Done    |
-| WB-38 | Extract and store memories                    | M    | Done    |
-| WB-39 | View and forget memories                      | S    | Done    |
-| WB-40 | Fit long conversations to a budget            | M    | Done    |
-| WB-41 | Sort and search the request list              | S    | Done    |
-| WB-42 | Colors and icons for priority and team        | S    | Done    |
-| WB-43 | Delete requests from the admin console        | S    | Done    |
-| WB-44 | Rate-limit paid routes and cap input sizes    | S    | Done    |
-| WB-45 | The agent loop                                | M    | Done    |
-| WB-46 | Limits on steps, cost and time                | S    | Done    |
-| WB-47 | The investigation agent                       | M    | Done    |
-| WB-48 | Run the agent from the terminal               | S    | Done    |
-| WB-49 | Share the knowledge tools                     | S    | Done    |
-| WB-50 | The intake workflow                           | M    | Done    |
-| WB-51 | Agents, hooks and guardrails                  | M    | Done    |
-| WB-52 | Run and test the pipeline                     | M    | Backlog |
+| ID    | Title                                         | Size | Status |
+| ----- | --------------------------------------------- | ---- | ------ |
+| WB-1  | Landing page                                  | M    | Done   |
+| WB-2  | Settings page with the environment and commit | S    | Done   |
+| WB-3  | Health check endpoint                         | S    | Done   |
+| WB-4  | 404 page, metadata, icon and robots.txt       | S    | Done   |
+| WB-5  | Request data model                            | M    | Done   |
+| WB-6  | Intake form                                   | M    | Done   |
+| WB-7  | Request list                                  | M    | Done   |
+| WB-8  | Requests API                                  | M    | Done   |
+| WB-9  | Admin layout                                  | S    | Done   |
+| WB-10 | Admin overview                                | S    | Done   |
+| WB-11 | Move settings into admin                      | S    | Done   |
+| WB-12 | Request detail page                           | S    | Done   |
+| WB-13 | Change a request's status                     | S    | Done   |
+| WB-14 | Filter the request list                       | M    | Done   |
+| WB-15 | Company policies                              | M    | Done   |
+| WB-16 | Move requests into Postgres                   | M    | Done   |
+| WB-17 | Use a hosted Postgres in production           | M    | Done   |
+| WB-18 | Build a database MCP server                   | M    | Done   |
+| WB-19 | Track the intake funnel                       | M    | Done   |
+| WB-20 | Build a PostHog MCP server                    | M    | Done   |
+| WB-21 | Two SDKs behind one interface                 | S    | Done   |
+| WB-22 | Write the system prompt                       | S    | Done   |
+| WB-23 | A chatbot in the terminal                     | M    | Done   |
+| WB-24 | Live tests on the real API                    | S    | Done   |
+| WB-25 | Four tools in one registry                    | M    | Done   |
+| WB-26 | The tool loop                                 | M    | Done   |
+| WB-27 | A research chain with citations               | M    | Done   |
+| WB-28 | Stream chat from a route                      | M    | Done   |
+| WB-29 | Build the chat window                         | M    | Done   |
+| WB-30 | Keep conversations in the browser             | M    | Done   |
+| WB-31 | Add the console assistant                     | S    | Done   |
+| WB-32 | Deploy and verify                             | S    | Done   |
+| WB-33 | Define the component catalog                  | M    | Done   |
+| WB-34 | Stream a page from a route                    | M    | Done   |
+| WB-35 | Render the page as it streams                 | M    | Done   |
+| WB-36 | Edit pages and file requests                  | S    | Done   |
+| WB-37 | Know who is asking                            | S    | Done   |
+| WB-38 | Extract and store memories                    | M    | Done   |
+| WB-39 | View and forget memories                      | S    | Done   |
+| WB-40 | Fit long conversations to a budget            | M    | Done   |
+| WB-41 | Sort and search the request list              | S    | Done   |
+| WB-42 | Colors and icons for priority and team        | S    | Done   |
+| WB-43 | Delete requests from the admin console        | S    | Done   |
+| WB-44 | Rate-limit paid routes and cap input sizes    | S    | Done   |
+| WB-45 | The agent loop                                | M    | Done   |
+| WB-46 | Limits on steps, cost and time                | S    | Done   |
+| WB-47 | The investigation agent                       | M    | Done   |
+| WB-48 | Run the agent from the terminal               | S    | Done   |
+| WB-49 | Share the knowledge tools                     | S    | Done   |
+| WB-50 | The intake workflow                           | M    | Done   |
+| WB-51 | Agents, hooks and guardrails                  | M    | Done   |
+| WB-52 | Run and test the pipeline                     | M    | Done   |
 
 ## WB-1: Landing page
 
@@ -626,14 +626,16 @@ Haiku unless approved otherwise.
 
 ## WB-52: Run and test the pipeline
 
-The pipeline is wrapped in one function, run from the command line and tested end to end.
+The pipeline is wrapped in one function, run from the command line and tested end to end. (PRs #87 and #88)
 
-- [ ] explain(question, on, run, model?) returns { approved, reply, trace, cost, turns }
-- [ ] pnpm explain "<question>" prints the trace as it happens, then the reply
-- [ ] Scripted tests for an approved run, a not-approved run and an error
-- [ ] A live test on Haiku: the researcher runs first, the writer before the last editor, and the reply contains 200
-- [ ] pnpm explain "Why was my refund only $200 when I paid $250?" prints an approved reply with the $200 limit
-- [ ] pnpm test:live passes
+- [x] explain(question, on, run, model?) returns { approved, reply, trace, cost, turns }
+- [x] pnpm explain "<question>" prints the trace as it happens, then the reply
+- [x] Scripted tests for an approved run, a not-approved run and an error
+- [x] A live test on Haiku: the researcher runs first, the writer before the last editor, and the reply contains 200
+- [x] pnpm explain "Why was my refund only $200 when I paid $250?" prints an approved reply with the $200 limit
+- [x] pnpm test:live passes
 
 The SDK bills the Claude Code sign-in, not the API key, as long as ANTHROPIC_API_KEY is kept
 out of its environment. maxTurns: 24 bounds the orchestrator.
+
+On Haiku, a real run took 9 turns and $0.0124 of the Claude Code subscription: the guardrail sent the researcher back once for an unsourced fact, and the editor approved the second revision. The writer hedges what the policies can't settle ("one thing in our policy may explain it").

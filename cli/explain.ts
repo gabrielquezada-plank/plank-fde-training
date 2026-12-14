@@ -25,12 +25,21 @@ if (!question) {
 const start = Date.now();
 const dim = (text: string) => console.log(`${DIM}${text}${RESET}`);
 
+// The orchestrator's words wait for its next step before they print, so its
+// last message, the final answer, shows once, as the result below.
+let pending: string | undefined;
+const flush = () => {
+  if (pending) dim(`· ${pending}`);
+  pending = undefined;
+};
+
 // A subagent's own tool calls are counted, then shown as one line when the
 // orchestrator gets its answer, so the handoffs stay readable.
 let omitted = 0;
 
 /** Prints one trace entry: the orchestrator's handoffs and their results. */
 function show(entry: TraceEntry) {
+  flush();
   if (entry.agent !== "orchestrator") {
     if (entry.event === "call") omitted++;
     return;
@@ -58,7 +67,10 @@ async function main() {
     question,
     {
       trace: show,
-      text: (text) => dim(`· ${text.trim()}`),
+      text: (text) => {
+        flush();
+        pending = text.trim();
+      },
     },
     undefined,
     values.model,
