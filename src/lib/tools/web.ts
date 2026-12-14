@@ -17,8 +17,11 @@ export type WebOptions = {
 
 export type Page = { url: string; title: string; text: string };
 
+/** A page's raw HTML and the address it was finally read from. */
+export type FetchedPage = { url: string; html: string };
+
 /**
- * Fetches a public web page and returns its text. It refuses anything but
+ * Fetches a public web page and returns its HTML. It refuses anything but
  * http and https, localhost and .internal names, and every host that resolves
  * to a private, shared (100.64.0.0/10) or link-local (169.254.0.0/16, where
  * cloud metadata services answer) address. It follows redirects by hand, so
@@ -28,10 +31,10 @@ export type Page = { url: string; title: string; text: string };
  * resolves to a public address during the check and a private one at connect
  * time (DNS rebinding) is refused too.
  */
-export async function readPage(
+export async function fetchPage(
   address: string,
   options: WebOptions = {},
-): Promise<Page> {
+): Promise<FetchedPage> {
   const fetch = options.fetch ?? guardedFetch;
   const lookup = options.lookup ?? defaultLookup;
 
@@ -52,8 +55,17 @@ export async function readPage(
       throw new Error(`${url} answered ${response.status}.`);
     }
     const html = await readCapped(response, MAX_BYTES);
-    return { url: url.toString(), ...extractText(html) };
+    return { url: url.toString(), html };
   }
+}
+
+/** Fetches a public web page with fetchPage's guards and returns its text. */
+export async function readPage(
+  address: string,
+  options: WebOptions = {},
+): Promise<Page> {
+  const { url, html } = await fetchPage(address, options);
+  return { url, ...extractText(html) };
 }
 
 export type SearchResult = { title: string; url: string; snippet: string };
@@ -209,9 +221,12 @@ const BLOCK_TAGS =
 
 /**
  * Drops scripts, styles and tags but keeps block boundaries as line breaks,
- * and cuts the result to 8,000 characters.
+ * and cuts the result to maxChars, 8,000 by default.
  */
-export function extractText(html: string): { title: string; text: string } {
+export function extractText(
+  html: string,
+  maxChars = MAX_CHARS,
+): { title: string; text: string } {
   const title = decodeEntities(
     html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "",
   ).trim();
@@ -227,7 +242,7 @@ export function extractText(html: string): { title: string; text: string } {
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n");
-  return { title, text: text.slice(0, MAX_CHARS) };
+  return { title, text: text.slice(0, maxChars) };
 }
 
 function stripTags(html: string) {
