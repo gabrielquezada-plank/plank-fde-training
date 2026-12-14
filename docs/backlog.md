@@ -691,3 +691,60 @@ Measures what agentic retrieval buys and costs, on the same model. (PR #92)
 
 One run on Haiku cost $0.020: top-5 got 7/10 on 8,837 tokens and the agent 9/10 on 139,633
 (15.8×).
+
+## WB-57: Extract records with a schema
+
+A scraper that asks for what it wants instead of where it sits, so a new layout doesn't
+break it. (PR #94)
+
+- [x] fetchPage(url) is split out of readPage in src/lib/tools/web.ts, keeping its guards (private addresses refused, each redirect checked, bytes capped), and returns the HTML and the final address
+- [x] nextLink(html, base) in src/lib/scrape.ts finds a rel="next" link or one whose text is next, more, older, › or », resolved against the page's address
+- [x] scrape(url, Item, model, { pages, limit }) fetches each page, asks the model for every record that fits the Zod schema, validates them, and follows the next link up to pages times
+- [x] pnpm scrape <url> [--pages n] with a supplier schema (name, hours, services, prices, contact), each value as the page writes it
+- [x] Tests for nextLink and for scrape against a stubbed fetch and a scripted model, including a 404 as an error
+- [x] pnpm scrape on a supplier's page prints 1 record, and on a listing 1 record for each, with null for what a page doesn't state
+
+On Haiku: the mill shop page gave 1 record and the stores and yards listing 7, matching the
+page, for $0.0016.
+
+## WB-58: Try the scraper on real pages
+
+Real pages, scraped politely: a named User-Agent, a wait between pages and robots.txt read
+first. (PR #95, PR #97)
+
+- [x] A live test scrapes the first 2 pages of Hacker News on the small model and expects more than 30 stories, 30 seconds apart as its robots.txt asks
+- [x] pnpm scrape runs on 3 kinds of page: a single supplier, a listing, and a page that draws its content with JavaScript
+- [x] On the JavaScript page (quotes.toscrape.com/js/) nothing its HTML never states comes back: 0 records
+- [x] The model reads only the records' part of the page (<main> or the only <article>, without nav, header, footer and aside), and a cache keeps each page's records and next link by address
+
+All 5 Haiku calls cost about $0.004. PR #97 then asked the supplier schema for every hours
+line and every way to reach the supplier, after a UPS Store page lost its address.
+
+## WB-59: A browser kept in bounds
+
+A browser an agent can drive, that can't reach this machine or the private network. (PR #96)
+
+- [x] src/lib/browser-agent.ts has a Browser interface of 9 methods: goto, screenshot, click, type, press, scroll, wait, url and close
+- [x] chromeBrowser(start) runs Playwright headless at 1024 by 768 on the machine's Chrome or Playwright's Chromium, with service workers blocked and dialogs dismissed
+- [x] Every request is checked against bounds(start), which allows only the start site (or exactly the start file), public addresses, and about:, data: and blob:
+- [x] Tests for bounds from a portal address, a private address and a local file
+- [x] A live test sends the real browser to 127.0.0.1, directly and through an image, and a local server sees no request
+
+Codex found a DNS rebinding gap, so requests outside the start site go through the guarded
+fetch, which checks the address it connects to. Playwright's Chromium was installed with
+pnpm exec playwright-core install chromium.
+
+## WB-60: The screenshot loop
+
+An agent that drives a browser from screenshots, one action per step, within a step limit.
+(PR #98)
+
+- [x] An Action schema as a discriminated union: click (x, y), type, press (Enter, Escape, Tab), scroll, wait, goto, done (with the result) and give_up (with the reason), each with a why
+- [x] browse(goal, start, model, browser, { maxSteps, on }) sends the task, the address, the actions so far and the screenshot each step, and runs the one action it gets back
+- [x] The run ends on done or give_up, and at the step limit with "Stopped after N steps"
+- [x] pnpm browse --start <url> "<task>" prints each action and its reason
+- [x] Tests with a fake browser and a scripted model: a 4-step run to done, a give_up and the step limit
+- [x] A live test drives src/lib/fixtures/legacy-portal.html on Haiku and gets INV-4411's status word for word
+- [x] pnpm browse on the portal clicks the field, types the number, clicks Look up, and reports "Paid on 2026-09-10 by ACH, reference FS-88213."
+
+The pnpm browse run took 4 steps for $0.0013, and both runs about $0.003.
