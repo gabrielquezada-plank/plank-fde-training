@@ -5,6 +5,10 @@ import { Suspense } from "react";
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { SiteHeader } from "@/components/site-header";
 
+// The Investigate action runs the analyst, which can take minutes; this sets
+// the time limit for every Server Action the page uses.
+export const maxDuration = 300;
+
 export const metadata: Metadata = {
   title: "Request",
   description: "One request in WorkBot, with its details and status.",
