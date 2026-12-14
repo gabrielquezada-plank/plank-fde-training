@@ -62,6 +62,10 @@ Ticket ids go in commit subjects only, never in code.
 | WB-50 | The intake workflow                           | M    | Done   |
 | WB-51 | Agents, hooks and guardrails                  | M    | Done   |
 | WB-52 | Run and test the pipeline                     | M    | Done   |
+| WB-53 | Write the knowledge base                      | M    | Done   |
+| WB-54 | Index and search the corpus                   | M    | Done   |
+| WB-55 | Tools scoped by section                       | M    | Done   |
+| WB-56 | Compare top-5 with the agent                  | M    | Done   |
 
 ## WB-1: Landing page
 
@@ -639,3 +643,51 @@ The SDK bills the Claude Code sign-in, not the API key, as long as ANTHROPIC_API
 out of its environment. maxTurns: 24 bounds the orchestrator.
 
 On Haiku, a real run took 9 turns and $0.0124 of the Claude Code subscription: the guardrail sent the researcher back once for an unsourced fact, and the editor approved the second revision. The writer hedges what the policies can't settle ("one thing in our policy may explain it").
+
+## WB-53: Write the knowledge base
+
+The 8 policies grow into a 52-document knowledge base for Fieldstone Supply, written for
+retrieval: every `##` section stands on its own. (PR #89)
+
+- [x] 52 documents in content/knowledge/<section>/<slug>.md across 5 sections: policies (12), manuals (12), it (10), faq (10) and people (8)
+- [x] The 8 policies move into policies with their slugs, so /policies/<slug> URLs don't change
+- [x] Every document has front matter (title, slug, owner, summary, updated) and 3 to 6 `##` headings that stand alone
+- [x] content/knowledge/CLAUDE.md holds the writing rules; slugs are unique across the knowledge base
+- [x] src/lib/knowledge.ts reads and validates any section; policies.ts is a thin view, and the /policies pages keep working
+
+## WB-54: Index and search the corpus
+
+The knowledge base is indexed in Postgres, one row per `##` section, and searched by words or
+meaning. (PR #90)
+
+- [x] A chunks table with a tsvector for word search and an optional vector(1024) embedding, on pgvector (Neon, Homebrew, and PGlite through @electric-sql/pglite-pgvector)
+- [x] indexKnowledge() replaces each document's chunks idempotently; pnpm knowledge:index runs it
+- [x] find(query, embedder?, sections?, limit?) searches by meaning with this embedder's vectors, and by words otherwise
+- [x] grep(pattern, path?) returns matching lines with their path, heading and line number, capped at 50
+- [x] Voyage AI's voyage-3.5 embeds when VOYAGE_API_KEY is set; tests use a fake embedder and fetch
+
+## WB-55: Tools scoped by section
+
+The model explores the knowledge base with find, ls, cat and grep, and each tool set sees only
+some sections. (PR #91)
+
+- [x] tool() and Tool move to src/lib/tool.ts, and run parses its input
+- [x] knowledgeTools(sections?) returns find, ls, cat and grep; a path outside the sections reads as "There is no document at …"
+- [x] customerSections = ["faq", "policies"]
+- [x] employeeTools (terminal and agents) and customerTools (web chat: no notes, no web search)
+- [x] The investigation agent and the explainer's researcher use the knowledge tools and cite section paths; the guardrail rejects made-up paths
+- [x] Each tool is tested against the corpus, including paths outside the allowed sections
+- [x] In the web chat, a refund question shows find then cat, and the answer gives the $200 limit
+- [x] In the web chat, ls at the root lists only faq and policies; in the terminal it lists all 5
+- [x] Each tool call's box shows its input in the summary line
+
+## WB-56: Compare top-5 with the agent
+
+Measures what agentic retrieval buys and costs, on the same model. (PR #92)
+
+- [x] cli/compare-retrieval.ts answers 10 questions from the 5 best chunks in one call and with the investigation agent, and prints both with their tokens
+- [x] Each of the 20 answers is graded by the rule (states the fact, cites its section), and the list is kept in docs/retrieval-comparison.md
+- [x] pnpm compare:retrieval prints 10 pairs and names each question one approach got wrong
+
+One run on Haiku cost $0.020: top-5 got 7/10 on 8,837 tokens and the agent 9/10 on 139,633
+(15.8×).
