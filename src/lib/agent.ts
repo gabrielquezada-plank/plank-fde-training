@@ -40,8 +40,11 @@ export type AgentRun = {
   /** The task, sent as the first user message. */
   task: string;
   tools: Tool[];
-  /** The name of the tool that ends the task, such as write_report. */
-  done: string;
+  /**
+   * The name of the tool that ends the task, such as write_report. Without
+   * one, the run ends when the model answers in text.
+   */
+  done?: string;
   limits?: AgentLimits;
   on?: AgentEvents;
 };
@@ -208,7 +211,10 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
       })),
     });
 
-    const done = results.find((c) => c.name === run.done && !c.isError);
+    const done =
+      run.done === undefined
+        ? undefined
+        : results.find((c) => c.name === run.done && !c.isError);
     if (done) return result("answered", done);
   }
 }
