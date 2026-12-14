@@ -251,7 +251,7 @@ const asWritten = (what: string) =>
 export const Supplier = z.object({
   name: asWritten("The supplier's or business's name"),
   hours: asWritten(
-    "Opening or business hours, with days and times as written, such as 'Mon–Fri 8am–5pm'",
+    "Every opening-hours line the page states for this supplier (store, office, notary and so on), each with its days and times as written, such as 'Mon–Fri 8am–5pm'; several joined with '; '. Not pickup, delivery or cut-off times",
   ),
   services: z
     .array(z.string())
@@ -266,7 +266,7 @@ export const Supplier = z.object({
       "Prices or rates the page states, each with its item and currency as written, such as 'Delivery: $45'; null if none",
     ),
   contact: asWritten(
-    "How to reach the supplier: phone, email or address as written; several joined with ' · '",
+    "Every way to reach this supplier that the page states, all of them, as written: the street address, each phone and fax number, and the email; joined with ' · '",
   ),
 });
 export type Supplier = z.infer<typeof Supplier>;
