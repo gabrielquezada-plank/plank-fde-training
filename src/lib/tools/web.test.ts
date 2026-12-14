@@ -4,6 +4,7 @@ import {
   MAX_BYTES,
   MAX_CHARS,
   extractText,
+  fetchPage,
   guardedLookup,
   isPrivateAddress,
   readPage,
@@ -228,5 +229,59 @@ describe("searchWeb", () => {
         fetch: async () => new Response("", { status: 401 }),
       }),
     ).rejects.toThrow("Brave Search answered 401.");
+  });
+});
+
+describe("fetchPage", () => {
+  it("returns the raw HTML and the address it was finally read from", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith("/old")
+        ? new Response(null, { status: 301, headers: { location: "/new" } })
+        : html("<p>Here</p>"),
+    );
+    expect(
+      await fetchPage("https://example.com/old", {
+        fetch,
+        lookup: publicLookup,
+      }),
+    ).toEqual({ url: "https://example.com/new", html: "<p>Here</p>" });
+  });
+
+  it("refuses a private address and a redirect to one, before fetching it", async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://10.0.0.5/admin" },
+        }),
+    );
+    await expect(
+      fetchPage("http://127.0.0.1/", { fetch, lookup: publicLookup }),
+    ).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await expect(
+      fetchPage("https://example.com/", {
+        fetch,
+        lookup: async (host) =>
+          host === "10.0.0.5" ? ["10.0.0.5"] : ["93.184.215.14"],
+      }),
+    ).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws with the status for a page that isn't there", async () => {
+    await expect(
+      fetchPage("https://example.com/gone", {
+        fetch: async () => html("Not found", { status: 404 }),
+        lookup: publicLookup,
+      }),
+    ).rejects.toThrow("https://example.com/gone answered 404.");
+  });
+});
+
+describe("extractText's limit", () => {
+  it("cuts to the given number of characters", () => {
+    expect(extractText("<p>abcdefghij</p>", 4).text).toBe("abcd");
   });
 });
