@@ -748,3 +748,63 @@ An agent that drives a browser from screenshots, one action per step, within a s
 - [x] pnpm browse on the portal clicks the field, types the number, clicks Look up, and reports "Paid on 2026-09-10 by ACH, reference FS-88213."
 
 The pnpm browse run took 4 steps for $0.0013, and both runs about $0.003.
+
+## WB-61: Specialists as tools
+
+The investigation becomes 3 agents: the analyst delegates by calling each specialist as a tool,
+and they share only the list of findings. (PR #100)
+
+- [x] src/lib/investigate.ts defines the analyst, knowledge and web agents, each with its own prompt. The analyst asks the knowledge base first, the web only for what the documents don't cover or when the question names a site, and ends with write_report
+- [x] save_finding is the shared tool: it appends a finding's text and source to the one list
+- [x] specialist(...) returns a tool whose run is runAgent on the small model with its tools plus save_finding, handed the question and "Known so far"; it returns the answer as text
+- [x] Specialists have 8 steps, $0.20 and 90 seconds; the analyst 15 steps, $0.50 and 300 seconds
+- [x] ask_knowledge_base has find, ls, cat and grep; ask_web has read_url, browse_site with a browser, and web_search with a search key
+- [x] investigate(question, { analyst, specialist }, { on, limits, browser }) returns the report, the findings, the log, the cost by agent and the total
+- [x] A scripted analyst and specialist test checks the report cites the finding, and the log order
+
+A specialist gets the analyst's time less 10% kept for the report, so one cut off by it fails
+as a tool and the analyst still writes. The live test on Haiku passed in 9 calls for $0.0037.
+
+## WB-62: The web specialist's fallback
+
+browse_site never throws: it retries a browser that failed once, then reads the page as text.
+(PR #101)
+
+- [x] browse_site({ url, task }) opens a browser, runs browse with at most 8 steps, and closes it in a finally
+- [x] It retries once on a thrown error, then returns a failed outcome instead of throwing
+- [x] browse reports each model call's tokens through on.spend, and the tool bills them to the web specialist call by call with costOf from providers.ts
+- [x] On anything but done, it returns the outcome and the page's text through readPage, cut to 6,000 characters, naming the fallback
+- [x] Tests: a give_up returns "The browser could not finish (gave_up: …). The page's text instead:" after exactly a goto and a close; a browser that throws midway is launched twice, with 4 model calls on the bill
+
+With a search key, the web specialist's prompt tells it to search for another page when one
+couldn't be read. No paid calls.
+
+## WB-63: Logging and cost per agent
+
+The log's typed entries are formatted once, at the edge, and each agent's spend is priced on its
+own. (PR #102)
+
+- [x] Entry is { at, agent } plus a thought, a tool call or a done, built by events(agent) and record with on.log
+- [x] cost is a Record<Agent, number> from each run's dollars, and the browser agent's tokens are priced with costOf
+- [x] /investigate prints each entry on one line, with the clock, the agent and ·, ⚙ or ✓, and ends with the cost by agent and in all
+- [x] pnpm compare:retrieval runs the analyst for the agentic column and ends each row with 2 dollar figures
+- [x] 4 end-to-end tests with scripted models: delegation with sources, the text fallback, the retry with its bill, and a run cut off by its limits
+
+On Haiku, /investigate on a question naming a web page showed all 3 agents for $0.0065. The
+comparison rerun cost $0.039: top-5 7/10, the analyst 9/10 on 30.6× the tokens.
+
+## WB-64: File the report on the ticket
+
+The analyst's report is saved on the request, where whoever picks up the ticket finds it.
+(PR #103)
+
+- [x] A reports table (findings as jsonb, dollars, created_at), deleted with its request
+- [x] src/lib/reports.ts has saveReport and latestReport, tested for the latest report with its findings parsed
+- [x] investigateRequest(id) in src/lib/request-actions.ts runs investigate on the request, saves the report, tracks request_investigated with the dollars, and calls refresh()
+- [x] The request page sets maxDuration = 300 and shows a Research section: date, findings count, cost, the report as Markdown and the button
+- [x] src/components/investigate-button.tsx disables itself with a spinner and "Investigating…" while the action runs, with a render test
+- [x] On a request's page the report appears with its sources, count and cost, and Investigate again replaces it
+
+The action counts against the caller's hourly limit. The live check on Postgres found the
+findings stored as a JSON string (postgres.js encoded them twice); casting through text fixed
+it. 2 runs on Haiku cost $0.012. The Figma frame is still pending.
