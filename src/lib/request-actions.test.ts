@@ -3,9 +3,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
-import { setStatus, submitRequest } from "@/lib/request-actions";
+import { investigate } from "@/lib/investigate";
+import {
+  investigateRequest,
+  setStatus,
+  submitRequest,
+} from "@/lib/request-actions";
+import { latestReport } from "@/lib/reports";
 import { createRequest, getRequest, listRequests } from "@/lib/requests";
 import { query } from "@/lib/db";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+
+// The analyst is paid and slow; the action's own work is what's tested here.
+vi.mock("@/lib/investigate", () => ({ investigate: vi.fn() }));
+// No visitor cookie and no request headers outside a real request.
+vi.mock("@/lib/visitor", () => ({ visitorId: async () => "tester" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 // refresh() only works inside a real Server Action; record the call instead.
 vi.mock("next/cache", async (original) => ({
@@ -125,5 +138,91 @@ describe("setStatus", () => {
     const { id } = await fileOne();
     const error = await rejection(setStatus(id, undefined));
     expect(error?.message).toBe("Invalid status.");
+  });
+});
+
+describe("investigateRequest", () => {
+  const FINDING = {
+    text: "Agents can approve refunds up to $200 per order.",
+    source: "policies/customer-refunds#what-agents-can-approve",
+  };
+
+  beforeEach(async () => {
+    await query("delete from rate_limits");
+    vi.mocked(investigate).mockReset();
+    vi.mocked(investigate).mockResolvedValue({
+      report: `No: the limit is $200.\n\nSources: ${FINDING.source}`,
+      complete: true,
+      stopped: "answered",
+      findings: [FINDING],
+      log: [],
+      steps: 5,
+      usage: { inputTokens: 1000, outputTokens: 100 },
+      tokens: {
+        analyst: { inputTokens: 400, outputTokens: 40 },
+        knowledge: { inputTokens: 600, outputTokens: 60 },
+        web: { inputTokens: 0, outputTokens: 0 },
+      },
+      cost: { analyst: 0.002, knowledge: 0.001, web: 0 },
+      total: 0.003,
+    });
+  });
+
+  it("investigates the request's title and details, files the report and refreshes", async () => {
+    const request = await createRequest({
+      title: "A $250 refund",
+      details: "Can a support agent approve it alone?",
+      team: "support",
+      priority: "normal",
+    });
+
+    await investigateRequest(request.id);
+
+    expect(vi.mocked(investigate).mock.calls[0][0]).toBe(
+      "A $250 refund\n\nCan a support agent approve it alone?",
+    );
+    expect(await latestReport(request.id)).toMatchObject({
+      report: `No: the limit is $200.\n\nSources: ${FINDING.source}`,
+      findings: [FINDING],
+      dollars: 0.003,
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+
+    // The page shows the report with its count and cost.
+    const html = renderToStaticMarkup(await RequestDetail({ id: request.id }));
+    expect(html).toContain("1 finding · $0.003");
+    expect(html).toContain(FINDING.source);
+    expect(html).toContain("Investigate again");
+  });
+
+  it("answers an unknown id with a 404, without investigating", async () => {
+    await expect(
+      investigateRequest("00000000-0000-4000-8000-000000000000"),
+    ).rejects.toThrow();
+    await expect(investigateRequest(42)).rejects.toThrow();
+    expect(investigate).not.toHaveBeenCalled();
+  });
+
+  it("stops before the model when the caller is over the hourly limit", async () => {
+    const request = await createRequest({
+      title: "Over the limit",
+      details: "x",
+      team: "support",
+      priority: "normal",
+    });
+    // This hour's window, as hit() computes it, already full.
+    const hour = 60 * 60 * 1000;
+    await query(
+      `insert into rate_limits (key, window_start, count) values ($1, $2, $3)`,
+      [
+        "visitor:tester",
+        new Date(Math.floor(Date.now() / hour) * hour).toISOString(),
+        RATE_LIMIT_PER_HOUR,
+      ],
+    );
+    await expect(investigateRequest(request.id)).rejects.toThrow(
+      /Too many requests/,
+    );
+    expect(investigate).not.toHaveBeenCalled();
   });
 });

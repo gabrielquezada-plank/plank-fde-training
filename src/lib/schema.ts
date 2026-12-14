@@ -65,4 +65,16 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists chunks_words_idx on chunks using gin (words)`,
   `create index if not exists chunks_path_idx on chunks (path)`,
+  // The analyst's reports on a request, newest last; deleted with the
+  // request. findings is the list of { text, source } the agents saved.
+  `create table if not exists reports (
+    id uuid primary key default gen_random_uuid(),
+    request_id uuid not null references requests (id) on delete cascade,
+    report text not null,
+    findings jsonb not null,
+    dollars double precision not null,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists reports_request_idx
+    on reports (request_id, created_at desc)`,
 ];
