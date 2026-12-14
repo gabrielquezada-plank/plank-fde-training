@@ -17,6 +17,7 @@
     "explain": "node --env-file-if-exists=.env.local --import tsx cli/explain.ts",
     "knowledge:index": "node --env-file-if-exists=.env.local --import tsx cli/knowledge-index.ts",
     "compare:retrieval": "node --env-file-if-exists=.env.local --import tsx cli/compare-retrieval.ts",
+    "browse": "node --env-file-if-exists=.env.local --import tsx cli/browse.ts",
     "scrape": "node --env-file-if-exists=.env.local --import tsx cli/scrape.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm --filter workbot-site check"
   },

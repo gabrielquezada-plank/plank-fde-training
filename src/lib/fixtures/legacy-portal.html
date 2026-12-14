@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Fairfield Supply - Vendor Billing Portal</title>
+    <!-- A test fixture: one file, inline style and script, no network. -->
+    <style>
+      body {
+        font-family: Verdana, Arial, sans-serif;
+        font-size: 13px;
+        background: #d4d0c8;
+        margin: 0;
+      }
+      .bar {
+        background: #003366;
+        color: #fff;
+        padding: 6px 10px;
+        font-weight: bold;
+      }
+      .box {
+        background: #fff;
+        border: 2px outset #eee;
+        width: 520px;
+        margin: 30px auto;
+        padding: 16px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 10px 0;
+      }
+      td {
+        padding: 4px 6px;
+      }
+      input[type="text"] {
+        width: 180px;
+        font-size: 13px;
+      }
+      button {
+        font-size: 13px;
+        padding: 2px 12px;
+      }
+      #status {
+        margin-top: 14px;
+        padding: 8px;
+        border: 1px solid #999;
+        background: #ffffe0;
+        min-height: 18px;
+      }
+      .note {
+        color: #666;
+        font-size: 11px;
+        margin-top: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      FAIRFIELD SUPPLY CO. &mdash; Vendor Billing Portal v2.3
+    </div>
+    <div class="box">
+      <b>Invoice Status Inquiry</b>
+      <table>
+        <tr>
+          <td><label for="invoice">Invoice No.:</label></td>
+          <td><input type="text" id="invoice" name="invoice" /></td>
+          <td><button id="lookup" type="button">Look up</button></td>
+        </tr>
+      </table>
+      <div id="status">Enter an invoice number and press Look up.</div>
+      <div class="note">
+        Recent activity: INV-4410 posted 2026-09-02. INV-4412 posted 2026-09-15.
+      </div>
+    </div>
+    <script>
+      var STATUSES = {
+        "INV-4410": "Unpaid. Due on 2026-10-02.",
+        "INV-4411": "Paid on 2026-09-10 by ACH, reference FS-88213.",
+        "INV-4412": "Paid on 2026-09-18 by check, reference FS-88290.",
+        "INV-4141": "Disputed. Contact billing.",
+      };
+      document.getElementById("lookup").onclick = function () {
+        var number = document
+          .getElementById("invoice")
+          .value.trim()
+          .toUpperCase();
+        document.getElementById("status").textContent =
+          STATUSES[number] || "No invoice found with that number.";
+      };
+    </script>
+  </body>
+</html>
