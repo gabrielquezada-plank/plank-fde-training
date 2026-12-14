@@ -1,112 +1,54 @@
-import { readdir, readFile } from "node:fs/promises";
 import { cacheLife } from "next/cache";
 import path from "node:path";
-import { z } from "zod";
 
-/** Where the policy Markdown files live, one file per policy. */
-export const POLICIES_DIR = path.join(process.cwd(), "content", "policies");
-
-/** A policy's slug: lowercase letters and digits, joined by single hyphens. */
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-/** The teams that can own a policy. */
-export const POLICY_OWNERS = [
-  "Finance",
-  "IT",
-  "Operations",
-  "Support",
-] as const;
-
-/** The front matter every policy file starts with. */
-export const PolicyFrontMatter = z.strictObject({
-  title: z.string().trim().min(1, "Give the policy a title."),
-  slug: z
-    .string()
-    .regex(SLUG, "Use lowercase letters, digits and hyphens for the slug."),
-  owner: z.enum(POLICY_OWNERS, {
-    error: `Name the owning team: ${POLICY_OWNERS.join(", ")}.`,
-  }),
-  summary: z.string().trim().min(1, "Give the policy a one-line summary."),
-  updated: z.iso.date("Write the updated date as YYYY-MM-DD."),
-});
-export type PolicyFrontMatter = z.infer<typeof PolicyFrontMatter>;
-
-/** A policy: its front matter plus the Markdown body below it. */
-export type Policy = PolicyFrontMatter & { body: string };
-
-/** Thrown when a policy file can't be read as a policy. Names the file. */
-export class InvalidPolicyError extends Error {
-  constructor(file: string, problem: string) {
-    super(`Invalid policy file ${file}:\n${problem}`);
-    this.name = "InvalidPolicyError";
-  }
-}
-
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+import {
+  DocumentFrontMatter,
+  InvalidDocumentError,
+  isDocumentFile,
+  isSlug,
+  KNOWLEDGE_DIR,
+  OWNERS,
+  parseDocument,
+  parseDocuments,
+  readSection,
+  type KnowledgeDocument,
+} from "@/lib/knowledge";
 
 /**
- * Parses one policy file. The front matter is a block of `key: value` lines
- * between `---` fences; values may be wrapped in quotes. The slug must match
- * the file name, so /policies/<slug> and the file can't drift apart.
+ * The policies: a thin view of the knowledge base's policies section, for
+ * the /policies pages and the agents that search them. Parsing and
+ * validation live in knowledge.ts.
  */
-export function parsePolicy(source: string, file: string): Policy {
-  const match = FRONT_MATTER.exec(source);
-  if (!match) {
-    throw new InvalidPolicyError(
-      file,
-      "It must start with front matter between --- lines.",
-    );
-  }
 
-  const fields: Record<string, string> = {};
-  for (const [index, line] of match[1].split(/\r?\n/).entries()) {
-    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
-    const pair = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (!pair) {
-      throw new InvalidPolicyError(
-        file,
-        `Front matter line ${index + 1} is not "key: value": ${line}`,
-      );
-    }
-    fields[pair[1]] = unquote(pair[2].trim());
-  }
+/** Where the policy Markdown files live, one file per policy. */
+export const POLICIES_DIR = path.join(KNOWLEDGE_DIR, "policies");
 
-  const result = PolicyFrontMatter.safeParse(fields);
-  if (!result.success) {
-    throw new InvalidPolicyError(file, z.prettifyError(result.error));
-  }
+/** The teams that can own a policy: the same as any document. */
+export const POLICY_OWNERS = OWNERS;
 
-  const expected = path.basename(file, ".md");
-  if (result.data.slug !== expected) {
-    throw new InvalidPolicyError(
-      file,
-      `The slug "${result.data.slug}" must match the file name "${expected}".`,
-    );
-  }
+/** The front matter every policy file starts with. */
+export const PolicyFrontMatter = DocumentFrontMatter;
+export type PolicyFrontMatter = DocumentFrontMatter;
 
-  return { ...result.data, body: source.slice(match[0].length).trim() };
-}
+/** A policy: its front matter plus the Markdown body below it. */
+export type Policy = KnowledgeDocument;
 
-function unquote(value: string): string {
-  const quoted = /^(["'])(.*)\1$/.exec(value);
-  return quoted ? quoted[2] : value;
-}
+/** Thrown when a policy file can't be read as a policy. Names the file. */
+export const InvalidPolicyError = InvalidDocumentError;
 
-/** Parses every file and sorts the policies by title. Throws on the first invalid file. */
-export function parsePolicies(
-  files: { name: string; source: string }[],
-): Policy[] {
-  return files
-    .map(({ name, source }) => parsePolicy(source, name))
-    .sort((a, b) => a.title.localeCompare(b.title));
-}
+/** Parses one policy file; the slug must match the file name. */
+export const parsePolicy = parseDocument;
 
-/** Whether a file in content/policies is a policy. CLAUDE.md holds instructions. */
-export function isPolicyFile(name: string): boolean {
-  return name.endsWith(".md") && name !== "CLAUDE.md";
-}
+/** Parses every file and sorts the policies by title. */
+export const parsePolicies = parseDocuments;
 
-/** Every policy in content/policies, sorted by title. Throws if any file is invalid. */
+/** Whether a file in the policies folder is a policy, not CLAUDE.md. */
+export const isPolicyFile = isDocumentFile;
+
+/** Whether a value is shaped like a slug, so it can't name a path such as ../package. */
+export const isPolicySlug = isSlug;
+
+/** Every policy, sorted by title. Throws if any file is invalid. */
 export async function listPolicies(): Promise<Policy[]> {
   "use cache";
   // The files only change with a deploy.
@@ -119,22 +61,7 @@ export async function listPolicies(): Promise<Policy[]> {
  * that runs outside the app, such as the terminal's research chain.
  */
 export async function readPolicies(): Promise<Policy[]> {
-  const names = (await readdir(POLICIES_DIR)).filter(isPolicyFile);
-  const files = await Promise.all(
-    names.map(async (name) => ({
-      name,
-      source: await readFile(
-        path.join(process.cwd(), "content", "policies", name),
-        "utf8",
-      ),
-    })),
-  );
-  return parsePolicies(files);
-}
-
-/** Whether a value is shaped like a slug, so it can't name a path such as ../package. */
-export function isPolicySlug(value: string): boolean {
-  return SLUG.test(value);
+  return readSection("policies");
 }
 
 /**
