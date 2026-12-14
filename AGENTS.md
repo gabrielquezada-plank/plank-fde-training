@@ -28,7 +28,7 @@ local testing only. `pnpm test:live:api` runs the same tests on the API key in
 `.env.local` and spends money, so run it only to check the API itself.
 
 **Browser:** `src/lib/browser-agent.ts` drives a headless browser through Playwright: the
-machine's Google Chrome, or else Playwright's Chromium (`pnpm exec playwright install
+machine's Google Chrome, or else Playwright's Chromium (`pnpm exec playwright-core install
 chromium`). Its live test skips when neither is installed, as in CI.
 
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on

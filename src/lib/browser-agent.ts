@@ -96,7 +96,7 @@ const CHROME_PATHS = [
 
 /**
  * A browser to run: the machine's Google Chrome, or else the Chromium that
- * `pnpm exec playwright install chromium` downloads. Undefined when neither
+ * `pnpm exec playwright-core install chromium` downloads. Undefined when neither
  * is installed.
  */
 export function findBrowser():
@@ -198,7 +198,7 @@ export async function chromeBrowser(
   const found = findBrowser();
   if (!found) {
     throw new Error(
-      "No browser found: install Google Chrome, or run `pnpm exec playwright install chromium`.",
+      "No browser found: install Google Chrome, or run `pnpm exec playwright-core install chromium`.",
     );
   }
   const allowed = bounds(start, options.lookup);
