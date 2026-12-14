@@ -52,15 +52,15 @@ Ticket ids go in commit subjects only, never in code.
 | WB-40 | Fit long conversations to a budget            | M    | Done    |
 | WB-41 | Sort and search the request list              | S    | Done    |
 | WB-42 | Colors and icons for priority and team        | S    | Done    |
-| WB-43 | Delete requests from the admin console        | S    | Backlog |
+| WB-43 | Delete requests from the admin console        | S    | Done    |
 | WB-44 | Rate-limit paid routes and cap input sizes    | S    | Done    |
 | WB-45 | The agent loop                                | M    | Done    |
 | WB-46 | Limits on steps, cost and time                | S    | Done    |
 | WB-47 | The investigation agent                       | M    | Done    |
 | WB-48 | Run the agent from the terminal               | S    | Done    |
-| WB-49 | Share the knowledge tools                     | S    | Backlog |
-| WB-50 | The intake workflow                           | M    | Backlog |
-| WB-51 | Agents, hooks and guardrails                  | M    | Backlog |
+| WB-49 | Share the knowledge tools                     | S    | Done    |
+| WB-50 | The intake workflow                           | M    | Done    |
+| WB-51 | Agents, hooks and guardrails                  | M    | Done    |
 | WB-52 | Run and test the pipeline                     | M    | Backlog |
 
 ## WB-1: Landing page
@@ -516,14 +516,14 @@ favicon the header's robot head.
 ## WB-43: Delete requests from the admin console
 
 Requests are shared company data and there is no sign-in until Day 30, so deleting one belongs
-only in the admin console, as a hard delete after a confirmation.
+only in the admin console, as a hard delete after a confirmation. (PR #83)
 
-- [ ] /admin/requests lists every request with a Delete button per row, linked from the console's navigation
-- [ ] Delete asks for confirmation, then removes the request for good
-- [ ] The public pages have no delete button
-- [ ] Deleting sends a request_deleted event with the request's id, team and status
-- [ ] An unknown or invalid id deletes nothing, and the list refreshes after a delete
-- [ ] Tests cover a delete, an unknown id, a non-UUID id and the event
+- [x] /admin/requests lists every request with a Delete button per row, linked from the console's navigation
+- [x] Delete asks for confirmation, then removes the request for good
+- [x] The public pages have no delete button
+- [x] Deleting sends a request_deleted event with the request's id, team and status
+- [x] An unknown or invalid id deletes nothing, and the list refreshes after a delete
+- [x] Tests cover a delete, an unknown id, a non-UUID id and the event
 
 ## WB-44: Rate-limit paid routes and cap input sizes
 
@@ -589,37 +589,37 @@ use the API key (pnpm test:live:api). A real run took 4 steps and $0.0013.
 ## WB-49: Share the knowledge tools
 
 The pipeline's agents need the investigation agent's knowledge tools, so they move into a
-module of their own.
+module of their own. (PR #84)
 
-- [ ] src/lib/knowledge-tools.ts holds searchKnowledgeBase and readPolicy, built with tool()
-- [ ] The investigation agent imports them, so its own tool list is 2 definitions shorter
-- [ ] The Tool type's input is a ZodObject, because the Agent SDK's tool() takes the schema's .shape
-- [ ] pnpm test passes unchanged
+- [x] src/lib/knowledge-tools.ts holds searchKnowledgeBase and readPolicy, built with tool()
+- [x] The investigation agent imports them, so its own tool list is 2 definitions shorter
+- [x] The Tool type's input is a ZodObject, because the Agent SDK's tool() takes the schema's .shape
+- [x] pnpm test passes unchanged
 
 ## WB-50: The intake workflow
 
 Intake is 2 steps in a fixed order, so it is a plain function: the small model triages the
-message, then WorkBot creates a request for a person to review.
+message, then WorkBot creates a request for a person to review. (PR #85)
 
-- [ ] src/lib/intake.ts has a Triage schema (title, body, team, priority) whose descriptions hold the routing rules
-- [ ] triage(message, model) returns a Triage, and intake(message, model) validates it with the request schema and creates the request
-- [ ] POST /api/intake takes { message } of 10 to 10,000 characters and answers 201 with the request; its request_submitted event carries channel: "api"
-- [ ] A unit test with a mock model, and a route test
-- [ ] A live test triages a printer message to operations, at high or normal priority, with a title naming the printer
-- [ ] curl with an email-style message creates a request on /requests with a short title, a team and a priority
+- [x] src/lib/intake.ts has a Triage schema (title, body, team, priority) whose descriptions hold the routing rules
+- [x] triage(message, model) returns a Triage, and intake(message, model) validates it with the request schema and creates the request
+- [x] POST /api/intake takes { message } of 10 to 10,000 characters and answers 201 with the request; its request_submitted event carries channel: "api"
+- [x] A unit test with a mock model, and a route test
+- [x] A live test triages a printer message to operations, at high or normal priority, with a title naming the printer
+- [x] curl with an email-style message creates a request on /requests with a short title, a team and a priority
 
 The route sits behind the rate limit, since every call is a paid model call.
 
 ## WB-51: Agents, hooks and guardrails
 
 A customer reply goes through a researcher, a writer and a safety editor, run in order by an
-orchestrator with at most 2 revisions, on the Claude Agent SDK.
+orchestrator with at most 2 revisions, on the Claude Agent SDK. (PR #86)
 
-- [ ] src/lib/explainer.ts serves the 2 knowledge tools to the SDK over an in-process MCP server named knowledge
-- [ ] researcher (Haiku, knowledge tools, every fact sourced in brackets); writer and editor (no tools; the editor answers APPROVED or REVISE with numbered edits)
-- [ ] The orchestrator's prompt is the workflow, ending APPROVED with the reply or NOT APPROVED with the draft and remaining edits
-- [ ] Hooks: foreground (run_in_background: false on Agent calls), guardrail (blocks unsourced facts and REVISE without numbered edits), record (traces every call and handoff)
-- [ ] pnpm test shows guardrail blocking both cases and foreground setting run_in_background: false
+- [x] src/lib/explainer.ts serves the 2 knowledge tools to the SDK over an in-process MCP server named knowledge
+- [x] researcher (Haiku, knowledge tools, every fact sourced in brackets); writer and editor (no tools; the editor answers APPROVED or REVISE with numbered edits)
+- [x] The orchestrator's prompt is the workflow, ending APPROVED with the reply or NOT APPROVED with the draft and remaining edits
+- [x] Hooks: foreground (run_in_background: false on Agent calls), guardrail (blocks unsourced facts and REVISE without numbered edits), record (traces every call and handoff)
+- [x] pnpm test shows guardrail blocking both cases and foreground setting run_in_background: false
 
 The course puts the writer and editor on Sonnet; models stay configurable, and live runs use
 Haiku unless approved otherwise.
