@@ -38,29 +38,39 @@ function line(entry: TraceEntry): string {
     : "";
 }
 
-console.log(`${DIM}Explaining on ${values.model} (Claude Code login)…${RESET}`);
-const result = await explain(
-  question,
-  {
-    trace: (entry) => {
-      const text = line(entry);
-      if (text) console.log(`${DIM}${text}${RESET}`);
-    },
-  },
-  undefined,
-  values.model,
-);
-
-console.log();
-if (result.error) {
-  console.log(`The pipeline stopped: ${result.error}`);
-} else {
+// A function, not top-level await: tsx compiles this file to CommonJS.
+async function main() {
   console.log(
-    result.approved ? "APPROVED" : "NOT APPROVED (for a person to finish)",
+    `${DIM}Explaining on ${values.model} (Claude Code login)…${RESET}`,
   );
+  const result = await explain(
+    question,
+    {
+      trace: (entry) => {
+        const text = line(entry);
+        if (text) console.log(`${DIM}${text}${RESET}`);
+      },
+    },
+    undefined,
+    values.model,
+  );
+
   console.log();
-  console.log(result.reply);
+  if (result.error) {
+    console.log(`The pipeline stopped: ${result.error}`);
+  } else {
+    console.log(
+      result.approved ? "APPROVED" : "NOT APPROVED (for a person to finish)",
+    );
+    console.log();
+    console.log(result.reply);
+  }
+  console.log(
+    `${DIM}\n(${result.turns} turns, $${result.cost.toFixed(4)} of subscription usage, credential: ${result.credential ?? "unknown"})${RESET}`,
+  );
 }
-console.log(
-  `${DIM}\n(${result.turns} turns, $${result.cost.toFixed(4)} of subscription usage, credential: ${result.credential ?? "unknown"})${RESET}`,
-);
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
