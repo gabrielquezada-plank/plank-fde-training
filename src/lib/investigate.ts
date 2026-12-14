@@ -95,7 +95,7 @@ export type InvestigateOptions = {
   model: LanguageModel;
   limits?: AgentLimits;
   on?: AgentEvents;
-  /** The policies to search; read from content/policies when missing. */
+  /** The policies to search; read from content/knowledge/policies when missing. */
   policies?: Policy[];
   braveKey?: string;
 };

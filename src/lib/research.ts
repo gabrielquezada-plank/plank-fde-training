@@ -27,7 +27,7 @@ export type Source = {
 export type ResearchOptions = {
   /** The small model plans; the large model extracts and writes. */
   models: { small: string; large: string };
-  /** Tests pass fakes; the defaults read content/policies and the web. */
+  /** Tests pass fakes; the defaults read content/knowledge/policies and the web. */
   policies?: () => Promise<Policy[]>;
   braveKey?: string;
   search?: typeof searchWeb;

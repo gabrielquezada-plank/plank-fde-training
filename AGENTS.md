@@ -40,8 +40,8 @@ server that needs a `postgres://` `DATABASE_URL` in `.env.local`, and `mcp/posth
 which reads analytics events and needs `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONAL_KEY`.
 
 **Folder instructions:** `src/app/api/CLAUDE.md` holds the rules for API routes, and
-`content/policies/CLAUDE.md` the rules for policy files. Claude Code loads each one the
-first time a session reads or edits a file in that folder.
+`content/knowledge/CLAUDE.md` the rules for knowledge base documents. Claude Code loads
+each one the first time a session reads or edits a file in that folder.
 
 **Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-52), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
