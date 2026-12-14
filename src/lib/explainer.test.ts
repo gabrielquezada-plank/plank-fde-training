@@ -10,6 +10,7 @@ import {
   agentText,
   foreground,
   guardrail,
+  INPUT_SHOWN,
   KNOWLEDGE_SERVER,
   KNOWLEDGE_TOOLS,
   knowledgeServer,
@@ -200,12 +201,14 @@ describe("record", () => {
         agent: "orchestrator",
         tool: "Agent",
         to: "researcher",
+        input: '{"subagent_type":"researcher"}',
       },
       {
         time: 1001,
         event: "call",
         agent: "researcher",
         tool: "mcp__knowledge__search_knowledge_base",
+        input: '{"query":"refund"}',
       },
       {
         time: 1002,
@@ -213,9 +216,20 @@ describe("record", () => {
         agent: "orchestrator",
         tool: "Agent",
         to: "researcher",
+        characters: SOURCED.length,
       },
     ]);
     expect(seen).toEqual(trace);
+  });
+
+  it("cuts a long input to INPUT_SHOWN characters", async () => {
+    const trace: TraceEntry[] = [];
+    await run(
+      recorder(trace),
+      pre("Agent", { subagent_type: "writer", prompt: "x".repeat(500) }),
+    );
+    expect(trace[0].input).toHaveLength(INPUT_SHOWN + 1);
+    expect(trace[0].input?.endsWith("…")).toBe(true);
   });
 });
 

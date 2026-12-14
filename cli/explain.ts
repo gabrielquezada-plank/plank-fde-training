@@ -23,33 +23,42 @@ if (!question) {
 }
 
 const start = Date.now();
-const seconds = (time: number) => `${((time - start) / 1000).toFixed(1)}s`;
+const dim = (text: string) => console.log(`${DIM}${text}${RESET}`);
 
-/** One line per trace entry: handoffs to subagents and their tool calls. */
-function line(entry: TraceEntry): string {
-  const at = seconds(entry.time).padStart(6);
-  if (entry.to) {
-    return entry.event === "call"
-      ? `${at}  ${entry.agent} → ${entry.to}`
-      : `${at}  ${entry.to} → ${entry.agent}`;
+// A subagent's own tool calls are counted, then shown as one line when the
+// orchestrator gets its answer, so the handoffs stay readable.
+let omitted = 0;
+
+/** Prints one trace entry: the orchestrator's handoffs and their results. */
+function show(entry: TraceEntry) {
+  if (entry.agent !== "orchestrator") {
+    if (entry.event === "call") omitted++;
+    return;
   }
-  return entry.event === "call"
-    ? `${at}    ${entry.agent} · ${entry.tool.replace(/^mcp__knowledge__/, "")}`
-    : "";
+  const at = `${((entry.time - start) / 1000).toFixed(1)}s`;
+  const target = entry.to ? `agent:${entry.to}` : entry.tool;
+  if (entry.event === "call") {
+    dim(`${at} orchestrator call ${target} ${entry.input ?? ""}`);
+    return;
+  }
+  if (omitted) {
+    dim(`   … ${omitted} ${entry.to ?? "subagent"} tool calls omitted`);
+    omitted = 0;
+  }
+  const size =
+    entry.characters === undefined ? "" : ` ${entry.characters} characters`;
+  dim(`${at} orchestrator result ${target}${size}`);
 }
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
-  console.log(
-    `${DIM}Explaining on ${values.model} (Claude Code login)…${RESET}`,
-  );
+  dim(`$ pnpm explain ${JSON.stringify(question)}  (${values.model})`);
+  console.log();
   const result = await explain(
     question,
     {
-      trace: (entry) => {
-        const text = line(entry);
-        if (text) console.log(`${DIM}${text}${RESET}`);
-      },
+      trace: show,
+      text: (text) => dim(`· ${text.trim()}`),
     },
     undefined,
     values.model,
@@ -65,8 +74,9 @@ async function main() {
     console.log();
     console.log(result.reply);
   }
-  console.log(
-    `${DIM}\n(${result.turns} turns, $${result.cost.toFixed(4)} of subscription usage, credential: ${result.credential ?? "unknown"})${RESET}`,
+  console.log();
+  dim(
+    `${result.trace.length} traced events, ${result.turns} turns, $${result.cost.toFixed(4)} (credential: ${result.credential ?? "unknown"})`,
   );
 }
 
