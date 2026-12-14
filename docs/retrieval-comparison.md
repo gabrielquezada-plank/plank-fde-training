@@ -80,3 +80,35 @@ when that answer can't cite a section for every part of the question, as in ques
 and 7, where top-5 said so in its own words. On this run, that would send 3 of 10 questions to
 the agent: about 59,000 tokens in all, against 140,000 for the agent on every question. It
 would also score 10/10, since top-5 got question 5 right. Not built here.
+
+## Rerun with the analyst (Day 15)
+
+Since Day 15 the agentic column runs the analyst, which delegates to the knowledge specialist
+instead of reading the documents itself, with both on Haiku. One run of
+`pnpm compare:retrieval` cost $0.039:
+
+| #   | Question                                    | Top-5     | Top-5 $ | Analyst   | Tokens | Calls | Analyst $ |
+| --- | ------------------------------------------- | --------- | ------: | --------- | -----: | ----: | --------: |
+| 1   | Refund an agent can approve alone           | right     | $0.0002 | right     | 20,461 |     8 |   $0.0028 |
+| 2   | Days of annual leave                        | right     | $0.0001 | right     | 18,748 |     8 |   $0.0025 |
+| 3   | Daily meal limit on expenses                | right     | $0.0001 | right     | 18,866 |     8 |   $0.0026 |
+| 4   | $250 damaged-order refund: who and how long | **wrong** | $0.0003 | **wrong** | 24,996 |     8 |   $0.0035 |
+| 5   | $3,000 software: who approves, IT's check   | right     | $0.0002 | right     | 52,495 |    14 |   $0.0073 |
+| 6   | Stolen laptop: what IT does, review due     | **wrong** | $0.0003 | right     | 44,685 |    12 |   $0.0065 |
+| 7   | Mistyped passwords before lockout           | **wrong** | $0.0002 | right     | 15,187 |     7 |   $0.0020 |
+| 8   | When salary changes take effect             | right     | $0.0001 | right     | 17,686 |     8 |   $0.0023 |
+| 9   | How long customer chat transcripts are kept | right     | $0.0002 | right     | 35,555 |    11 |   $0.0052 |
+| 10  | Accuracy of a cut-to-size shelf             | right     | $0.0002 | right     | 17,201 |     7 |   $0.0025 |
+
+|           | Correct |    Tokens |    Cost |
+| --------- | ------: | --------: | ------: |
+| Top-5     |    7/10 |     8,697 | $0.0019 |
+| Analyst   |    9/10 |   265,880 | $0.0370 |
+| **Ratio** |         | **30.6×** | **19×** |
+
+The analyst scored the same 9/10 as the single agent, at about twice its tokens (265,880
+against 139,633): each question pays for the analyst's own calls on top of the specialist's,
+and the specialist's answer is read twice, once by the specialist and once by the analyst.
+Its miss is question 4, where it stated the 5 to 7 business days but cited the damaged-item
+FAQ, not `faq/refund-timing#how-long-a-refund-takes`. Delegation earns its cost when a
+question needs both the documents and the web, which this comparison doesn't ask.

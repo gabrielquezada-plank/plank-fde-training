@@ -1,5 +1,5 @@
 // pnpm compare:retrieval: answers 10 questions twice, from the 5 best chunks
-// in one call and with the investigation agent, on Haiku with the API key,
+// in one call and with the analyst and its specialists, on Haiku with the API key,
 // and prints each pair graded with its tokens, then the totals. It spends
 // money: run it once, with a go.
 
@@ -17,7 +17,7 @@ const MODEL = "claude-haiku-5-5";
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
   console.log(
-    `Comparing top-5 with the agent on ${MODEL} (API key), find by ${embedder ? "meaning" : "words (no VOYAGE_API_KEY)"}…\n`,
+    `Comparing top-5 with the analyst on ${MODEL} (API key), find by ${embedder ? "meaning" : "words (no VOYAGE_API_KEY)"}…\n`,
   );
   const pairs = await compareRetrieval(chatModel(MODEL), {
     embedder,

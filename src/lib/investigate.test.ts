@@ -6,6 +6,8 @@ import {
   analystTools,
   browseSite,
   investigate,
+  formatCost,
+  formatEntry,
   webPrompt,
   webSpecialistTools,
   type Entry,
@@ -282,6 +284,66 @@ describe("investigate", () => {
     expect(shape(result.log).at(-1)).toBe("analyst done (steps)");
   });
 
+  it("end to end: a limit cuts the analyst off after a specialist's work, keeping its findings, log and bill", async () => {
+    const analyst = scriptedModel([
+      {
+        text: "I'll ask the knowledge base first.",
+        calls: [
+          {
+            name: "ask_knowledge_base",
+            input: { question: "What refund can an agent approve?" },
+          },
+        ],
+      },
+      { calls: [{ name: "ask_web", input: { question: "Anything else?" } }] },
+    ]);
+    const knowledge = scriptedModel([
+      { calls: [{ name: "save_finding", input: FINDING }] },
+      { text: `Up to $200 per order (${SOURCE}).` },
+    ]);
+
+    const result = await investigate(
+      QUESTION,
+      { analyst, specialist: knowledge },
+      { braveKey: "", limits: { steps: 1 } },
+    );
+
+    expect(result).toMatchObject({
+      complete: false,
+      stopped: "steps",
+      findings: [FINDING],
+    });
+    expect(result.report).toContain(`1. ${FINDING.text} (source: ${SOURCE})`);
+    expect(shape(result.log)).toEqual([
+      "analyst thought",
+      "knowledge save_finding",
+      "knowledge thought",
+      "knowledge done (answered)",
+      "analyst ask_knowledge_base",
+      "analyst done (steps)",
+    ]);
+    expect(result.cost.analyst).toBeGreaterThan(0);
+    expect(result.cost.knowledge).toBeGreaterThan(0);
+    expect(result.total).toBeCloseTo(
+      result.cost.analyst + result.cost.knowledge,
+    );
+  });
+
+  it("stamps each entry with the injected clock", async () => {
+    let t = Date.UTC(2026, 11, 14, 9, 30, 0);
+    const result = await investigate(
+      QUESTION,
+      {
+        analyst: scriptedModel([{ text: "No: the limit is $200 per order." }]),
+        specialist: scriptedModel([{ text: "unused" }]),
+      },
+      { braveKey: "", now: () => (t += 1000) },
+    );
+    const times = result.log.map((e) => e.at);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(times[0]).toBeGreaterThan(Date.UTC(2026, 11, 14, 9, 30, 0));
+  });
+
   it("treats the analyst's text answer without write_report as the report", async () => {
     const result = await investigate(
       QUESTION,
@@ -473,6 +535,77 @@ describe("browse_site's fallback", () => {
     expect(spent).toHaveLength(1);
   });
 
+  it("end to end: the web specialist reads the page's text when the browser gives up, and the report cites it", async () => {
+    const analyst = scriptedModel([
+      {
+        text: "The question names a portal, so I'll ask the web specialist.",
+        calls: [{ name: "ask_web", input: { question: "Is INV-4411 paid?" } }],
+      },
+      {
+        calls: [
+          {
+            name: "write_report",
+            input: {
+              report: `INV-4411 was paid by ACH.\n\nSources: ${PORTAL}`,
+            },
+          },
+        ],
+      },
+    ]);
+    const small = scriptedModel([
+      {
+        calls: [
+          {
+            name: "browse_site",
+            input: { url: PORTAL, task: "Is INV-4411 paid?" },
+          },
+        ],
+      },
+      action({ action: "give_up", reason: "A login wall", why: "no way in" }),
+      {
+        calls: [
+          {
+            name: "save_finding",
+            input: { text: "INV-4411 was paid by ACH.", source: PORTAL },
+          },
+        ],
+      },
+      { text: `INV-4411 was paid by ACH (${PORTAL}).` },
+    ]);
+    const { browser } = fakeBrowser();
+
+    const result = await investigate(
+      "Is INV-4411 paid?",
+      { analyst, specialist: small },
+      { braveKey: "", browser: async () => browser, page },
+    );
+
+    const call = result.log.find(
+      (e) => e.kind === "tool" && e.name === "browse_site",
+    );
+    expect(call).toMatchObject({ failed: false });
+    expect(call?.kind === "tool" && call.result).toMatch(
+      /^The browser could not finish \(gave_up: A login wall\)\. The page's text instead:[\s\S]*INV-4411: paid by ACH\./,
+    );
+    expect(result.findings).toEqual([
+      { text: "INV-4411 was paid by ACH.", source: PORTAL },
+    ]);
+    expect(result.report).toContain(PORTAL);
+    expect(shape(result.log)).toEqual([
+      "analyst thought",
+      "web browse_site",
+      "web save_finding",
+      "web thought",
+      "web done (answered)",
+      "analyst ask_web",
+      "analyst write_report",
+      "analyst done (answered)",
+    ]);
+    // 3 specialist calls and the browser agent's 1 are the web's bill.
+    expect(result.tokens.web).toEqual({ inputTokens: 400, outputTokens: 80 });
+    expect(result.cost.knowledge).toBe(0);
+  });
+
   it("launches the browser again after it throws midway, with both attempts on the web specialist's bill", async () => {
     const analyst = scriptedModel([
       {
@@ -577,6 +710,66 @@ describe("costOf", () => {
     ).toBeCloseTo(0.6);
     expect(costOf("no-such-model", { inputTokens: 1, outputTokens: 1 })).toBe(
       undefined,
+    );
+  });
+});
+
+describe("formatEntry", () => {
+  const at = new Date(2026, 11, 14, 9, 5, 7).getTime();
+
+  it("prints a thought with ·, a tool call with ⚙ and a finish with ✓, each with the clock and agent", () => {
+    expect(
+      formatEntry({
+        at,
+        agent: "analyst",
+        kind: "thought",
+        text: "I'll ask\nthe knowledge base.",
+      }),
+    ).toBe("09:05:07 analyst   · I'll ask the knowledge base.");
+    expect(
+      formatEntry({
+        at,
+        agent: "knowledge",
+        kind: "tool",
+        name: "find",
+        input: { query: "refund" },
+        result: "…",
+        failed: false,
+      }),
+    ).toBe('09:05:07 knowledge ⚙ find {"query":"refund"}');
+    expect(
+      formatEntry({
+        at,
+        agent: "web",
+        kind: "tool",
+        name: "read_url",
+        input: { url: "http://10.0.0.1/" },
+        result: "Refusing 10.0.0.1",
+        failed: true,
+      }),
+    ).toBe(
+      '09:05:07 web       ⚙ read_url {"url":"http://10.0.0.1/"} → error: Refusing 10.0.0.1',
+    );
+    expect(
+      formatEntry({
+        at,
+        agent: "web",
+        kind: "done",
+        outcome: "answered",
+        steps: 3,
+        dollars: 0.0012,
+      }),
+    ).toBe("09:05:07 web       ✓ answered, 3 steps, $0.0012");
+  });
+
+  it("prints the cost by agent and in all", () => {
+    expect(
+      formatCost({
+        cost: { analyst: 0.002, knowledge: 0.001, web: 0.0005 },
+        total: 0.0035,
+      }),
+    ).toBe(
+      "Cost: analyst $0.0020 · knowledge $0.0010 · web $0.0005 · total $0.0035",
     );
   });
 });
