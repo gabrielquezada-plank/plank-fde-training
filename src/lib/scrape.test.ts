@@ -308,4 +308,18 @@ describe("the page cache", () => {
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(second.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
   });
+
+  it("follows a cached page's next link to the pages after it", async () => {
+    const cache = new Map();
+    const model = pageModel();
+    await scrape(BASE, Supplier, model, { ...web(), cache });
+    const result = await scrape(BASE, Supplier, model, {
+      ...web(),
+      cache,
+      pages: 2,
+    });
+    expect(result.items.map((s) => s.name)).toEqual(["Oak & Co", "Birch Ltd"]);
+    // Only page 2 was new.
+    expect(model.doGenerateCalls).toHaveLength(2);
+  });
 });

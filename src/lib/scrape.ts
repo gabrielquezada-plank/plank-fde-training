@@ -102,8 +102,11 @@ export type ScrapeOptions<T = unknown> = WebOptions & {
    * or sent to the model again, and every page read is added to it, so
    * callers that read the same pages more than once pay once.
    */
-  cache?: Map<string, T[]>;
+  cache?: Map<string, CachedPage<T>>;
 };
+
+/** A page's records and the next link it had, as the cache keeps them. */
+export type CachedPage<T> = { items: T[]; next?: string };
 
 /** Waits between pages; 1 second unless the caller says otherwise. */
 export const PAGE_DELAY = 1_000;
@@ -185,37 +188,40 @@ export async function scrape<Item extends z.ZodType>(
   let next: string | undefined = url;
   let fetched = 0;
   while (next && read.length < pages && items.length < limit) {
-    const cached = cache?.get(next);
+    const cached: CachedPage<z.infer<Item>> | undefined = cache?.get(next);
+    let found: z.infer<Item>[];
+    let candidate: string | undefined;
     if (cached) {
-      // Read before: no fetch and no model call. A cached page has no next
-      // link to follow, so the run ends here.
+      // Read before: no fetch, no wait and no model call.
       read.push(next);
-      items.push(...cached);
-      break;
+      found = cached.items;
+      candidate = cached.next;
+    } else {
+      if (fetched > 0 && delay > 0) await sleep(delay);
+      const page = await fetchPage(next, web);
+      fetched++;
+      read.push(page.url);
+      const { title } = extractText(page.html, chars);
+      const { text } = extractText(recordsHtml(page.html), chars);
+      const result = await generateText({
+        model,
+        system: SCRAPE_PROMPT,
+        prompt: `${page.url}\n${title ? `Title: ${title}\n` : ""}\n${text}`,
+        output: Output.object({ schema }),
+        maxOutputTokens,
+      });
+      usage.inputTokens += result.usage.inputTokens ?? 0;
+      usage.outputTokens += result.usage.outputTokens ?? 0;
+      // Output.object validated it already; parsing again keeps the
+      // guarantee in this file, whatever the SDK does.
+      found = schema.parse(result.output).items;
+      candidate = nextLink(page.html, page.url);
+      const entry = { items: found, next: candidate };
+      cache?.set(next, entry);
+      if (page.url !== next) cache?.set(page.url, entry);
     }
-    if (fetched > 0 && delay > 0) await sleep(delay);
-    const page = await fetchPage(next, web);
-    fetched++;
-    read.push(page.url);
-    const { title } = extractText(page.html, chars);
-    const { text } = extractText(recordsHtml(page.html), chars);
-    const result = await generateText({
-      model,
-      system: SCRAPE_PROMPT,
-      prompt: `${page.url}\n${title ? `Title: ${title}\n` : ""}\n${text}`,
-      output: Output.object({ schema }),
-      maxOutputTokens,
-    });
-    usage.inputTokens += result.usage.inputTokens ?? 0;
-    usage.outputTokens += result.usage.outputTokens ?? 0;
-    // Output.object validated it already; parsing again keeps the guarantee
-    // in this file, whatever the SDK does.
-    const found = schema.parse(result.output).items;
     items.push(...found);
-    cache?.set(next, found);
-    if (page.url !== next) cache?.set(page.url, found);
 
-    const candidate = nextLink(page.html, page.url);
     // Stop at a next link that leads back to a page already read.
     next = candidate && !read.includes(candidate) ? candidate : undefined;
   }
