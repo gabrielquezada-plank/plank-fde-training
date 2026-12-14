@@ -6,11 +6,13 @@ import {
   analystTools,
   browseSite,
   investigate,
+  webPrompt,
   webSpecialistTools,
   type Entry,
   type Run,
 } from "@/lib/investigate";
 import { searchPolicies } from "@/lib/policies";
+import { costOf } from "@/lib/providers";
 
 type Call = { name: string; input: unknown };
 
@@ -402,5 +404,179 @@ describe("the tools", () => {
     expect(spent).toHaveLength(1);
     expect(spent[0][0]).toBe("web");
     expect(spent[0][1]).toBeGreaterThan(0);
+  });
+});
+
+describe("browse_site's fallback", () => {
+  const PORTAL = "https://portal.example/invoices";
+  const PAGE =
+    "<html><head><title>Invoices</title></head><body><p>INV-4411: paid by ACH.</p></body></html>";
+  /** readPage's network, faked: a public address and one page. */
+  const page = {
+    lookup: async () => ["93.184.215.14"],
+    fetch: (async () =>
+      new Response(PAGE, {
+        headers: { "content-type": "text/html" },
+      })) as unknown as typeof globalThis.fetch,
+  };
+  const action = (next: object) => ({ text: JSON.stringify({ next }) });
+
+  /** A browser that records what it was told to do; screenshot can throw. */
+  function fakeBrowser(throwOnShot?: number) {
+    const calls: string[] = [];
+    let shots = 0;
+    const browser: Browser = {
+      goto: async (url) => void calls.push(`goto ${url}`),
+      screenshot: async () => {
+        if (++shots === throwOnShot) throw new Error("Target crashed");
+        return Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+      },
+      click: async (x, y) => void calls.push(`click ${x},${y}`),
+      type: async (text) => void calls.push(`type ${text}`),
+      press: async (key) => void calls.push(`press ${key}`),
+      scroll: async () => void calls.push("scroll"),
+      wait: async () => void calls.push("wait"),
+      url: () => PORTAL,
+      close: async () => void calls.push("close"),
+    };
+    return { browser, calls };
+  }
+
+  it("returns the page's text when the agent gives up, without a retry", async () => {
+    const { browser, calls } = fakeBrowser();
+    const model = scriptedModel([
+      action({
+        action: "give_up",
+        reason: "The page asks for a login",
+        why: "no way in",
+      }),
+    ]);
+    const { run, spent } = testRun(model);
+    let launches = 0;
+    const tool = browseSite(
+      run,
+      async () => {
+        launches++;
+        return browser;
+      },
+      page,
+    );
+
+    const result = await tool.run({ url: PORTAL, task: "Find INV-4411" });
+
+    expect(result).toMatch(
+      /^The browser could not finish \(gave_up: The page asks for a login\)\. The page's text instead:/,
+    );
+    expect(result).toContain("INV-4411: paid by ACH.");
+    expect(calls).toEqual([`goto ${PORTAL}`, "close"]);
+    expect(launches).toBe(1);
+    expect(spent).toHaveLength(1);
+  });
+
+  it("launches the browser again after it throws midway, with both attempts on the web specialist's bill", async () => {
+    const analyst = scriptedModel([
+      {
+        calls: [{ name: "ask_web", input: { question: "Is INV-4411 paid?" } }],
+      },
+      { calls: [{ name: "write_report", input: { report: "Paid." } }] },
+    ]);
+    // One small model for the web specialist and its browser agent, in the
+    // order they call it.
+    const small = scriptedModel([
+      {
+        calls: [
+          {
+            name: "browse_site",
+            input: { url: PORTAL, task: "Is INV-4411 paid?" },
+          },
+        ],
+      },
+      action({ action: "click", x: 400, y: 106, why: "focus the field" }),
+      action({ action: "done", result: "Paid on 2026-09-10.", why: "shown" }),
+      { text: "INV-4411 was paid on 2026-09-10." },
+    ]);
+    const first = fakeBrowser(2); // dies on its second screenshot
+    const second = fakeBrowser();
+    const browsers = [first.browser, second.browser];
+    let launches = 0;
+
+    const result = await investigate(
+      "Is INV-4411 paid?",
+      { analyst, specialist: small },
+      { braveKey: "", browser: async () => browsers[launches++], page },
+    );
+
+    expect(launches).toBe(2);
+    expect(first.calls).toEqual([`goto ${PORTAL}`, "click 400,106", "close"]);
+    expect(second.calls).toEqual([`goto ${PORTAL}`, "close"]);
+    const call = result.log.find(
+      (e) => e.kind === "tool" && e.name === "browse_site",
+    );
+    expect(call).toMatchObject({
+      failed: false,
+      result: "The browser finished: Paid on 2026-09-10.",
+    });
+    // 4 model calls: the specialist's 2 and 1 per browser attempt.
+    const perCall = costOf("claude-haiku-5-5", {
+      inputTokens: 100,
+      outputTokens: 20,
+    })!;
+    expect(result.cost.web).toBeCloseTo(4 * perCall, 10);
+    expect(result.tokens.web).toEqual({ inputTokens: 400, outputTokens: 80 });
+  });
+
+  it("falls back to the text after the retry throws too, and says why", async () => {
+    const { run } = testRun();
+    let launches = 0;
+    const tool = browseSite(
+      run,
+      async () => {
+        launches++;
+        throw new Error("Chrome did not start");
+      },
+      page,
+    );
+
+    const result = await tool.run({ url: PORTAL, task: "Find INV-4411" });
+
+    expect(launches).toBe(2);
+    expect(result).toMatch(
+      /^The browser could not finish \(failed: Chrome did not start\)\. The page's text instead:/,
+    );
+  });
+
+  it("says so when the text fallback fails too, instead of throwing", async () => {
+    const { run } = testRun(
+      scriptedModel([action({ action: "give_up", reason: "stuck", why: "x" })]),
+    );
+    const tool = browseSite(run, async () => fakeBrowser().browser, {
+      lookup: async () => ["10.0.0.7"],
+    });
+
+    const result = await tool.run({ url: PORTAL, task: "Find INV-4411" });
+
+    expect(result).toMatch(
+      /^The browser could not finish \(gave_up: stuck\)\. Reading the page as text failed too: /,
+    );
+  });
+
+  it("tells the web specialist to search for another page only when it can search", () => {
+    expect(webPrompt(true)).toContain("find another page");
+    expect(webPrompt(false)).not.toContain("web_search");
+  });
+});
+
+describe("costOf", () => {
+  it("prices tokens at the model's published rates", () => {
+    // Haiku: $0.10 per million in, $0.50 per million out.
+    expect(
+      costOf("claude-haiku-5-5", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+      }),
+    ).toBeCloseTo(0.6);
+    expect(costOf("no-such-model", { inputTokens: 1, outputTokens: 1 })).toBe(
+      undefined,
+    );
   });
 });

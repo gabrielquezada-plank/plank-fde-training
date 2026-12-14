@@ -179,3 +179,15 @@ export function priceOf(modelId: string): Model["price"] {
     .flatMap((provider) => provider().models)
     .find((model) => model.id === modelId && model.price)?.price;
 }
+
+/**
+ * What tokens cost in dollars at a model's published price, or undefined
+ * when the model has none.
+ */
+export function costOf(modelId: string, usage: Usage): number | undefined {
+  const price = priceOf(modelId);
+  return price
+    ? (usage.inputTokens * price.input + usage.outputTokens * price.output) /
+        1_000_000
+    : undefined;
+}

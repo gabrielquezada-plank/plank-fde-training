@@ -2,7 +2,7 @@ import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 
 import { VIEWPORT, type Browser } from "@/lib/browser-agent";
-import { priceOf } from "@/lib/providers";
+import { costOf, type Usage } from "@/lib/providers";
 
 /**
  * The screenshot loop: for systems with no API and no clean HTML, the agent
@@ -97,8 +97,15 @@ export type BrowseResult = {
 
 export type BrowseOptions = {
   maxSteps?: number;
-  /** Called with each step as it happens, for a terminal. */
-  on?: (step: Step, index: number) => void;
+  on?: {
+    /** Each step as it happens, for a terminal. */
+    step?(step: Step, index: number): void;
+    /**
+     * Each model call's tokens as soon as it returns, so a caller can bill a
+     * run that fails midway for the calls it made.
+     */
+    spend?(usage: Usage): void;
+  };
 };
 
 const describeAction = (a: Action): string => {
@@ -181,7 +188,7 @@ export async function browse(
   const usage = { inputTokens: 0, outputTokens: 0 };
   const record = (step: Step) => {
     steps.push(step);
-    on?.(step, steps.length - 1);
+    on?.step?.(step, steps.length - 1);
   };
 
   const opened = await run(browser, {
@@ -217,8 +224,13 @@ export async function browse(
       output: Output.object({ schema: z.object({ next: Action }) }),
       maxOutputTokens: 500,
     });
-    usage.inputTokens += result.usage.inputTokens ?? 0;
-    usage.outputTokens += result.usage.outputTokens ?? 0;
+    const spent = {
+      inputTokens: result.usage.inputTokens ?? 0,
+      outputTokens: result.usage.outputTokens ?? 0,
+    };
+    usage.inputTokens += spent.inputTokens;
+    usage.outputTokens += spent.outputTokens;
+    on?.spend?.(spent);
     const action = Action.parse(result.output.next);
 
     if (action.action === "done") {
@@ -237,16 +249,6 @@ export async function browse(
 
   function finish(final: Outcome): BrowseResult {
     const modelId = typeof model === "string" ? model : model.modelId;
-    const price = priceOf(modelId);
-    return {
-      outcome: final,
-      steps,
-      usage,
-      cost: price
-        ? (usage.inputTokens * price.input +
-            usage.outputTokens * price.output) /
-          1_000_000
-        : undefined,
-    };
+    return { outcome: final, steps, usage, cost: costOf(modelId, usage) };
   }
 }

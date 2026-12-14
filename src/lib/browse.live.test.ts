@@ -25,7 +25,7 @@ describe.runIf(LIVE_PROVIDER === "anthropic" && findBrowser())(
           browser,
           {
             maxSteps: 10,
-            on: (step, i) => console.log(formatStep(step, i)),
+            on: { step: (step, i) => console.log(formatStep(step, i)) },
           },
         );
         console.log(
