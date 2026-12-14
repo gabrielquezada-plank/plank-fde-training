@@ -144,7 +144,11 @@ const agent = new Agent({
   },
 });
 
-const guardedFetch: typeof globalThis.fetch = (input, init) =>
+/**
+ * fetch over a connection that checks every address it connects to, so a
+ * name that turns private after an earlier check (DNS rebinding) is refused.
+ */
+export const guardedFetch: typeof globalThis.fetch = (input, init) =>
   undiciFetch(input as string | URL, {
     ...(init as object),
     dispatcher: agent,

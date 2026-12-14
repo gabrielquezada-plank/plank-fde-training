@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { bounds } from "@/lib/browser-agent";
+import { bounds, proxyRequest } from "@/lib/browser-agent";
 
 /** A fake DNS: these names are private, everything else is public. */
 const lookup = async (host: string) =>
@@ -81,5 +81,63 @@ describe("bounds", () => {
       throw new Error("ENOTFOUND");
     });
     expect(await allowed("https://nowhere.example/")).toBe(false);
+  });
+});
+
+describe("proxyRequest", () => {
+  it("makes the browser's request with the given fetch and returns the response, unfollowed", async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response("<p>Hi</p>", {
+          status: 200,
+          headers: {
+            "content-type": "text/html",
+            "content-encoding": "gzip",
+            "content-length": "99",
+          },
+        }),
+    );
+    const response = await proxyRequest(
+      {
+        url: "https://cdn.example/page",
+        method: "GET",
+        headers: { accept: "text/html", host: "cdn.example", connection: "x" },
+        body: Buffer.from("ignored on GET"),
+      },
+      fetch,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.toString()).toBe("<p>Hi</p>");
+    // The body is already decoded, so the encoding headers are dropped.
+    expect(response.headers).toEqual({ "content-type": "text/html" });
+
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://cdn.example/page");
+    expect(init).toMatchObject({
+      method: "GET",
+      redirect: "manual",
+      headers: { accept: "text/html" },
+      body: undefined,
+    });
+  });
+
+  it("hands a redirect back to the browser, so its next hop is checked too", async () => {
+    const response = await proxyRequest(
+      { url: "https://cdn.example/old", method: "GET", headers: {} },
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://127.0.0.1/admin" },
+        }),
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("http://127.0.0.1/admin");
+  });
+
+  it("refuses a private address at connect time, with the real guarded fetch", async () => {
+    await expect(
+      proxyRequest({ url: "http://127.0.0.1:9/", method: "GET", headers: {} }),
+    ).rejects.toThrow();
   });
 });

@@ -8,7 +8,7 @@ import {
   type Browser as PlaywrightBrowser,
 } from "playwright-core";
 
-import { assertPublic, defaultLookup } from "@/lib/tools/web";
+import { assertPublic, defaultLookup, guardedFetch } from "@/lib/tools/web";
 
 /**
  * A browser an agent can drive, through a small interface it can call, kept
@@ -111,8 +111,74 @@ export function findBrowser():
   return undefined;
 }
 
+/** A request the browser wants made, and the response to hand it back. */
+export type ProxiedRequest = {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body?: Buffer | null;
+};
+export type ProxiedResponse = {
+  status: number;
+  headers: Record<string, string>;
+  body: Buffer;
+};
+
+/** Headers that describe the connection, not the content, and don't pass. */
+const HOP_HEADERS = new Set([
+  "connection",
+  "content-encoding",
+  "content-length",
+  "keep-alive",
+  "transfer-encoding",
+  "host",
+]);
+
+/**
+ * Makes one of the browser's requests with WorkBot's guarded fetch instead
+ * of Chromium's own network, so the address actually connected to is
+ * checked, not one looked up earlier: a host that answers a public address
+ * to the check and a private one at connect time (DNS rebinding) is refused.
+ * Redirects come back to the browser unfollowed, so each hop passes the
+ * route again.
+ */
+export async function proxyRequest(
+  request: ProxiedRequest,
+  fetch: typeof globalThis.fetch = guardedFetch,
+): Promise<ProxiedResponse> {
+  const headers = Object.fromEntries(
+    Object.entries(request.headers).filter(
+      ([name]) => !HOP_HEADERS.has(name.toLowerCase()),
+    ),
+  );
+  const response = await fetch(request.url, {
+    method: request.method,
+    headers,
+    body:
+      request.method === "GET" || request.method === "HEAD"
+        ? undefined
+        : request.body
+          ? new Uint8Array(request.body)
+          : undefined,
+    redirect: "manual",
+  });
+  const out: Record<string, string> = {};
+  // fetch has already decoded the body, so the encoding headers no longer
+  // describe it.
+  response.headers.forEach((value, name) => {
+    if (!HOP_HEADERS.has(name.toLowerCase())) out[name] = value;
+  });
+  return {
+    status: response.status,
+    headers: out,
+    body: Buffer.from(await response.arrayBuffer()),
+  };
+}
+
 export type ChromeOptions = {
   lookup?: (hostname: string) => Promise<string[]>;
+  /** The fetch that makes requests outside the start site; tests pass a fake. */
+  fetch?: typeof globalThis.fetch;
   /** Called with each request the bounds block. */
   onBlocked?: (url: string) => void;
 };
@@ -136,6 +202,7 @@ export async function chromeBrowser(
     );
   }
   const allowed = bounds(start, options.lookup);
+  const home = new URL(start).origin;
   const blocked = new Set<string>();
 
   const browser: PlaywrightBrowser = await chromium.launch({
@@ -148,12 +215,39 @@ export async function chromeBrowser(
       viewport: VIEWPORT,
       serviceWorkers: "block",
     });
-    await context.route("**/*", async (route) => {
-      const url = route.request().url();
-      if (await allowed(url)) return route.continue();
+    const block = (url: string) => {
       blocked.add(url);
       options.onBlocked?.(url);
-      return route.abort("blockedbyclient");
+    };
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = request.url();
+      if (!(await allowed(url))) {
+        block(url);
+        return route.abort("blockedbyclient");
+      }
+      const target = new URL(url);
+      const outside =
+        (target.protocol === "http:" || target.protocol === "https:") &&
+        target.origin !== home;
+      // The start site is trusted and keeps Chromium's own network, cookies
+      // and all; everything else goes through the guarded fetch.
+      if (!outside) return route.continue();
+      try {
+        const response = await proxyRequest(
+          {
+            url,
+            method: request.method(),
+            headers: await request.allHeaders(),
+            body: request.postDataBuffer(),
+          },
+          options.fetch,
+        );
+        return route.fulfill(response);
+      } catch {
+        block(url);
+        return route.abort("blockedbyclient");
+      }
     });
     const watch = (p: Page) => {
       p.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
