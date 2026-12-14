@@ -1,38 +1,11 @@
 import { z } from "zod";
 
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
+import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
+import { tool, type Tool } from "@/lib/tool";
 import { calculate } from "@/lib/tools/calculator";
 import { saveNote } from "@/lib/tools/notes";
 import { readPage, searchWeb } from "@/lib/tools/web";
-
-/**
- * A tool the model can call: its name, a description that tells the model when
- * to call it, the schema of its input, and the code that runs it. The provider
- * maps the schema into its API's format, and the tool loop parses the input
- * with it before any tool runs.
- */
-export type Tool = {
-  name: string;
-  description: string;
-  /** An object schema: the Agent SDK's tool() takes its .shape. */
-  input: z.ZodObject;
-  run(input: unknown): Promise<string>;
-};
-
-/** Defines a tool, typing run's input from the schema. */
-export function tool<Schema extends z.ZodObject>(definition: {
-  name: string;
-  description: string;
-  input: Schema;
-  run(input: z.infer<Schema>): Promise<string> | string;
-}): Tool {
-  return {
-    name: definition.name,
-    description: definition.description,
-    input: definition.input,
-    run: async (input) => definition.run(input as z.infer<Schema>),
-  };
-}
 
 export const calculator = tool({
   name: "calculator",
@@ -133,12 +106,26 @@ export async function runTool(
   }
 }
 
-/** The tools the model may call. web_search needs BRAVE_SEARCH_KEY. */
-export function registry(braveKey = BRAVE_SEARCH_KEY): Tool[] {
+/**
+ * The employees' tools, for the terminal and the agents: the knowledge tools
+ * over every section, the calculator, page reading, notes, and web search
+ * when BRAVE_SEARCH_KEY is set.
+ */
+export function employeeTools(braveKey = BRAVE_SEARCH_KEY): Tool[] {
   return [
+    ...knowledgeTools(),
     calculator,
     readUrl,
     saveNoteTool,
     ...(braveKey ? [webSearch(braveKey)] : []),
   ];
+}
+
+/**
+ * The customers' tools, for the public web chat: the knowledge tools over the
+ * customer sections only, the calculator and page reading. No notes and no
+ * web search: the public chat gets the least it needs.
+ */
+export function customerTools(): Tool[] {
+  return [...knowledgeTools(customerSections), calculator, readUrl];
 }

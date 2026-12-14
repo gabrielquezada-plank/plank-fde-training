@@ -13,14 +13,11 @@ import {
   type Run,
   type TraceEntry,
 } from "@/lib/explainer";
-import type { Policy } from "@/lib/policies";
 
-const POLICIES = [
-  { slug: "customer-refunds", title: "Customer refunds" },
-] as Policy[];
+const SECTIONS = ["policies"] as const;
 
 const FACTS =
-  "- Support agents can approve refunds up to $200 per order. [customer-refunds]\n- Larger refunds need the support lead. [customer-refunds]";
+  "- Support agents can approve refunds up to $200 per order. [policies/customer-refunds#what-agents-can-approve]\n- Larger refunds need the support lead. [policies/customer-refunds]";
 const DRAFT =
   "Hi! Our support team can refund up to $200 per order on its own; the rest needs the support lead's approval, which we've asked for.";
 
@@ -113,7 +110,7 @@ describe("explain", () => {
       { trace: (e) => traced.push(e), text: (t) => said.push(t) },
       run,
       undefined,
-      POLICIES,
+      SECTIONS,
     );
 
     expect(result).toMatchObject({
@@ -160,7 +157,7 @@ describe("explain", () => {
       },
     );
 
-    const result = await explain("Why $200?", {}, run, undefined, POLICIES);
+    const result = await explain("Why $200?", {}, run, undefined, SECTIONS);
 
     expect(result.approved).toBe(false);
     expect(result.reply).toBe(`${DRAFT}\n\n1. Name the support lead.`);
@@ -178,7 +175,7 @@ describe("explain", () => {
       errors: [],
     });
 
-    const result = await explain("Why $200?", {}, run, undefined, POLICIES);
+    const result = await explain("Why $200?", {}, run, undefined, SECTIONS);
 
     expect(result).toMatchObject({
       approved: false,
@@ -191,7 +188,7 @@ describe("explain", () => {
 
   it("throws when the run ends without a result", async () => {
     const run: Run = async function* () {};
-    await expect(explain("Why?", {}, run, undefined, POLICIES)).rejects.toThrow(
+    await expect(explain("Why?", {}, run, undefined, SECTIONS)).rejects.toThrow(
       "without a result",
     );
   });
@@ -203,7 +200,7 @@ describe("explain", () => {
       num_turns: 1,
       result: "APPROVED\n\nHi.",
     });
-    await explain("Why?", {}, run, "claude-haiku-5-5", POLICIES);
+    await explain("Why?", {}, run, "claude-haiku-5-5", SECTIONS);
 
     const options = seen.options!;
     expect(options.model).toBe("claude-haiku-5-5");

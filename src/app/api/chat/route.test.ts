@@ -134,16 +134,22 @@ describe("POST /api/chat", () => {
     );
   });
 
-  it("sends the system prompt and the tools to the model", async () => {
+  it("sends the system prompt and the customer tools to the model", async () => {
     const scripted = scriptedModel();
     model.current = scripted;
     await (await post({ id: "chat-1", messages: [question] })).text();
 
     const call = scripted.doStreamCalls[0];
     expect(call.prompt[0]).toMatchObject({ role: "system" });
-    expect(call.tools?.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["calculator", "read_url", "save_note"]),
-    );
+    // The public chat gets the customer tools: no notes, no web search.
+    expect(call.tools?.map((t) => t.name)).toEqual([
+      "find",
+      "ls",
+      "cat",
+      "grep",
+      "calculator",
+      "read_url",
+    ]);
   });
 
   it("allows 60 seconds, so a long tool loop is not cut off", () => {

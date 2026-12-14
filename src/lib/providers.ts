@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { claudeCli } from "@/lib/claude-cli";
 import { ANTHROPIC_API_KEY } from "@/lib/env";
-import { runTool, type Tool, type ToolCall } from "@/lib/tools";
+import { type Tool } from "@/lib/tool";
+import { runTool, type ToolCall } from "@/lib/tools";
 
 /** A model and its published price per million tokens, if it has one. */
 export type Model = {

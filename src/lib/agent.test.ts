@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { runAgent } from "@/lib/agent";
 import { priceOf } from "@/lib/providers";
-import { tool, type ToolCall } from "@/lib/tools";
+import { tool } from "@/lib/tool";
+import { type ToolCall } from "@/lib/tools";
 
 type Step =
   | { text: string }

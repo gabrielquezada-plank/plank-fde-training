@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { MAX_ROUNDS, anthropic } from "@/lib/providers";
-import { calculator, tool, type ToolCall } from "@/lib/tools";
+import { tool } from "@/lib/tool";
+import { calculator, type ToolCall } from "@/lib/tools";
 
 /** A recorded reply: text and tool_use blocks, how it stopped, and its usage. */
 type Reply = {

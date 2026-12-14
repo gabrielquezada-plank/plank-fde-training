@@ -23,7 +23,7 @@ describe("investigate live", () => {
       expect(result.complete).toBe(true);
       expect(result.report).toContain("$200");
       expect(result.findings.map((f) => f.source).join(" ")).toContain(
-        "customer-refunds",
+        "policies/customer-refunds",
       );
     },
   );
