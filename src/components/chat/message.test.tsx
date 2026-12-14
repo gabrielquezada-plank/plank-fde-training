@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { Message } from "@/components/chat/message";
+import { inputLine } from "@/components/chat/tool-call";
 
 const calculator = (part: object) => ({
   type: "tool-calculator",
@@ -78,6 +79,39 @@ describe("Message", () => {
     );
   });
 
+  it("shows where a finished tool looked in its collapsed summary", () => {
+    const markup = renderToStaticMarkup(
+      <Message
+        message={assistant(
+          {
+            type: "tool-cat",
+            toolCallId: "call-2",
+            state: "output-available",
+            input: {
+              path: "policies/customer-refunds#what-agents-can-approve",
+            },
+            output: "Customer refunds",
+          },
+          {
+            type: "tool-grep",
+            toolCallId: "call-3",
+            state: "output-available",
+            input: { pattern: "damage", path: "faq" },
+            output: "faq/damaged-item#introduction:1: ...",
+          },
+        )}
+      />,
+    );
+
+    const summaries = [
+      ...markup.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g),
+    ].map((m) => m[1]);
+    expect(summaries[0]).toContain(
+      "policies/customer-refunds#what-agents-can-approve",
+    );
+    expect(summaries[1]).toContain("damage faq");
+  });
+
   it("shows a failed tool call with its error", () => {
     const markup = renderToStaticMarkup(
       <Message
@@ -92,5 +126,15 @@ describe("Message", () => {
 
     expect(markup).toContain("Failed");
     expect(markup).toContain("Cannot divide by zero.");
+  });
+});
+
+describe("inputLine", () => {
+  it("joins an input's text and number values, skipping empty ones", () => {
+    expect(inputLine({ query: "refund limit" })).toBe("refund limit");
+    expect(inputLine({ pattern: "\\$200", path: "" })).toBe("\\$200");
+    expect(inputLine({ path: "" })).toBe("");
+    expect(inputLine({ expression: "2 + 2", nested: { a: 1 } })).toBe("2 + 2");
+    expect(inputLine(undefined)).toBe("");
   });
 });
