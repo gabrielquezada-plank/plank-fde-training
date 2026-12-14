@@ -9,6 +9,12 @@ export const MAX_BYTES = 512 * 1024;
 export const MAX_CHARS = 8_000;
 const MAX_REDIRECTS = 5;
 
+/**
+ * Who WorkBot says it is when it fetches a page, as a polite crawler does.
+ * Generic on purpose: no person's name or address.
+ */
+export const USER_AGENT = "WorkBot/1.0 (course project)";
+
 export type WebOptions = {
   fetch?: typeof globalThis.fetch;
   /** Resolves a host name to its addresses; tests pass a fake. */
@@ -43,7 +49,10 @@ export async function fetchPage(
     await assertPublic(url, lookup);
     const response = await fetch(url, {
       redirect: "manual",
-      headers: { accept: "text/html, text/plain;q=0.9, */*;q=0.1" },
+      headers: {
+        accept: "text/html, text/plain;q=0.9, */*;q=0.1",
+        "user-agent": USER_AGENT,
+      },
     });
     const location = response.headers.get("location");
     if (response.status >= 300 && response.status < 400 && location) {
