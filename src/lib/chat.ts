@@ -3,7 +3,8 @@ import { tool as sdkTool, type LanguageModel, type ToolSet } from "ai";
 
 import { ANTHROPIC_API_KEY, CHAT_MODEL } from "@/lib/env";
 import { anthropic } from "@/lib/providers";
-import { registry, type Tool } from "@/lib/tools";
+import { type Tool } from "@/lib/tool";
+import { customerTools } from "@/lib/tools";
 
 /**
  * The web chat's model: CHAT_MODEL if set, otherwise the default model (the
@@ -32,5 +33,8 @@ export function toChatTools(tools: Tool[]): ToolSet {
   );
 }
 
-/** The Day 7 registry, shared with the terminal. */
-export const chatTools = toChatTools(registry());
+/**
+ * The public web chat's tools: the customer set, which reads only the
+ * customer sections of the knowledge base, with no notes or web search.
+ */
+export const chatTools = toChatTools(customerTools());

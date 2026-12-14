@@ -2,7 +2,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
 import { investigate, investigationTools } from "@/lib/investigate";
-import { readPolicies, searchPolicies } from "@/lib/policies";
+import { searchPolicies } from "@/lib/policies";
 
 type Call = { name: string; input: unknown };
 
@@ -87,12 +87,13 @@ describe("searchPolicies", () => {
 
 describe("investigationTools", () => {
   it("adds web search and page reading only with a search key", async () => {
-    const policies = await readPolicies();
     const names = (key?: string) =>
-      investigationTools([], policies, key).map((t) => t.name);
+      investigationTools([], key).map((t) => t.name);
     expect(names(undefined)).toEqual([
-      "search_knowledge_base",
-      "read_policy",
+      "find",
+      "ls",
+      "cat",
+      "grep",
       "save_finding",
       "write_report",
     ]);
@@ -103,21 +104,30 @@ describe("investigationTools", () => {
 });
 
 describe("investigate", () => {
-  it("searches, reads, saves findings and ends with the report, going on after a wrong slug", async () => {
+  it("finds, reads, saves findings and ends with the report, going on after a wrong path", async () => {
     const model = scriptedModel([
       {
         text: "I'll search the knowledge base for refund limits.",
-        calls: [{ name: "search_knowledge_base", input: { query: QUESTION } }],
+        calls: [{ name: "find", input: { query: QUESTION } }],
       },
-      { calls: [{ name: "read_policy", input: { slug: "refunds" } }] },
-      { calls: [{ name: "read_policy", input: { slug: "customer-refunds" } }] },
+      { calls: [{ name: "cat", input: { path: "policies/refunds" } }] },
+      {
+        calls: [
+          {
+            name: "cat",
+            input: {
+              path: "policies/customer-refunds#what-agents-can-approve",
+            },
+          },
+        ],
+      },
       {
         calls: [
           {
             name: "save_finding",
             input: {
               text: "Support agents can refund up to $200 per order; more goes to the support lead.",
-              source: "customer-refunds",
+              source: "policies/customer-refunds#what-agents-can-approve",
             },
           },
         ],
@@ -128,7 +138,7 @@ describe("investigate", () => {
             name: "write_report",
             input: {
               report:
-                "No. A $250 refund needs the support lead: agents can approve up to $200 per order.\n\nSources: customer-refunds",
+                "No. A $250 refund needs the support lead: agents can approve up to $200 per order.\n\nSources: policies/customer-refunds#what-agents-can-approve",
             },
           },
         ],
@@ -148,7 +158,7 @@ describe("investigate", () => {
       findings: [
         {
           text: "Support agents can refund up to $200 per order; more goes to the support lead.",
-          source: "customer-refunds",
+          source: "policies/customer-refunds#what-agents-can-approve",
         },
       ],
     });
@@ -157,17 +167,17 @@ describe("investigate", () => {
       "I'll search the knowledge base for refund limits.",
     ]);
 
-    // The wrong slug came back as an error, and the run went on.
+    // The wrong path came back as an error, and the run went on.
     const results = model.doGenerateCalls[2].prompt
       .filter((m) => m.role === "tool")
       .flatMap((m) => m.content);
     expect(results.at(-1)).toMatchObject({
-      toolName: "read_policy",
+      toolName: "cat",
       output: { type: "error-text" },
     });
-    // The search's result reached the model before it read the policy.
+    // find's result reached the model before it read the section.
     expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
-      "customer-refunds: Customer refunds",
+      "policies/customer-refunds#",
     );
     // The system prompt names the order and forbids guesses.
     expect(JSON.stringify(model.doGenerateCalls[0].prompt[0])).toContain(
@@ -183,13 +193,13 @@ describe("investigate", () => {
             name: "save_finding",
             input: {
               text: "Agents can approve refunds up to $200 per order.",
-              source: "customer-refunds",
+              source: "policies/customer-refunds#what-agents-can-approve",
             },
           },
         ],
       },
       {
-        calls: [{ name: "search_knowledge_base", input: { query: "refund" } }],
+        calls: [{ name: "find", input: { query: "refund" } }],
       },
     ]);
 
@@ -202,7 +212,7 @@ describe("investigate", () => {
     expect(result.report).toBe(
       "The investigation stopped (steps) before a report was written.\n\n" +
         "Findings so far:\n" +
-        "1. Agents can approve refunds up to $200 per order. (source: customer-refunds)",
+        "1. Agents can approve refunds up to $200 per order. (source: policies/customer-refunds#what-agents-can-approve)",
     );
   });
 

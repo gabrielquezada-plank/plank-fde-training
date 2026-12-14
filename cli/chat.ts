@@ -11,7 +11,7 @@ import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
-import { registry } from "@/lib/tools";
+import { employeeTools } from "@/lib/tools";
 
 const DIM = "\x1b[2m";
 const RESET = "\x1b[0m";
@@ -55,7 +55,7 @@ async function main() {
     provider,
     values.model ?? provider.models[0].id,
     SYSTEM_PROMPT,
-    { effort, temperature, maxTokens, tools: registry() },
+    { effort, temperature, maxTokens, tools: employeeTools() },
   );
 
   const interactive = process.stdin.isTTY;

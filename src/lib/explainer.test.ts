@@ -13,6 +13,7 @@ import {
   INPUT_SHOWN,
   KNOWLEDGE_SERVER,
   KNOWLEDGE_TOOLS,
+  knowledgeSources,
   knowledgeServer,
   ORCHESTRATOR_PROMPT,
   pipelineHooks,
@@ -20,7 +21,6 @@ import {
   unsourcedFacts,
   type TraceEntry,
 } from "@/lib/explainer";
-import type { Policy } from "@/lib/policies";
 
 const base = { session_id: "s1", transcript_path: "/t", cwd: "/" };
 const signal = { signal: new AbortController().signal };
@@ -53,11 +53,15 @@ const run = (
   input: PreToolUseHookInput | PostToolUseHookInput,
 ) => hook(input, "t1", signal);
 
-const SLUGS = ["customer-refunds", "support-response-times"];
-const guard = guardrail(SLUGS);
+const SOURCES = [
+  "policies/customer-refunds",
+  "policies/customer-refunds#what-agents-can-approve",
+  "faq/refund-timing",
+];
+const guard = guardrail(SOURCES);
 
-const SOURCED = `- Support agents can approve refunds up to $200 per order. [customer-refunds]
-- Larger refunds need the support lead. [customer-refunds]`;
+const SOURCED = `- Support agents can approve refunds up to $200 per order. [policies/customer-refunds#what-agents-can-approve]
+- Larger refunds need the support lead. [policies/customer-refunds]`;
 
 describe("foreground", () => {
   it("sets run_in_background: false on an Agent call, keeping the rest", async () => {
@@ -92,7 +96,7 @@ describe("guardrail", () => {
     );
   });
 
-  it("blocks a fact whose citation isn't a policy", async () => {
+  it("blocks a fact whose citation isn't a real path", async () => {
     const output = await run(
       guard,
       post("researcher", `${SOURCED}\n- Refunds take 3 days. [refund-faq]`),
@@ -103,10 +107,24 @@ describe("guardrail", () => {
     );
   });
 
+  it("blocks a made-up section, an old-style slug and a path outside the sections", async () => {
+    for (const source of [
+      "policies/customer-refunds#refunds-in-one-day",
+      "customer-refunds",
+      "people/sick-leave",
+    ]) {
+      const output = await run(
+        guard,
+        post("researcher", `- A fact. [${source}]`),
+      );
+      expect(output, source).toMatchObject({ decision: "block" });
+    }
+  });
+
   it("passes a researcher answer whose facts are all sourced", async () => {
     expect(await run(guard, post("researcher", SOURCED))).toEqual({});
     expect(
-      await run(guard, post("researcher", "No policy covers this.")),
+      await run(guard, post("researcher", "No document covers this.")),
     ).toEqual({});
   });
 
@@ -186,11 +204,7 @@ describe("record", () => {
     await run(record, pre("Agent", { subagent_type: "researcher" }));
     await run(
       record,
-      pre(
-        "mcp__knowledge__search_knowledge_base",
-        { query: "refund" },
-        "researcher",
-      ),
+      pre("mcp__knowledge__find", { query: "refund" }, "researcher"),
     );
     await run(record, post("researcher", SOURCED));
 
@@ -207,7 +221,7 @@ describe("record", () => {
         time: 1001,
         event: "call",
         agent: "researcher",
-        tool: "mcp__knowledge__search_knowledge_base",
+        tool: "mcp__knowledge__find",
         input: '{"query":"refund"}',
       },
       {
@@ -272,12 +286,13 @@ describe("the pipeline's setup", () => {
   });
 
   it("serves the knowledge tools over an in-process server named knowledge", () => {
-    const policies: Policy[] = [];
-    const server = knowledgeServer(policies);
+    const server = knowledgeServer();
     expect(server).toMatchObject({ type: "sdk", name: KNOWLEDGE_SERVER });
     expect(KNOWLEDGE_TOOLS).toEqual([
-      "mcp__knowledge__search_knowledge_base",
-      "mcp__knowledge__read_policy",
+      "mcp__knowledge__find",
+      "mcp__knowledge__ls",
+      "mcp__knowledge__cat",
+      "mcp__knowledge__grep",
     ]);
   });
 
@@ -292,5 +307,17 @@ describe("the pipeline's setup", () => {
       { matcher: "Agent", hooks: [guard] },
       { hooks: [record] },
     ]);
+  });
+});
+
+describe("knowledgeSources", () => {
+  it("lists the customer sections' documents and their sections, and nothing else", async () => {
+    const sources = await knowledgeSources();
+    expect(sources).toContain("policies/customer-refunds");
+    expect(sources).toContain(
+      "policies/customer-refunds#what-agents-can-approve",
+    );
+    expect(sources).toContain("faq/returns");
+    expect(sources.some((s) => /^(manuals|it|people)\//.test(s))).toBe(false);
   });
 });

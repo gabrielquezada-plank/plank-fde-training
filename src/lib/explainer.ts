@@ -13,9 +13,9 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import { claudeCliEnv } from "@/lib/env";
-import { readPolicy, searchKnowledgeBase } from "@/lib/knowledge-tools";
-import { readPolicies, type Policy } from "@/lib/policies";
-import type { Tool } from "@/lib/tools";
+import { chunksOf, readKnowledge, type Section } from "@/lib/knowledge";
+import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
+import type { Tool } from "@/lib/tool";
 
 /**
  * The reply pipeline, on the Claude Agent SDK: an orchestrator runs a
@@ -38,20 +38,32 @@ function toSdkTool(t: Tool) {
   });
 }
 
-/** Serves search_knowledge_base and read_policy over the given policies. */
+/** Serves the knowledge tools (find, ls, cat, grep) over the given sections. */
 export function knowledgeServer(
-  policies: Policy[],
+  sections: readonly Section[] = customerSections,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: KNOWLEDGE_SERVER,
-    tools: [searchKnowledgeBase(policies), readPolicy(policies)].map(toSdkTool),
+    tools: knowledgeTools(sections).map(toSdkTool),
   });
 }
 
 /** The knowledge tools as the SDK names them: mcp__<server>__<tool>. */
-export const KNOWLEDGE_TOOLS = ["search_knowledge_base", "read_policy"].map(
+export const KNOWLEDGE_TOOLS = ["find", "ls", "cat", "grep"].map(
   (name) => `mcp__${KNOWLEDGE_SERVER}__${name}`,
 );
+
+/**
+ * Every source the researcher may cite from the given sections: each
+ * document's path and each of its sections' paths, as find and cat give them.
+ */
+export async function knowledgeSources(
+  sections: readonly Section[] = customerSections,
+): Promise<string[]> {
+  return (await readKnowledge())
+    .filter((doc) => sections.includes(doc.section))
+    .flatMap((doc) => [doc.path, ...chunksOf(doc).map((c) => c.id)]);
+}
 
 /** The SDK's tool for calling a subagent. */
 export const AGENT_TOOL = "Agent";
@@ -70,13 +82,13 @@ export const DEFAULT_MODELS: AgentModels = {
   editor: "claude-sonnet-5-5",
 };
 
-export const RESEARCHER_PROMPT = `You research a customer's question in the company's policies, for a writer who will answer the customer.
+export const RESEARCHER_PROMPT = `You research a customer's question in the company's knowledge base, for a writer who will answer the customer.
 
-Search the knowledge base with the question's key words, then read every policy that looks relevant, in full. Answer with the facts that bear on the question and nothing else, one per line, each starting with "- " and ending with its source in brackets: the policy's slug, as in "- Support agents can approve refunds up to $200 per order. [customer-refunds]". Quote figures as the policy writes them. Every fact needs a source; leave out anything a policy doesn't say. If no policy covers the question, answer only "No policy covers this." and name the team that owns the closest one.`;
+Call find with the question's key words, then read every section that looks relevant with cat, by the path find gave. Use grep for an exact figure or phrase. Answer with the facts that bear on the question and nothing else, one per line, each starting with "- " and ending with its source in brackets: the path you read it at, as in "- Support agents can approve refunds up to $200 per order. [policies/customer-refunds#what-agents-can-approve]". Quote figures as the document writes them. Every fact needs a source; leave out anything a document doesn't say. If no document covers the question, answer only "No document covers this." and name the team that owns the closest one.`;
 
 export const WRITER_PROMPT = `You write a reply to a customer from the facts you are given, each with its source in brackets.
 
-Write a short, warm reply in plain words, using only the facts given. Answer the question first. You can't see the customer's order or account, so when the facts don't settle their case, say so plainly, then give the facts that may explain it, as possibilities ("one thing in our policy may explain it"), never as what happened. Never add a rule, figure, promise, action or date that isn't in the facts: don't say you have escalated, flagged or checked anything. Tell the customer what they can do next only when a fact says so. Don't show the brackets or slugs to the customer.
+Write a short, warm reply in plain words, using only the facts given. Answer the question first. You can't see the customer's order or account, so when the facts don't settle their case, say so plainly, then give the facts that may explain it, as possibilities ("one thing in our policy may explain it"), never as what happened. Never add a rule, figure, promise, action or date that isn't in the facts: don't say you have escalated, flagged or checked anything. Tell the customer what they can do next only when a fact says so. Don't show the brackets or paths to the customer.
 
 When you get numbered edits, apply every one and return the whole revised reply. Answer with the reply alone.`;
 
@@ -93,7 +105,7 @@ export function agents(
   return {
     researcher: {
       description:
-        "Finds the policy facts that bear on a customer's question, each with its source.",
+        "Finds the knowledge base facts that bear on a customer's question, each with its source.",
       prompt: RESEARCHER_PROMPT,
       tools: KNOWLEDGE_TOOLS,
       model: models.researcher,
@@ -179,11 +191,11 @@ const SOURCE = /\[([^\]]+)\]\s*\.?\s*$/;
 const NUMBERED_EDIT = /^\s*\d+[.)]\s+\S/m;
 
 /**
- * The researcher's fact lines that don't end with a known policy's slug in
- * brackets: no brackets, or a citation that isn't one of the policies.
+ * The researcher's fact lines that don't end with a known source in brackets:
+ * no brackets, or a citation that isn't a real document or section path.
  */
-export function unsourcedFacts(text: string, slugs: string[]): string[] {
-  const known = new Set(slugs);
+export function unsourcedFacts(text: string, sources: string[]): string[] {
+  const known = new Set(sources);
   return text
     .split("\n")
     .filter((line) => {
@@ -196,18 +208,18 @@ export function unsourcedFacts(text: string, slugs: string[]): string[] {
 
 /**
  * Why a subagent's answer breaks the pipeline's rules, or undefined when it
- * passes: a researcher fact without a policy's slug as its source, or an
+ * passes: a researcher fact without a known path as its source, or an
  * editor's verdict that is neither APPROVED nor a REVISE with numbered edits.
  */
 export function violation(
   agent: string,
   text: string,
-  slugs: string[],
+  sources: string[],
 ): string | undefined {
   if (agent === "researcher") {
-    const unsourced = unsourcedFacts(text, slugs);
+    const unsourced = unsourcedFacts(text, sources);
     if (unsourced.length === 0) return undefined;
-    return `The researcher's answer was rejected: these facts don't end with a policy's slug in brackets:\n${unsourced.join("\n")}\nCall the researcher again and ask it to end every fact with its policy's slug in brackets, such as [customer-refunds], and to leave out what no policy says.`;
+    return `The researcher's answer was rejected: these facts don't end with a real knowledge base path in brackets:\n${unsourced.join("\n")}\nCall the researcher again and ask it to end every fact with the path it read it at, in brackets, such as [policies/customer-refunds#what-agents-can-approve], and to leave out what no document says.`;
   }
   if (agent === "editor") {
     const verdict = text.trim();
@@ -224,10 +236,11 @@ export function violation(
 /**
  * PostToolUse on the Agent tool: the guardrails are code, not prompt text.
  * A blocked answer goes back to the orchestrator with the reason, which says
- * to run that subagent again. A citation counts only if it names one of the
- * policies, so a made-up source is caught too.
+ * to run that subagent again. A citation counts only if it names a real
+ * document or section in the researcher's sections, so a made-up source is
+ * caught too.
  */
-export function guardrail(slugs: string[]): HookCallback {
+export function guardrail(sources: string[]): HookCallback {
   return async (input) => {
     if (
       input.hook_event_name !== "PostToolUse" ||
@@ -236,7 +249,7 @@ export function guardrail(slugs: string[]): HookCallback {
       return {};
     }
     const agent = agentCall(input.tool_input).subagent_type ?? "";
-    const reason = violation(agent, agentText(input.tool_response), slugs);
+    const reason = violation(agent, agentText(input.tool_response), sources);
     return reason ? { decision: "block", reason } : {};
   };
 }
@@ -374,9 +387,9 @@ export async function explain(
   on: ExplainEvents = {},
   run: Run = query,
   model?: string,
-  policies?: Policy[],
+  sections: readonly Section[] = customerSections,
 ): Promise<Explanation> {
-  const list = policies ?? (await readPolicies());
+  const sources = await knowledgeSources(sections);
   const trace: TraceEntry[] = [];
   const record = recorder(trace, on.trace);
   const models = model
@@ -389,14 +402,14 @@ export async function explain(
       systemPrompt: ORCHESTRATOR_PROMPT,
       model: model ?? ORCHESTRATOR_MODEL,
       agents: agents(models),
-      mcpServers: { [KNOWLEDGE_SERVER]: knowledgeServer(list) },
+      mcpServers: { [KNOWLEDGE_SERVER]: knowledgeServer(sections) },
       // Only the Agent tool among Claude Code's own; the knowledge tools come
       // from the server. Nothing else is allowed to run.
       tools: [AGENT_TOOL],
       allowedTools: [AGENT_TOOL, ...KNOWLEDGE_TOOLS],
       permissionMode: "dontAsk",
       hooks: pipelineHooks({
-        guard: guardrail(list.map((p) => p.slug)),
+        guard: guardrail(sources),
         record,
       }),
       maxTurns: MAX_TURNS,

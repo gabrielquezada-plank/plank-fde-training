@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { chatModel, toChatTools } from "@/lib/chat";
-import { tool } from "@/lib/tools";
+import { tool } from "@/lib/tool";
 
 describe("chatModel", () => {
   it("uses the provider's default model, or the id it is given", () => {

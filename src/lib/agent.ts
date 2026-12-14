@@ -8,7 +8,8 @@ import {
 } from "ai";
 
 import { priceOf } from "@/lib/providers";
-import { runTool, type Tool, type ToolCall } from "@/lib/tools";
+import { type Tool } from "@/lib/tool";
+import { runTool, type ToolCall } from "@/lib/tools";
 
 /** Each run's limits, unless the caller sets its own. */
 export const DEFAULT_LIMITS = { steps: 15, dollars: 0.5, seconds: 120 };

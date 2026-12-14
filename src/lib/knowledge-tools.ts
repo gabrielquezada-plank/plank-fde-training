@@ -1,57 +1,180 @@
 import { z } from "zod";
 
-import { searchPolicies, type Policy } from "@/lib/policies";
-import { tool, type Tool } from "@/lib/tools";
+import { embedder as defaultEmbedder, type Embedder } from "@/lib/embeddings";
+import {
+  anchorOf,
+  chunksOf,
+  find,
+  getDocument,
+  grep,
+  readSection,
+  SECTIONS,
+  type PlacedDocument,
+  type Section,
+} from "@/lib/knowledge";
+import { tool, type Tool } from "@/lib/tool";
 
 /**
- * The knowledge base's tools, shared by every agent that reads the policies:
- * the investigation agent and the reply pipeline's researcher. Each takes the
- * policies to work on, so a run reads them once and tests can pass their own.
+ * The knowledge base's tools, which explore it the way a person browses
+ * files: find to locate, ls to see a document's shape, cat to read one
+ * section, grep for an exact phrase. Each set is scoped to some sections,
+ * and a path outside them reads exactly like a path that doesn't exist, so a
+ * scoped set never reveals what else is there.
  */
 
-/** Searches the policies and lists the matches, best first. */
-export function searchKnowledgeBase(policies: Policy[]): Tool {
-  return tool({
-    name: "search_knowledge_base",
-    description:
-      "Searches the company's policies for a question's words and returns the matching policies, best first, with their slugs and the lines that matched. Call it first.",
+/** What a customer may read: the public web chat sees only these. */
+export const customerSections = [
+  "faq",
+  "policies",
+] as const satisfies readonly Section[];
+
+/** How many chunks find returns. */
+export const FIND_LIMIT = 10;
+/** The most characters grep returns, and the longest line it shows. */
+export const GREP_CHARACTERS = 4_000;
+const GREP_LINE = 200;
+
+const notFound = (path: string) =>
+  new Error(`There is no document at ${path}.`);
+
+/** The document at a path, only if its section is allowed. */
+async function documentAt(
+  path: string,
+  sections: readonly Section[],
+): Promise<PlacedDocument> {
+  const doc = await getDocument(path);
+  if (!doc || !sections.includes(doc.section)) throw notFound(path);
+  return doc;
+}
+
+const cut = (line: string, max: number) =>
+  line.length > max ? `${line.slice(0, max - 1)}…` : line;
+
+/** The 4 knowledge tools over the given sections, every section by default. */
+export function knowledgeTools(
+  sections: readonly Section[] = SECTIONS,
+  embedder: Embedder | undefined = defaultEmbedder,
+): Tool[] {
+  const findTool = tool({
+    name: "find",
+    description: `Searches the knowledge base and returns the ${FIND_LIMIT} sections that best match, best first, each as its score, its path (document#section) and its title and heading. Call it first for any question about the company, then read the sections that look right with cat.`,
     input: z.object({
       query: z.string().min(1).describe("The question or its key words"),
     }),
     run: async ({ query }) => {
-      const matches = await searchPolicies(query, policies);
-      if (matches.length === 0) return "No policy mentions those words.";
-      return matches
-        .map(
-          (m) =>
-            `${m.slug}: ${m.title} (owner: ${m.owner}, score ${m.score})\n` +
-            m.lines
-              .slice(0, 5)
-              .map((line) => `  ${line}`)
-              .join("\n"),
-        )
-        .join("\n\n");
+      const { mode, hits } = await find(query, embedder, sections, FIND_LIMIT);
+      if (hits.length === 0) return `No sections match (searched by ${mode}).`;
+      return [
+        `Searched by ${mode}. ${hits.length} sections, best first:`,
+        ...hits.map(
+          (h) => `${h.score.toFixed(3)}  ${h.id}  (${h.title}: ${h.heading})`,
+        ),
+      ].join("\n");
     },
   });
-}
 
-/** Reads one policy in full; an unknown slug throws, as a tool error. */
-export function readPolicy(policies: Policy[]): Tool {
-  return tool({
-    name: "read_policy",
+  const ls = tool({
+    name: "ls",
     description:
-      "Reads one policy in full by its slug, as search_knowledge_base lists it. Call it before relying on a policy.",
+      'Lists the knowledge base: with no path, its sections; with a section, such as "faq", its documents with their summaries; with a document, such as "faq/returns", its sections, as paths for cat. Call it to see what exists or how a document is laid out.',
     input: z.object({
-      slug: z.string().min(1).describe("The policy's slug"),
+      path: z
+        .string()
+        .default("")
+        .describe('Empty for the root, a section, or "<section>/<slug>"'),
     }),
-    run: ({ slug }) => {
-      const policy = policies.find((p) => p.slug === slug);
-      if (!policy) {
+    run: async ({ path }) => {
+      const where = path.trim().replace(/^\/+|\/+$/g, "");
+      if (where === "") {
+        const counts = await Promise.all(
+          sections.map(
+            async (s) => `${s}/  (${(await readSection(s)).length} documents)`,
+          ),
+        );
+        return counts.join("\n");
+      }
+      if (!where.includes("/")) {
+        const section = sections.find((s) => s === where);
+        if (!section) throw notFound(where);
+        return (await readSection(section))
+          .map((d) => `${section}/${d.slug}  ${d.title}: ${d.summary}`)
+          .join("\n");
+      }
+      const doc = await documentAt(where, sections);
+      return [
+        `${doc.title} (owner: ${doc.owner}, updated ${doc.updated})`,
+        ...chunksOf(doc).map((c) => `${c.id}  ${c.heading}`),
+      ].join("\n");
+    },
+  });
+
+  const cat = tool({
+    name: "cat",
+    description:
+      'Reads the knowledge base: one section by its path, such as "policies/customer-refunds#what-agents-can-approve", as find and ls list it, or a whole document by "<section>/<slug>". Call it before relying on anything find returned.',
+    input: z.object({
+      path: z
+        .string()
+        .min(1)
+        .describe('"<section>/<slug>#<section-anchor>" or "<section>/<slug>"'),
+    }),
+    run: async ({ path }) => {
+      const [docPath, anchor] = path.trim().split("#", 2);
+      const doc = await documentAt(docPath, sections);
+      const header = `${doc.title} (${doc.path}, owner: ${doc.owner}, updated ${doc.updated})`;
+      if (anchor === undefined) return `${header}\n\n${doc.body.trim()}`;
+      const chunk = chunksOf(doc).find(
+        (c) => c.anchor === anchor || c.anchor === anchorOf(anchor),
+      );
+      if (!chunk) {
         throw new Error(
-          `No policy has the slug "${slug}". Search the knowledge base for the right slug.`,
+          `${doc.path} has no section "${anchor}". Its sections: ${chunksOf(doc)
+            .map((c) => c.anchor)
+            .join(", ")}.`,
         );
       }
-      return `${policy.title} (slug: ${policy.slug}, owner: ${policy.owner}, updated ${policy.updated})\n\n${policy.body}`;
+      return `${header}\n## ${chunk.heading}\n\n${chunk.text}`;
     },
   });
+
+  const grepTool = tool({
+    name: "grep",
+    description:
+      'Searches the documents\' text for a regular expression, ignoring case, and returns each matching line with its document, section and line number. Call it for an exact phrase or figure, such as \\$200 or "store credit", optionally in one section or document.',
+    input: z.object({
+      pattern: z.string().min(1).describe("A regular expression"),
+      path: z
+        .string()
+        .optional()
+        .describe('A section, or "<section>/<slug>", to search only there'),
+    }),
+    run: async ({ pattern, path }) => {
+      const { matches, truncated } = await grep(
+        pattern,
+        path?.trim() || undefined,
+        sections,
+      );
+      if (matches.length === 0) return `No lines match ${pattern}.`;
+      const lines: string[] = [];
+      let size = 0;
+      let cutShort = truncated;
+      for (const m of matches) {
+        const line = `${m.path}#${anchorOf(m.heading)}:${m.line}: ${cut(m.text.trim(), GREP_LINE)}`;
+        if (size + line.length > GREP_CHARACTERS) {
+          cutShort = true;
+          break;
+        }
+        lines.push(line);
+        size += line.length + 1;
+      }
+      if (cutShort) {
+        lines.push(
+          `(more lines match; showing ${lines.length}. Narrow the pattern or add a path.)`,
+        );
+      }
+      return lines.join("\n");
+    },
+  });
+
+  return [findTool, ls, cat, grepTool];
 }

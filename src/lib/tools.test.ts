@@ -1,22 +1,39 @@
 import { describe, expect, it } from "vitest";
 
-import { calculator, registry, runTool } from "@/lib/tools";
+import { z } from "zod";
 
-describe("registry", () => {
-  it("holds calculator, read_url and save_note without a Brave key", () => {
-    expect(registry(undefined).map((t) => t.name)).toEqual([
+import { tool } from "@/lib/tool";
+import { calculator, customerTools, employeeTools, runTool } from "@/lib/tools";
+
+const names = (tools: { name: string }[]) => tools.map((t) => t.name);
+
+describe("employeeTools and customerTools", () => {
+  it("gives employees the knowledge tools, calculator, page reading and notes, and web search with a Brave key", () => {
+    expect(names(employeeTools(undefined))).toEqual([
+      "find",
+      "ls",
+      "cat",
+      "grep",
       "calculator",
       "read_url",
       "save_note",
     ]);
+    expect(names(employeeTools("brave-key"))).toContain("web_search");
   });
 
-  it("adds web_search when a Brave key is set", () => {
-    expect(registry("brave-key").map((t) => t.name)).toContain("web_search");
+  it("gives customers the knowledge tools, calculator and page reading, with no notes or web search", () => {
+    expect(names(customerTools())).toEqual([
+      "find",
+      "ls",
+      "cat",
+      "grep",
+      "calculator",
+      "read_url",
+    ]);
   });
 
   it("describes when to call each tool", () => {
-    for (const tool of registry("brave-key")) {
+    for (const tool of employeeTools("brave-key")) {
       expect(tool.description).toMatch(/Call it/);
     }
     expect(calculator.description).toMatch(/any calculation/);
@@ -24,10 +41,16 @@ describe("registry", () => {
 });
 
 describe("tool()", () => {
-  it("runs with input parsed by its schema", async () => {
-    const input = calculator.input.parse({ expression: "1234 * 5678" });
-    expect(await calculator.run(input)).toBe("7006652");
-    expect(calculator.input.safeParse({ expression: 4 }).success).toBe(false);
+  it("parses its input, so the schema's checks and defaults apply to every caller", async () => {
+    expect(await calculator.run({ expression: "1234 * 5678" })).toBe("7006652");
+    await expect(calculator.run({ expression: 4 })).rejects.toThrow();
+    const withDefault = tool({
+      name: "echo",
+      description: "Echoes.",
+      input: z.object({ word: z.string().default("hello") }),
+      run: ({ word }) => word,
+    });
+    expect(await withDefault.run({})).toBe("hello");
   });
 });
 
