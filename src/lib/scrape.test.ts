@@ -323,3 +323,29 @@ describe("the page cache", () => {
     expect(model.doGenerateCalls).toHaveLength(2);
   });
 });
+
+describe("Supplier's field descriptions", () => {
+  // The schema does the extraction, so its wording is what the model follows.
+  const describe_ = (field: keyof typeof Supplier.shape) =>
+    Supplier.shape[field].description ?? "";
+
+  it("asks for every way to reach the supplier, the address included", () => {
+    expect(describe_("contact")).toMatch(/every way/i);
+    expect(describe_("contact")).toMatch(/address/);
+    expect(describe_("contact")).toMatch(/phone/);
+    expect(describe_("contact")).toMatch(/email/);
+    expect(describe_("contact")).not.toMatch(/\bor address\b/);
+  });
+
+  it("asks for every hours line, and not pickup times", () => {
+    expect(describe_("hours")).toMatch(/every opening-hours line/i);
+    expect(describe_("hours")).toMatch(/not pickup/i);
+  });
+
+  it("keeps every value as written, and null when the page doesn't say", () => {
+    for (const field of ["name", "hours", "contact"] as const) {
+      expect(describe_(field)).toMatch(/exactly as the page writes it/);
+      expect(describe_(field)).toMatch(/null if not stated/);
+    }
+  });
+});
