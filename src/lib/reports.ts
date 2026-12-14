@@ -28,7 +28,11 @@ export type Report = z.output<typeof Report>;
 const COLUMNS = `id, request_id as "requestId", report, findings, dollars,
   created_at as "createdAt"`;
 
-/** Files a report on a request. */
+/**
+ * Files a report on a request. The findings go in as JSON text cast through
+ * text: postgres.js encodes a value bound to a jsonb parameter itself, so
+ * text bound straight to jsonb would be stored as one JSON string.
+ */
 export async function saveReport(input: {
   requestId: string;
   report: string;
@@ -37,7 +41,7 @@ export async function saveReport(input: {
 }): Promise<Report> {
   const rows = await query(
     `insert into reports (request_id, report, findings, dollars)
-     values ($1, $2, $3::jsonb, $4)
+     values ($1, $2, $3::text::jsonb, $4)
      returning ${COLUMNS}`,
     [
       input.requestId,

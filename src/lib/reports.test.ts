@@ -60,6 +60,22 @@ describe("reports", () => {
     expect(new Date(latest!.createdAt).toString()).not.toBe("Invalid Date");
   });
 
+  it("stores the findings as a JSON array, not as a string", async () => {
+    const { id } = await request();
+    await saveReport({
+      requestId: id,
+      report: "R.",
+      findings: FINDINGS,
+      dollars: 0,
+    });
+    const [row] = await query<{ kind: string; n: number }>(
+      `select jsonb_typeof(findings) as kind,
+              jsonb_array_length(findings) as n
+       from reports`,
+    );
+    expect(row).toEqual({ kind: "array", n: 2 });
+  });
+
   it("returns nothing for a request with no report", async () => {
     const { id } = await request();
     expect(await latestReport(id)).toBeUndefined();
