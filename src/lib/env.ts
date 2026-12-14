@@ -120,6 +120,12 @@ export function claudeCliEnv(): NodeJS.ProcessEnv {
 export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
 
 /**
+ * A Voyage AI API key, for embedding the knowledge base. Optional: without
+ * it, knowledge search matches words only. Keep it in .env.local.
+ */
+export const VOYAGE_API_KEY = readOptional("VOYAGE_API_KEY");
+
+/**
  * The model the web chat uses. Optional: without it, the chat uses the
  * provider's default model. The live suite sets it to the small model.
  */

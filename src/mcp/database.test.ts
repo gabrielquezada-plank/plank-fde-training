@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -120,6 +121,7 @@ describe("databaseServer", () => {
     const { contents } = await client.readResource({ uri: "db://tables" });
     const [resource] = contents;
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
+      "chunks",
       "memories",
       "notes",
       "rate_limits",
@@ -138,7 +140,8 @@ describe("a read-only connection, set up like mcp/database.ts", () => {
     "set transaction read write; delete from requests",
     "with gone as (delete from requests returning *) select * from gone",
   ])("leaves the data alone after %j", async (sql) => {
-    const db = new PGlite("memory://");
+    // pgvector, which the schema needs, as src/lib/db.ts loads it.
+    const db = new PGlite("memory://", { extensions: { vector } });
     for (const statement of SCHEMA) await db.query(statement);
     await db.query(
       "insert into requests (title, details, team) values ('Kept', 'Kept.', 'support')",

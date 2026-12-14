@@ -41,4 +41,28 @@ export const SCHEMA: readonly string[] = [
     count int not null,
     primary key (key, window_start)
   )`,
+  // pgvector, for the knowledge base's embeddings. Neon has it; a local
+  // Homebrew Postgres needs `brew install pgvector`.
+  `create extension if not exists vector`,
+  // The knowledge base, one row per ## section of a document. words is the
+  // indexed form of the title, heading and text for word search; embedding is
+  // voyage-3.5's 1024 numbers, set only when the index was built with an
+  // embedder, and model says which one.
+  `create table if not exists chunks (
+    id text primary key,
+    path text not null,
+    section text not null,
+    title text not null,
+    heading text not null,
+    anchor text not null,
+    position int not null,
+    text text not null,
+    words tsvector generated always as (
+      to_tsvector('english', title || ' ' || heading || ' ' || text)
+    ) stored,
+    embedding vector(1024),
+    model text
+  )`,
+  `create index if not exists chunks_words_idx on chunks using gin (words)`,
+  `create index if not exists chunks_path_idx on chunks (path)`,
 ];
