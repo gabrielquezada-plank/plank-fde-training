@@ -1,5 +1,6 @@
 import {
   createSdkMcpServer,
+  query,
   tool as sdkTool,
   type AgentDefinition,
   type HookCallback,
@@ -7,10 +8,13 @@ import {
   type HookEvent,
   type HookJSONOutput,
   type McpSdkServerConfigWithInstance,
+  type Options,
+  type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
+import { claudeCliEnv } from "@/lib/env";
 import { readPolicy, searchKnowledgeBase } from "@/lib/knowledge-tools";
-import type { Policy } from "@/lib/policies";
+import { readPolicies, type Policy } from "@/lib/policies";
 import type { Tool } from "@/lib/tools";
 
 /**
@@ -294,4 +298,133 @@ export function pipelineHooks({
     ],
     PostToolUse: [{ matcher: AGENT_TOOL, hooks: [guard] }, { hooks: [record] }],
   };
+}
+
+/** The orchestrator's model when no override is given; it coordinates only. */
+export const ORCHESTRATOR_MODEL = "claude-sonnet-5-5";
+
+/** The most turns the orchestrator takes, like the agent loop's step limit. */
+export const MAX_TURNS = 24;
+
+/** Callbacks as a run goes: each trace entry, and the orchestrator's words. */
+export type ExplainEvents = {
+  trace?(entry: TraceEntry): void;
+  text?(text: string): void;
+};
+
+/** The SDK's query(), or a scripted stand-in in tests. */
+export type Run = (params: {
+  prompt: string;
+  options?: Options;
+}) => AsyncIterable<SDKMessage>;
+
+export type Explanation = {
+  /** Whether the editor approved the reply. */
+  approved: boolean;
+  /** The approved reply, or the draft and remaining edits for a person. */
+  reply: string;
+  trace: TraceEntry[];
+  /** Dollars, as the SDK reports them. */
+  cost: number;
+  turns: number;
+  /** Why the run failed, when it did: the reply is then empty. */
+  error?: string;
+  /** Where the SDK's credential came from: "none" means the Claude Code login. */
+  credential?: string;
+};
+
+/** Splits the orchestrator's final answer into the verdict and the reply. */
+export function parseVerdict(text: string): {
+  approved: boolean;
+  reply: string;
+} {
+  const trimmed = text.trim();
+  const approved = /^APPROVED\b/.test(trimmed);
+  const reply = trimmed.replace(/^(NOT APPROVED|APPROVED)\b[:.]?\s*/, "");
+  return { approved, reply };
+}
+
+/**
+ * Answers a customer's question through the reply pipeline: the orchestrator
+ * calls the researcher, the writer and the editor, with the hooks on. model
+ * puts every agent, the orchestrator included, on one model, as live runs do.
+ *
+ * The SDK runs Claude Code without ANTHROPIC_API_KEY in its environment, so it
+ * signs in with the Claude Code login and the run counts against that
+ * subscription, never the API key.
+ */
+export async function explain(
+  question: string,
+  on: ExplainEvents = {},
+  run: Run = query,
+  model?: string,
+  policies?: Policy[],
+): Promise<Explanation> {
+  const list = policies ?? (await readPolicies());
+  const trace: TraceEntry[] = [];
+  const record = recorder(trace, on.trace);
+  const models = model
+    ? { researcher: model, writer: model, editor: model }
+    : DEFAULT_MODELS;
+
+  const messages = run({
+    prompt: question,
+    options: {
+      systemPrompt: ORCHESTRATOR_PROMPT,
+      model: model ?? ORCHESTRATOR_MODEL,
+      agents: agents(models),
+      mcpServers: { [KNOWLEDGE_SERVER]: knowledgeServer(list) },
+      // Only the Agent tool among Claude Code's own; the knowledge tools come
+      // from the server. Nothing else is allowed to run.
+      tools: [AGENT_TOOL],
+      allowedTools: [AGENT_TOOL, ...KNOWLEDGE_TOOLS],
+      permissionMode: "dontAsk",
+      hooks: pipelineHooks({
+        guard: guardrail(list.map((p) => p.slug)),
+        record,
+      }),
+      maxTurns: MAX_TURNS,
+      // No settings, CLAUDE.md or hooks from this machine or project.
+      settingSources: [],
+      persistSession: false,
+      env: claudeCliEnv(),
+    },
+  });
+
+  let credential: string | undefined;
+  for await (const message of messages) {
+    if (message.type === "system" && message.subtype === "init") {
+      credential = message.apiKeySource;
+    } else if (
+      message.type === "assistant" &&
+      message.parent_tool_use_id === null
+    ) {
+      for (const block of message.message.content) {
+        if (block.type === "text" && block.text.trim()) on.text?.(block.text);
+      }
+    } else if (message.type === "result") {
+      const base = {
+        trace,
+        cost: message.total_cost_usd,
+        turns: message.num_turns,
+        credential,
+      };
+      if (message.subtype === "success" && !message.is_error) {
+        return { ...base, ...parseVerdict(message.result) };
+      }
+      const errors =
+        message.subtype === "success"
+          ? [message.result]
+          : message.errors.length
+            ? message.errors
+            : [];
+      return {
+        ...base,
+        approved: false,
+        reply: "",
+        error: [message.subtype, ...errors].join(": "),
+      };
+    }
+  }
+  throw new Error("The pipeline ended without a result.");
 }
