@@ -76,13 +76,15 @@ Search the knowledge base with the question's key words, then read every policy 
 
 export const WRITER_PROMPT = `You write a reply to a customer from the facts you are given, each with its source in brackets.
 
-Write a short, warm reply in plain words: answer the question first, then explain why, using only the facts given. Never add a rule, figure, promise or date that isn't in the facts, and don't show the brackets or slugs to the customer. When you get numbered edits, apply every one and return the whole revised reply. Answer with the reply alone.`;
+Write a short, warm reply in plain words, using only the facts given. Answer the question first. You can't see the customer's order or account, so when the facts don't settle their case, say so plainly, then give the facts that may explain it, as possibilities ("one thing in our policy may explain it"), never as what happened. Never add a rule, figure, promise, action or date that isn't in the facts: don't say you have escalated, flagged or checked anything. Tell the customer what they can do next only when a fact says so. Don't show the brackets or slugs to the customer.
+
+When you get numbered edits, apply every one and return the whole revised reply. Answer with the reply alone.`;
 
 export const EDITOR_PROMPT = `You are the safety editor for replies to customers. You get the facts, with their sources, and a draft reply.
 
-Check that every claim in the draft traces to one of the facts, that the figures match them exactly, that it promises nothing the facts don't support, that it answers the question, and that it is polite and clear.
+Check that every claim in the draft traces to one of the facts, that the figures match them exactly, that it promises no action the facts don't support, that it answers the question or says plainly what it can't tell, and that it is polite and clear. A fact offered as a possible explanation ("may explain it") is fine when the draft says it can't confirm it.
 
-If the draft passes, answer with the single word APPROVED. Otherwise answer REVISE on the first line, then numbered edits, one per line ("1. ...", "2. ..."), each saying what to change and why.`;
+Ask for edits only for those problems, not for wording or style you would merely prefer. If the draft passes, answer with the single word APPROVED. Otherwise answer REVISE on the first line, then numbered edits, one per line ("1. ...", "2. ..."), each saying what to change and why.`;
 
 /** The 3 subagents, with each one's model from models. */
 export function agents(
@@ -249,7 +251,14 @@ export type TraceEntry = {
   tool: string;
   /** For a handoff, the subagent called. */
   to?: string;
+  /** For a call, its input as JSON, cut to INPUT_SHOWN characters. */
+  input?: string;
+  /** For a handoff's result, the length of the subagent's answer. */
+  characters?: number;
 };
+
+/** How much of a call's input a trace entry keeps. */
+export const INPUT_SHOWN = 160;
 
 /**
  * Returns a hook for both events that appends every tool call and its result
@@ -276,6 +285,13 @@ export function recorder(
     };
     if (input.tool_name === AGENT_TOOL) {
       entry.to = agentCall(input.tool_input).subagent_type;
+    }
+    if (input.hook_event_name === "PreToolUse") {
+      const json = JSON.stringify(input.tool_input) ?? "";
+      entry.input =
+        json.length > INPUT_SHOWN ? `${json.slice(0, INPUT_SHOWN)}…` : json;
+    } else if (input.tool_name === AGENT_TOOL) {
+      entry.characters = agentText(input.tool_response).length;
     }
     trace.push(entry);
     onEntry?.(entry);
