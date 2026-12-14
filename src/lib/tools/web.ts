@@ -144,18 +144,26 @@ const agent = new Agent({
   },
 });
 
-const guardedFetch: typeof globalThis.fetch = (input, init) =>
+/**
+ * fetch over a connection that checks every address it connects to, so a
+ * name that turns private after an earlier check (DNS rebinding) is refused.
+ */
+export const guardedFetch: typeof globalThis.fetch = (input, init) =>
   undiciFetch(input as string | URL, {
     ...(init as object),
     dispatcher: agent,
   }) as unknown as Promise<Response>;
 
-async function defaultLookup(hostname: string): Promise<string[]> {
+export async function defaultLookup(hostname: string): Promise<string[]> {
   const records = await dnsLookup(hostname, { all: true });
   return records.map((record) => record.address);
 }
 
-async function assertPublic(
+/**
+ * Throws unless url is http or https on a host that resolves only to public
+ * addresses: the rule readPage applies to every hop.
+ */
+export async function assertPublic(
   url: URL,
   lookup: (hostname: string) => Promise<string[]>,
 ) {
