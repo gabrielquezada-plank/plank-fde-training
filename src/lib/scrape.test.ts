@@ -208,6 +208,14 @@ describe("scrape", () => {
     await expect(scrape(BASE, Supplier, model, web())).rejects.toThrow();
   });
 
+  it("refuses bounds that would silently do nothing", async () => {
+    for (const bad of [{ pages: 0 }, { limit: -1 }, { chars: 1.5 }]) {
+      await expect(
+        scrape(BASE, Supplier, pageModel(), { ...web(), ...bad }),
+      ).rejects.toThrow(/must be a whole number of 1 or more/);
+    }
+  });
+
   it("works with any item schema", async () => {
     const Story = z.object({ title: z.string() });
     const model = pageModel({ [BASE]: [{ title: "A" }, { title: "B" }] });

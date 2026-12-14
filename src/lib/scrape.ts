@@ -114,6 +114,11 @@ export async function scrape<Item extends z.ZodType>(
   options: ScrapeOptions = {},
 ): Promise<ScrapeResult<z.infer<Item>>> {
   const { pages = 1, limit = Infinity, chars = PAGE_CHARS, ...web } = options;
+  for (const [name, value] of Object.entries({ pages, limit, chars })) {
+    if (value !== Infinity && (!Number.isInteger(value) || value < 1)) {
+      throw new Error(`${name} must be a whole number of 1 or more.`);
+    }
+  }
   const schema = z.object({ items: z.array(Item) });
   const items: z.infer<Item>[] = [];
   const read: string[] = [];
