@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import postgres from "postgres";
 
 import { DATABASE_URL } from "@/lib/env";
@@ -28,7 +29,8 @@ function connect(url: string | undefined): Database {
   }
   // PGlite creates its own folder but not the ones above it.
   if (!url) mkdirSync(EMBEDDED_DIR, { recursive: true });
-  const db = new PGlite(url ?? EMBEDDED_DIR);
+  // pgvector, so the embedded database runs the same schema as Postgres.
+  const db = new PGlite(url ?? EMBEDDED_DIR, { extensions: { vector } });
   return {
     query: async (text, params) => (await db.query<Row>(text, params)).rows,
   };
