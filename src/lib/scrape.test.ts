@@ -2,7 +2,8 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { nextLink, scrape, Supplier } from "@/lib/scrape";
+import { nextLink, recordsHtml, scrape, Supplier } from "@/lib/scrape";
+import { USER_AGENT } from "@/lib/tools/web";
 
 const BASE = "https://suppliers.example/list?page=1";
 
@@ -136,6 +137,8 @@ function pageModel(answers: Record<string, unknown> = ANSWERS) {
 const web = () => ({
   fetch: stubFetch(),
   lookup: async () => ["93.184.215.14"],
+  // No waiting between pages in tests; one test checks the wait itself.
+  delay: 0,
 });
 
 describe("scrape", () => {
@@ -221,5 +224,102 @@ describe("scrape", () => {
     const model = pageModel({ [BASE]: [{ title: "A" }, { title: "B" }] });
     const result = await scrape(BASE, Story, model, web());
     expect(result.items).toEqual([{ title: "A" }, { title: "B" }]);
+  });
+});
+
+describe("being a polite client", () => {
+  it("says it is WorkBot in the User-Agent header", async () => {
+    const fetch = stubFetch();
+    await scrape(BASE, Supplier, pageModel(), { ...web(), fetch });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new Headers(init.headers).get("user-agent")).toBe(USER_AGENT);
+    expect(USER_AGENT).toBe("WorkBot/1.0 (course project)");
+  });
+
+  it("waits between pages, not before the first", async () => {
+    const times: number[] = [];
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      times.push(Date.now());
+      return stubFetch()(url);
+    });
+    await scrape(BASE, Supplier, pageModel(), {
+      ...web(),
+      fetch,
+      pages: 2,
+      delay: 60,
+    });
+    expect(times).toHaveLength(2);
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(55);
+  });
+});
+
+describe("recordsHtml", () => {
+  it("keeps the main element without its nav, header, footer and aside", () => {
+    const html =
+      "<body><nav>Menu</nav><header>Site</header><main><header>Suppliers</header><h2>Oak & Co</h2><aside>Ad</aside></main><footer>© 2026</footer></body>";
+    expect(recordsHtml(html)).toBe("<h2>Oak & Co</h2>");
+  });
+
+  it("uses a page's only article, and the whole page when there are several", () => {
+    expect(recordsHtml("<nav>x</nav><article><p>One</p></article>")).toBe(
+      "<p>One</p>",
+    );
+    const listing = "<article>A</article><article>B</article>";
+    expect(recordsHtml(listing)).toBe(listing);
+  });
+
+  it("drops site chrome from a page without main or article", () => {
+    expect(
+      recordsHtml("<nav>Menu</nav><table><tr><td>Story</td></tr></table>"),
+    ).toBe("<table><tr><td>Story</td></tr></table>");
+  });
+
+  it("falls back to the whole page when the rule would leave no text", () => {
+    const html = "<header><h1>Oak & Co</h1><p>Mon–Fri</p></header>";
+    expect(recordsHtml(html)).toBe(html);
+  });
+
+  it("sends the model less: no navigation or footer text", async () => {
+    const model = pageModel();
+    await scrape(BASE, Supplier, model, web());
+    const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(prompt).not.toContain("Home");
+  });
+});
+
+describe("the page cache", () => {
+  it("reuses a page's records without fetching it or asking the model again", async () => {
+    const cache = new Map();
+    const fetch = stubFetch();
+    const model = pageModel();
+    const first = await scrape(BASE, Supplier, model, {
+      ...web(),
+      fetch,
+      cache,
+    });
+    const second = await scrape(BASE, Supplier, model, {
+      ...web(),
+      fetch,
+      cache,
+    });
+
+    expect(second.items).toEqual(first.items);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(second.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
+  });
+
+  it("follows a cached page's next link to the pages after it", async () => {
+    const cache = new Map();
+    const model = pageModel();
+    await scrape(BASE, Supplier, model, { ...web(), cache });
+    const result = await scrape(BASE, Supplier, model, {
+      ...web(),
+      cache,
+      pages: 2,
+    });
+    expect(result.items.map((s) => s.name)).toEqual(["Oak & Co", "Birch Ltd"]);
+    // Only page 2 was new.
+    expect(model.doGenerateCalls).toHaveLength(2);
   });
 });
