@@ -245,7 +245,10 @@ export async function topFiveAnswer(
   };
 }
 
-/** Answers with the investigation agent on the employee knowledge tools. */
+/**
+ * Answers with the analyst, who delegates to the knowledge specialist, on
+ * the employee knowledge tools.
+ */
 export async function agentAnswer(
   question: string,
   model: LanguageModel,
@@ -341,6 +344,9 @@ export function totals(pairs: Pair[]): { topFive: Totals; agent: Totals } {
 }
 
 /** One pair as text, for the terminal. */
+const dollars = (cost: number | undefined) =>
+  cost === undefined ? "price unknown" : `$${cost.toFixed(4)}`;
+
 export function formatPair(pair: Pair, index: number): string {
   const side = (name: string, a: Answer & Grade) =>
     `${name}: ${a.correct ? "CORRECT" : `WRONG (${a.reason})`}, ${tokens(a)} tokens (${a.usage.inputTokens} in, ${a.usage.outputTokens} out), ${a.calls} call${a.calls === 1 ? "" : "s"}, ${a.cost === undefined ? "price unknown" : `$${a.cost.toFixed(4)}`}\n${a.text.trim()}`;
@@ -348,7 +354,8 @@ export function formatPair(pair: Pair, index: number): string {
     `${index + 1}. ${pair.question.question}  [${pair.question.kind}]`,
     `Expected: ${pair.question.facts.map((f) => f.fact).join("; ")}`,
     side(`Top-${TOP_K} (find by ${pair.mode})`, pair.topFive),
-    side("Agent", pair.agent),
+    side("Analyst", pair.agent),
+    `Dollars: Top-${TOP_K} ${dollars(pair.topFive.cost)} · Analyst ${dollars(pair.agent.cost)}`,
   ].join("\n\n");
 }
 
@@ -361,13 +368,15 @@ export function formatSummary(pairs: Pair[]): string {
     ...(p.topFive.correct
       ? []
       : [`- ${i + 1}. Top-${TOP_K} wrong: ${p.topFive.reason}`]),
-    ...(p.agent.correct ? [] : [`- ${i + 1}. Agent wrong: ${p.agent.reason}`]),
+    ...(p.agent.correct
+      ? []
+      : [`- ${i + 1}. Analyst wrong: ${p.agent.reason}`]),
   ]);
   const ratio = t.topFive.tokens ? t.agent.tokens / t.topFive.tokens : 0;
   return [
     line(`Top-${TOP_K}`, t.topFive),
-    line("Agent", t.agent),
-    `The agent used ${ratio.toFixed(1)}× the tokens.`,
+    line("Analyst", t.agent),
+    `The analyst used ${ratio.toFixed(1)}× the tokens.`,
     wrong.length ? `Wrong answers:\n${wrong.join("\n")}` : "No wrong answers.",
   ].join("\n");
 }

@@ -179,9 +179,15 @@ describe("compareRetrieval", () => {
     expect(pair.agent.cost).toBeGreaterThan(pair.topFive.cost ?? 0);
 
     expect(formatPair(pair, 0)).toMatch(
-      /^1\. How much can[\s\S]*Top-5 \(find by words\): CORRECT, 120 tokens[\s\S]*Agent: CORRECT, 480 tokens \(400 in, 80 out\), 4 calls/,
+      /^1\. How much can[\s\S]*Top-5 \(find by words\): CORRECT, 120 tokens[\s\S]*Analyst: CORRECT, 480 tokens \(400 in, 80 out\), 4 calls/,
     );
-    expect(formatSummary([pair])).toContain("The agent used 4.0× the tokens.");
+    // Each row ends with both columns' dollars.
+    expect(formatPair(pair, 0).split("\n").at(-1)).toMatch(
+      /^Dollars: Top-5 (\$\d+\.\d{4}|price unknown) · Analyst (\$\d+\.\d{4}|price unknown)$/,
+    );
+    expect(formatSummary([pair])).toContain(
+      "The analyst used 4.0× the tokens.",
+    );
   });
 
   it("lists the questions one approach got wrong", async () => {
@@ -201,7 +207,7 @@ describe("compareRetrieval", () => {
       "Wrong answers:\n- 1. Top-5 wrong: doesn't state $200 per order",
     );
     expect(formatSummary(pairs)).toMatch(
-      /^Top-5: 0\/1 correct[\s\S]*Agent: 1\/1 correct/,
+      /^Top-5: 0\/1 correct[\s\S]*Analyst: 1\/1 correct/,
     );
   });
 });

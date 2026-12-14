@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 import { chatModel } from "@/lib/chat";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
-import { investigate } from "@/lib/investigate";
+import { formatCost, formatEntry, investigate } from "@/lib/investigate";
 import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
 import { Session } from "@/lib/session";
@@ -205,9 +205,6 @@ async function runResearch(session: Session, line: string) {
   }
 }
 
-/** The longest tool input the terminal shows, so a report isn't printed twice. */
-const MAX_INPUT_SHOWN = 160;
-
 async function runInvestigate(session: Session, line: string) {
   const question = line.slice("/investigate".length).trim();
   if (!question) {
@@ -232,25 +229,12 @@ async function runInvestigate(session: Session, line: string) {
       {
         browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
         on: {
-          log: (entry) => {
-            if (entry.kind === "thought") {
-              process.stdout.write(`[${entry.agent}] ${entry.text}\n`);
-            } else if (entry.kind === "tool") {
-              const input = JSON.stringify(entry.input);
-              const shown =
-                input.length > MAX_INPUT_SHOWN
-                  ? `${input.slice(0, MAX_INPUT_SHOWN)}…`
-                  : input;
-              const outcome = entry.failed ? ` → error: ${entry.result}` : "";
-              process.stdout.write(
-                `${DIM}[${entry.agent}] ${entry.name} ${shown}${outcome}${RESET}\n`,
-              );
-            } else {
-              process.stdout.write(
-                `${DIM}[${entry.agent}] finished (${entry.outcome}), ${entry.steps} steps, $${entry.dollars.toFixed(4)}${RESET}\n`,
-              );
-            }
-          },
+          log: (entry) =>
+            process.stdout.write(
+              entry.kind === "thought"
+                ? `${formatEntry(entry)}\n`
+                : `${DIM}${formatEntry(entry)}${RESET}\n`,
+            ),
         },
       },
     );
@@ -261,7 +245,7 @@ async function runInvestigate(session: Session, line: string) {
     }
     process.stdout.write(`\n${result.report}\n`);
     process.stdout.write(
-      `${DIM}(${result.steps} steps, ${result.stopped}, analyst $${result.cost.analyst.toFixed(4)} · knowledge $${result.cost.knowledge.toFixed(4)} · web $${result.cost.web.toFixed(4)} · total $${result.total.toFixed(4)})${RESET}\n`,
+      `${DIM}(${result.steps} steps, ${result.stopped})\n${formatCost(result)}${RESET}\n`,
     );
     session.history.push(
       { role: "user", content: question },

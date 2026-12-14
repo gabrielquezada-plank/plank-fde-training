@@ -368,6 +368,39 @@ export type Investigation = {
   total: number;
 };
 
+/** The clock as HH:MM:SS in local time. */
+const clock = (at: number) => new Date(at).toTimeString().slice(0, 8);
+
+/** The longest tool input or result a log line shows. */
+const MAX_SHOWN = 160;
+const cut = (text: string) =>
+  text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}…` : text;
+
+/**
+ * One log entry as one terminal line: the clock and the agent, then · and
+ * the words for a thought, ⚙ and the call for a tool, or ✓ and the outcome,
+ * steps and dollars for a finish. Entries stay typed records until here.
+ */
+export function formatEntry(entry: Entry): string {
+  const head = `${clock(entry.at)} ${entry.agent.padEnd(9)}`;
+  switch (entry.kind) {
+    case "thought":
+      return `${head} · ${entry.text.replace(/\s+/g, " ")}`;
+    case "tool":
+      return `${head} ⚙ ${entry.name} ${cut(JSON.stringify(entry.input))}${entry.failed ? ` → error: ${cut(entry.result)}` : ""}`;
+    case "done":
+      return `${head} ✓ ${entry.outcome}, ${entry.steps} step${entry.steps === 1 ? "" : "s"}, $${entry.dollars.toFixed(4)}`;
+  }
+}
+
+/** The cost line: each agent's dollars, then the total. */
+export function formatCost(
+  investigation: Pick<Investigation, "cost" | "total">,
+): string {
+  const { cost, total } = investigation;
+  return `Cost: analyst $${cost.analyst.toFixed(4)} · knowledge $${cost.knowledge.toFixed(4)} · web $${cost.web.toFixed(4)} · total $${total.toFixed(4)}`;
+}
+
 /** The analyst decides and writes; the specialists read. */
 export type Models = { analyst: LanguageModel; specialist: LanguageModel };
 
@@ -427,6 +460,7 @@ export async function investigate(
     tools: analystTools(run, {
       braveKey: options.braveKey ?? BRAVE_SEARCH_KEY,
       browser: options.browser,
+      page: options.page,
     }),
     done: WRITE_REPORT,
     limits,
