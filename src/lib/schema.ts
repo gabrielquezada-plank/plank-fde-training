@@ -77,4 +77,18 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists reports_request_idx
     on reports (request_id, created_at desc)`,
+  // Recordings attached to a request, read frame by frame; deleted with the
+  // request. Only the notes are kept: scenes is the list of { at, text } per
+  // frame, and summary the timeline. The video itself is never stored.
+  `create table if not exists recordings (
+    id uuid primary key default gen_random_uuid(),
+    request_id uuid not null references requests (id) on delete cascade,
+    name text not null,
+    seconds double precision not null,
+    scenes jsonb not null,
+    summary text not null,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists recordings_request_idx
+    on recordings (request_id, created_at desc)`,
 ];

@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { SiteHeader } from "@/components/site-header";
 
-// The Investigate action runs the analyst, which can take minutes; this sets
-// the time limit for every Server Action the page uses.
+// The Investigate action runs the analyst, and attaching a recording reads
+// its frames (a 2-minute one is 8 model calls); both can take minutes. This
+// sets the time limit for every Server Action the page uses.
 export const maxDuration = 300;
 
 export const metadata: Metadata = {
