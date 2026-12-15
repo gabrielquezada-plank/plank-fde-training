@@ -1,14 +1,21 @@
+import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 
 import { RequestForm } from "@/app/requests/new/_components/request-form";
+import { FileUpload } from "@/components/file-upload";
 import { SiteHeader } from "@/components/site-header";
 import { Track } from "@/lib/analytics";
+import { submitDocument } from "@/lib/request-actions";
 import {
   PRIORITIES,
   PRIORITY_LABELS,
   TEAM_LABELS,
   TEAMS,
 } from "@/lib/request-model";
+
+// Filing from a document classifies and extracts it: 2 model calls, more on
+// a retry. This sets the time limit for the page's Server Actions.
+export const maxDuration = 120;
 
 export const metadata: Metadata = {
   title: "New request",
@@ -25,6 +32,23 @@ export default function NewRequestPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Describe what you need and which team should pick it up.
         </p>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-6">
+          <div>
+            <h2 className="font-medium">File it from a document</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              An invoice, email, letter, form or job posting as a PDF or an
+              image. WorkBot reads it and files the request for the right team.
+            </p>
+          </div>
+          <FileUpload
+            action={submitDocument}
+            name="document"
+            accept=".pdf,image/png,image/jpeg,image/webp"
+            icon={<FileText aria-hidden />}
+            label="File it from a document"
+            busyLabel="Reading the document…"
+          />
+        </div>
         <div className="mt-8">
           <RequestForm
             teams={TEAMS.map((value) => ({ value, label: TEAM_LABELS[value] }))}

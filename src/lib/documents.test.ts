@@ -1,0 +1,308 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { track } from "@/lib/analytics";
+import { query } from "@/lib/db";
+import type { Email, Invoice, JobPosting, Letter } from "@/lib/document-model";
+import {
+  ingest,
+  listDocuments,
+  saveDocument,
+  toRequest,
+} from "@/lib/documents";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { submitDocument } from "@/lib/request-actions";
+import { createRequest, deleteRequest, getRequest } from "@/lib/requests";
+
+const model = vi.hoisted(() => ({ current: undefined as unknown }));
+vi.mock("@/lib/chat", async (original) => ({
+  ...(await original<typeof import("@/lib/chat")>()),
+  chatModel: () => model.current,
+}));
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
+// No visitor cookie and no request headers outside a real request.
+vi.mock("@/lib/visitor", () => ({ visitorId: async () => "tester" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+
+/** A model that answers each call with the next of the given JSON values. */
+function scripted(...replies: unknown[]) {
+  const calls: unknown[] = [];
+  let index = 0;
+  const mock = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      calls.push(prompt);
+      return {
+        content: [{ type: "text", text: JSON.stringify(replies[index++]) }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: {
+          inputTokens: {
+            total: 1000,
+            noCache: 1000,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 100, text: 100, reasoning: undefined },
+        },
+        warnings: [],
+      };
+    },
+  });
+  return { mock, calls };
+}
+
+const INVOICE: Invoice = {
+  vendor: { name: "Acme Supplies Co.", address: "120 Harbor Road, Oakland" },
+  number: "INV-4471",
+  issued: "2026-10-01",
+  due: "2026-10-31",
+  currency: "USD",
+  lines: [
+    {
+      description: "Steel shelving unit, 5 tier",
+      quantity: 4,
+      unitPrice: 310,
+      amount: 1240,
+    },
+    {
+      description: "Delivery and assembly",
+      quantity: 1,
+      unitPrice: 180,
+      amount: 180,
+    },
+  ],
+  subtotal: 1420,
+  tax: 131.35,
+  total: 1551.35,
+  terms: "Net 30",
+};
+
+const EMAIL: Email = {
+  from: "Priya Shah <priya@northwind.example>",
+  to: ["orders@acme-supplies.example"],
+  subject: "Order 5521 arrived damaged",
+  intent: "complaint",
+  actions: ["Send 3 replacement chairs by Friday", "Collect the damaged ones"],
+  urgency: "high",
+};
+
+const JOB: JobPosting = {
+  title: "Forklift Operator (Night Shift)",
+  company: "Harbor Logistics",
+  location: "Oakland, CA",
+  salary: { min: 24, max: 28, currency: "USD", period: "hour" },
+  requirements: ["Forklift certification"],
+  responsibilities: ["Load and unload trailers"],
+  workplace: "onsite",
+};
+
+const LETTER: Letter = {
+  from: "Tomás Reyes, Harbor Logistics",
+  to: null,
+  date: "2026-10-12",
+  subject: "Visitor sign-in",
+  summary: "A visitor signed in for a site inspection.",
+  fields: [
+    { label: "Visitor name", value: "Tomás Reyes" },
+    { label: "Approved by", value: "" },
+  ],
+  requested: null,
+};
+
+const scores = (data: object, low: string[] = []) =>
+  Object.keys(data).map((field) => ({
+    field,
+    score: low.includes(field) ? 0.4 : 0.95,
+  }));
+
+beforeEach(async () => {
+  await query("delete from requests");
+  await query("delete from rate_limits");
+  vi.mocked(track).mockClear();
+});
+
+describe("toRequest", () => {
+  it("sends an invoice to finance, titled with the vendor, number and total", () => {
+    const request = toRequest({ type: "invoice", data: INVOICE });
+    expect(request).toMatchObject({
+      title: "Pay Acme Supplies Co. invoice INV-4471, USD 1,551.35",
+      team: "finance",
+      priority: "normal",
+    });
+    expect(request.details).toContain("Due: 2026-10-31");
+    expect(request.details).toContain(
+      "- Steel shelving unit, 5 tier: USD 1,240.00",
+    );
+  });
+
+  it("sends a complaint to support with its urgency, and a request to operations", () => {
+    expect(toRequest({ type: "email", data: EMAIL })).toMatchObject({
+      title: "Complaint: Order 5521 arrived damaged",
+      team: "support",
+      priority: "high",
+    });
+    expect(
+      toRequest({
+        type: "email",
+        data: { ...EMAIL, intent: "question", urgency: "low" },
+      }),
+    ).toMatchObject({ team: "support", priority: "low" });
+    expect(
+      toRequest({
+        type: "email",
+        data: { ...EMAIL, intent: "request", subject: null, urgency: "normal" },
+      }),
+    ).toMatchObject({
+      title: "Request: email from Priya Shah <priya@northwind.example>",
+      team: "operations",
+      priority: "normal",
+    });
+  });
+
+  it("sends a job posting and a form to operations", () => {
+    const job = toRequest({ type: "job", data: JOB });
+    expect(job).toMatchObject({
+      title: "Job posting: Forklift Operator (Night Shift) at Harbor Logistics",
+      team: "operations",
+      priority: "normal",
+    });
+    expect(job.details).toContain("Pay: USD 24–28 per hour");
+
+    const form = toRequest({ type: "letter", data: LETTER });
+    expect(form).toMatchObject({
+      title: "Visitor sign-in",
+      team: "operations",
+    });
+    expect(form.details).toContain("- Approved by: (blank)");
+  });
+
+  it("cuts a title and details to their limits", () => {
+    const request = toRequest({
+      type: "email",
+      data: { ...EMAIL, subject: "x".repeat(300), actions: ["y".repeat(6000)] },
+    });
+    expect(request.title).toHaveLength(120);
+    expect(request.title.endsWith("…")).toBe(true);
+    expect(request.details.length).toBeLessThanOrEqual(5000);
+  });
+});
+
+describe("ingest", () => {
+  it("classifies, extracts with that kind's schema, files the request and keeps the record", async () => {
+    const { mock, calls } = scripted(
+      { kind: "invoice" },
+      { data: INVOICE, confidence: scores(INVOICE, ["terms"]) },
+    );
+
+    const { request, document, usage } = await ingest(
+      { kind: "text", text: "Invoice INV-4471 from Acme Supplies Co." },
+      "acme-INV-4471.pdf",
+      mock,
+    );
+
+    expect(calls).toHaveLength(2);
+    expect(usage).toEqual({ inputTokens: 2000, outputTokens: 200 });
+    expect(await getRequest(request.id)).toMatchObject({
+      title: "Pay Acme Supplies Co. invoice INV-4471, USD 1,551.35",
+      team: "finance",
+      status: "open",
+    });
+    expect(document).toMatchObject({
+      requestId: request.id,
+      type: "invoice",
+      name: "acme-INV-4471.pdf",
+      data: INVOICE,
+      review: ["terms"],
+    });
+    expect(document.confidence.total).toBe(0.95);
+    expect(await listDocuments(request.id)).toEqual([document]);
+  });
+});
+
+describe("the documents table", () => {
+  it("stores the record as JSON, not as a string, and is deleted with its request", async () => {
+    const request = await createRequest({
+      title: "Doc",
+      details: "Doc",
+      team: "finance",
+    });
+    await saveDocument({
+      requestId: request.id,
+      type: "invoice",
+      name: "a.pdf",
+      data: INVOICE,
+      confidence: { total: 0.9 },
+      review: ["terms"],
+    });
+    const [row] = await query<{
+      data: string;
+      confidence: string;
+      review: string;
+    }>(
+      `select jsonb_typeof(data) as data, jsonb_typeof(confidence) as confidence,
+        jsonb_typeof(review) as review from documents`,
+    );
+    expect(row).toEqual({
+      data: "object",
+      confidence: "object",
+      review: "array",
+    });
+
+    await deleteRequest(request.id);
+    expect(await listDocuments(request.id)).toEqual([]);
+    expect(await listDocuments("not-a-uuid")).toEqual([]);
+  });
+});
+
+describe("submitDocument", () => {
+  const form = (type: string, bytes = 8, name = "acme.pdf") => {
+    const data = new FormData();
+    data.set("document", new File([new Uint8Array(bytes)], name, { type }));
+    return data;
+  };
+
+  it("refuses an empty file or another type before any model call", async () => {
+    const { mock, calls } = scripted();
+    model.current = mock;
+    expect(await submitDocument({}, new FormData())).toEqual({
+      error: "Choose a document to file.",
+    });
+    expect(await submitDocument({}, form("text/html"))).toEqual({
+      error: "WorkBot reads PDF, PNG, JPEG and WebP files.",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses past the hourly limit", async () => {
+    const { mock, calls } = scripted();
+    model.current = mock;
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+    await query(
+      "insert into rate_limits (key, window_start, count) values ($1, $2, $3)",
+      ["visitor:tester", hour.toISOString(), RATE_LIMIT_PER_HOUR],
+    );
+    expect((await submitDocument({}, form("application/pdf"))).error).toMatch(
+      /too many/i,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("files the document and goes to its request", async () => {
+    const { mock } = scripted(
+      { kind: "invoice" },
+      { data: INVOICE, confidence: scores(INVOICE) },
+    );
+    model.current = mock;
+
+    const redirect = await submitDocument({}, form("application/pdf")).catch(
+      (error: { digest?: string }) => error.digest,
+    );
+
+    const [filed] = await query<{ id: string }>("select id from requests");
+    expect(redirect).toContain(`/requests/${filed.id}`);
+    expect(await listDocuments(filed.id)).toHaveLength(1);
+    expect(track).toHaveBeenCalledWith(
+      "request_submitted",
+      expect.objectContaining({ channel: "document", team: "finance" }),
+    );
+  });
+});

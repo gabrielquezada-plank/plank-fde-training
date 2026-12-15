@@ -1,5 +1,8 @@
+import { Film } from "lucide-react";
+
+import { FileUpload } from "@/components/file-upload";
 import { RecordingQuestion } from "@/components/recording-question";
-import { RecordingUpload } from "@/components/recording-upload";
+import { attachRecording } from "@/lib/request-actions";
 import type { Recording } from "@/lib/recordings";
 import { clock } from "@/lib/video";
 
@@ -35,7 +38,14 @@ export function Recordings({
               : "No recordings yet. WorkBot reads a video frame by frame and writes its timeline."}
           </p>
         </div>
-        <RecordingUpload requestId={id} />
+        <FileUpload
+          action={attachRecording.bind(null, id)}
+          name="file"
+          accept="video/*"
+          icon={<Film aria-hidden />}
+          label="Attach a recording"
+          busyLabel="Reading the recording…"
+        />
       </div>
       <ul className="mt-6 flex max-w-prose flex-col gap-6">
         {recordings.map((recording) => (
