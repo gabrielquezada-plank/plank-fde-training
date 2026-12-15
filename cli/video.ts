@@ -4,6 +4,7 @@
 // 1 call per 8 frames, 1 for the timeline and 1 for the answer.
 
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { chatModel } from "@/lib/chat";
@@ -28,9 +29,11 @@ async function main() {
     allowPositionals: true,
     options: { every: { type: "string" }, ask: { type: "string" } },
   });
-  const [file] = positionals;
-  if (!file || positionals.length > 1) throw new Error(USAGE);
-  if (!existsSync(file)) throw new Error(`No file at ${file}.`);
+  const [given] = positionals;
+  if (!given || positionals.length > 1) throw new Error(USAGE);
+  // pnpm runs scripts from the repository; INIT_CWD is where you ran it.
+  const file = resolve(process.env.INIT_CWD ?? process.cwd(), given);
+  if (!existsSync(file)) throw new Error(`No file at ${given}.`);
   const every = values.every === undefined ? EVERY : Number(values.every);
   if (!(every > 0)) throw new Error("--every must be a number of seconds.");
 
@@ -39,7 +42,7 @@ async function main() {
   const frames = await extractFrames(file, { every });
   const calls = Math.ceil(frames.length / BATCH);
   console.log(
-    `${file}: ${clock(seconds)} long, ${frames.length} frame${frames.length === 1 ? "" : "s"} (1 every ${every} s), described in ${calls} call${calls === 1 ? "" : "s"}.`,
+    `${given}: ${clock(seconds)} long, ${frames.length} frame${frames.length === 1 ? "" : "s"} (1 every ${every} s), described in ${calls} call${calls === 1 ? "" : "s"}.`,
   );
 
   const spent: Usage[] = [];
