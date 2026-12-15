@@ -214,6 +214,15 @@ describe("ingest", () => {
       review: ["terms"],
     });
     expect(document.confidence.total).toBe(0.95);
+    // In the schema's order, though jsonb stores keys shortest first.
+    const [listed] = await listDocuments(request.id);
+    expect(Object.keys(listed.data)).toEqual(Object.keys(INVOICE));
+    expect(Object.keys((listed.data.lines as object[])[0])).toEqual([
+      "description",
+      "quantity",
+      "unitPrice",
+      "amount",
+    ]);
     expect(await listDocuments(request.id)).toEqual([document]);
   });
 });

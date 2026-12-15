@@ -193,21 +193,32 @@ export function toRequest(document: ExtractedDocument): RequestInput {
   };
 }
 
-export const StoredDocument = z.object({
-  id: z.uuid(),
-  requestId: z.uuid(),
-  type: z.enum(KINDS),
-  name: z.string(),
-  // jsonb: both drivers return it parsed, so this checks its shape only.
-  data: z.record(z.string(), z.unknown()),
-  confidence: z.record(z.string(), z.number()),
-  review: z.array(z.string()),
-  createdAt: z
-    .union([z.iso.datetime(), z.date()])
-    .transform((value) =>
-      typeof value === "string" ? value : value.toISOString(),
-    ),
-});
+export const StoredDocument = z
+  .object({
+    id: z.uuid(),
+    requestId: z.uuid(),
+    type: z.enum(KINDS),
+    name: z.string(),
+    // jsonb: both drivers return it parsed, so this checks its shape only.
+    data: z.record(z.string(), z.unknown()),
+    confidence: z.record(z.string(), z.number()),
+    review: z.array(z.string()),
+    createdAt: z
+      .union([z.iso.datetime(), z.date()])
+      .transform((value) =>
+        typeof value === "string" ? value : value.toISOString(),
+      ),
+  })
+  // jsonb keeps an object's keys in its own order (shortest first), not the
+  // order they were written. Parsing the record with its kind's schema puts
+  // them back in the schema's order, nested objects included, so the page
+  // lists them as the document does. A record that no longer fits is kept.
+  .transform((document) => {
+    const ordered = schemas[document.type].safeParse(document.data);
+    return ordered.success
+      ? { ...document, data: ordered.data as Record<string, unknown> }
+      : document;
+  });
 export type StoredDocument = z.output<typeof StoredDocument>;
 
 const COLUMNS = `id, request_id as "requestId", type, name, data, confidence,
