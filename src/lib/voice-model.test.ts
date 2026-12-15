@@ -92,5 +92,10 @@ describe("next", () => {
       ...thinking,
       state: "idle",
     });
+    // The next call starts without the last one's turns.
+    expect(next(next(thinking, { type: "stop" }), { type: "start" })).toEqual({
+      ...IDLE,
+      state: "listening",
+    });
   });
 });

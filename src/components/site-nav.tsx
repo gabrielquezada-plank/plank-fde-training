@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 export const NAV_LINKS = [
   { href: "/chat", label: "Chat" },
   { href: "/requests", label: "Requests" },
+  { href: "/voice", label: "Voice" },
   { href: "/policies", label: "Policies" },
   { href: "/dashboards", label: "Dashboards" },
   { href: "/admin", label: "Admin" },

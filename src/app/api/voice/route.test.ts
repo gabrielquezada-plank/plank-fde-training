@@ -1,0 +1,150 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  BadRequest,
+  MAX_TURNS,
+  PostResponse,
+  VoiceFailed,
+} from "@/app/api/voice/types";
+import { track } from "@/lib/analytics";
+import { query } from "@/lib/db";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+
+const model = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock("@/lib/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/chat")>();
+  return { ...actual, chatModel: () => model.current };
+});
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
+
+const { POST } = await import("@/app/api/voice/route");
+
+/** A model that answers each call with the next of the given JSON values. */
+const scripted = (...replies: unknown[]) => {
+  let index = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(replies[Math.min(index++, replies.length - 1)]),
+        },
+      ],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: {
+          total: 5,
+          noCache: 5,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    }),
+  });
+};
+
+const post = (body: unknown, ip = "203.0.113.9") =>
+  POST(
+    new Request("http://localhost/api/voice", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+
+const REPORT = {
+  role: "caller",
+  text: "The badge printer in the warehouse stopped working this morning.",
+};
+
+beforeEach(async () => {
+  await query("delete from requests");
+  await query("delete from rate_limits");
+  vi.mocked(track).mockClear();
+});
+
+describe("POST /api/voice", () => {
+  it("answers 200 with a question while WorkBot needs more", async () => {
+    model.current = scripted({ say: "Who is affected?", done: false });
+
+    const response = await post({ turns: [REPORT] });
+
+    expect(response.status).toBe(200);
+    expect(PostResponse.parse(await response.json())).toEqual({
+      say: "Who is affected?",
+    });
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("answers 201 with the filing line and the request, and tracks it", async () => {
+    model.current = scripted(
+      { say: "Thanks, I'm filing it.", done: true },
+      {
+        title: "Fix the warehouse badge printer",
+        body: "It stopped this morning.",
+        team: "operations",
+        priority: "high",
+      },
+    );
+
+    const response = await post({ turns: [REPORT] });
+
+    expect(response.status).toBe(201);
+    const body = PostResponse.parse(await response.json());
+    expect(body.request).toMatchObject({
+      title: "Fix the warehouse badge printer",
+      team: "operations",
+    });
+    expect(body.say).toContain('the operations team as "Fix the warehouse');
+    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
+      requestId: body.request?.id,
+      team: "operations",
+      priority: "high",
+      channel: "voice",
+    });
+  });
+
+  it("answers 400 for bad input, without calling the model", async () => {
+    const generate = vi.fn();
+    model.current = new MockLanguageModelV4({ doGenerate: generate });
+    for (const body of [
+      "not json",
+      {},
+      { turns: [] },
+      { turns: [{ role: "workbot", text: "Hello" }] },
+      { turns: [{ role: "manager", text: "Hello" }] },
+      { turns: Array.from({ length: MAX_TURNS + 1 }, () => REPORT) },
+    ]) {
+      const response = await post(body);
+      expect(response.status).toBe(400);
+      BadRequest.parse(await response.json());
+    }
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("answers 429 over the hourly limit and 502 when the model fails", async () => {
+    model.current = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new Error("overloaded");
+      },
+    });
+    const failed = await post({ turns: [REPORT] });
+    expect(failed.status).toBe(502);
+    VoiceFailed.parse(await failed.json());
+
+    const hour = 60 * 60 * 1000;
+    await query(
+      "insert into rate_limits (key, window_start, count) values ($1, $2, $3)",
+      [
+        "ip:203.0.113.10",
+        new Date(Math.floor(Date.now() / hour) * hour).toISOString(),
+        RATE_LIMIT_PER_HOUR,
+      ],
+    );
+    expect((await post({ turns: [REPORT] }, "203.0.113.10")).status).toBe(429);
+  });
+});
