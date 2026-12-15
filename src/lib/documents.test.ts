@@ -218,6 +218,27 @@ describe("ingest", () => {
   });
 });
 
+describe("ingest when the record can't be saved", () => {
+  it("removes the request it created, so a retry doesn't file it twice", async () => {
+    const { mock } = scripted(
+      { kind: "invoice" },
+      // Valid for the schema, but jsonb can't store a NUL character.
+      {
+        data: {
+          ...INVOICE,
+          vendor: { name: "Acme Supplies Co.", address: "Pier\u0000 9" },
+        },
+        confidence: scores(INVOICE),
+      },
+    );
+
+    await expect(
+      ingest({ kind: "text", text: "Invoice" }, "a.pdf", mock),
+    ).rejects.toThrow();
+    expect(await query("select id from requests")).toEqual([]);
+  });
+});
+
 describe("the documents table", () => {
   it("stores the record as JSON, not as a string, and is deleted with its request", async () => {
     const request = await createRequest({

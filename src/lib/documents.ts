@@ -20,7 +20,7 @@ import {
   RequestInput,
   type WorkRequest,
 } from "@/lib/request-model";
-import { createRequest } from "@/lib/requests";
+import { createRequest, deleteRequest } from "@/lib/requests";
 import type { WebOptions } from "@/lib/tools/web";
 
 /**
@@ -285,14 +285,22 @@ export async function ingest(
     } as ExtractedDocument),
   );
   const request = await createRequest(input);
-  const document = await saveDocument({
-    requestId: request.id,
-    type: classified.kind,
-    name: clip(name.trim() || "document", 200),
-    data: extraction.data,
-    confidence: extraction.confidence,
-    review: extraction.review,
-  });
+  let document: StoredDocument;
+  try {
+    document = await saveDocument({
+      requestId: request.id,
+      type: classified.kind,
+      name: clip(name.trim() || "document", 200),
+      data: extraction.data,
+      confidence: extraction.confidence,
+      review: extraction.review,
+    });
+  } catch (error) {
+    // Filing is all or nothing: the caller sees a failure, so a request left
+    // without its record would be filed again on a retry.
+    await deleteRequest(request.id).catch(() => {});
+    throw error;
+  }
   return {
     request,
     document,
