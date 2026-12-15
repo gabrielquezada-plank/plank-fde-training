@@ -1,0 +1,12 @@
+From: Priya Shah <priya@northwind.example>
+To: orders@acme-supplies.example
+Date: 6 November 2026
+Subject: Order 5521 arrived damaged
+
+Hello,
+
+Our order 5521 arrived this morning and 3 of the 8 office chairs are broken: cracked bases and a torn seat. We open the new office on Monday, so please send 3 replacements by Friday and arrange to collect the damaged ones.
+
+Thanks,
+Priya Shah
+Office manager, Northwind Traders

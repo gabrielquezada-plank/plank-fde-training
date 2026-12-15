@@ -1,0 +1,14 @@
+From: Accounts, Brightwater Cleaning Ltd <accounts@brightwater-cleaning.example>
+To: finance@workbot.example
+Date: 18 November 2026
+Subject: Reminder: invoice BW-0912 is 15 days past due
+
+Dear WorkBot Finance,
+
+Our invoice BW-0912 for £1,776.00, issued on 3 October 2026, was due on receipt and is now 15 days past due. Please arrange payment by tomorrow, 19 November, to avoid a late fee of £50.
+
+If you have already paid, please send us the remittance advice.
+
+Kind regards,
+Accounts team
+Brightwater Cleaning Ltd

@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Receipt</title>
+    <style>
+      body {
+        font-family: "Courier New", monospace;
+        margin: 40px auto;
+        width: 360px;
+        font-size: 14px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+      }
+      hr {
+        border: 0;
+        border-top: 1px dashed #000;
+      }
+      .paid {
+        border: 3px solid #0a7;
+        color: #0a7;
+        font-weight: bold;
+        text-align: center;
+        padding: 6px;
+        margin: 16px 0;
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div style="text-align: center">
+      <b>COPPERLINE COFFEE ROASTERS</b><br />801 Congress Ave, Austin, TX<br />RECEIPT
+    </div>
+    <hr />
+    <div class="row"><span>Receipt #</span><span>R-20931</span></div>
+    <div class="row"><span>Date</span><span>October 14, 2026</span></div>
+    <div class="row"><span>Customer</span><span>WorkBot (Austin)</span></div>
+    <hr />
+    <div class="row">
+      <span>12 x House blend 1 kg @ $18.50</span><span>$222.00</span>
+    </div>
+    <div class="row"><span>Shipping</span><span>$15.00</span></div>
+    <div class="row"><span>Sales tax</span><span>$0.00</span></div>
+    <hr />
+    <div class="row"><b>TOTAL (USD)</b><b>$237.00</b></div>
+    <div class="paid">PAID · Visa ending 4412</div>
+    <div style="text-align: center">Thank you!</div>
+  </body>
+</html>
