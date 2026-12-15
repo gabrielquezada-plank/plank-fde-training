@@ -1,0 +1,11 @@
+From: Marco Bianchi <marco.bianchi@workbot.example>
+To: all-staff@workbot.example
+Date: 9 November 2026
+Subject: Wi-Fi maintenance this Saturday
+
+Hi all,
+
+Just so you know: the office Wi-Fi will be down on Saturday 14 November from 08:00 to 12:00 while we replace the access points on floors 2 and 3. The wired network stays up. No action is needed from anyone.
+
+Marco
+IT, WorkBot

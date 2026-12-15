@@ -1,0 +1,11 @@
+From: Lucas Ferreira <lucas.ferreira@workbot.example>
+To: Ana Costa <ana.costa@workbot.example>
+Date: 12 November 2026
+Subject: Leave request: 7 to 11 December
+
+Hi Ana,
+
+I'd like to take annual leave from Monday 7 December to Friday 11 December (5 days). Tiago has agreed to cover the month-end reconciliations while I'm away. Could you approve it in the HR system when you get a chance? There's no rush.
+
+Thanks,
+Lucas
