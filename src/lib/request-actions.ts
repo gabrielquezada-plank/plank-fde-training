@@ -12,6 +12,8 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { chatModel } from "@/lib/chat";
+import { ingest } from "@/lib/documents";
+import { MAX_FILE_BYTES, MEDIA_TYPES, type MediaType } from "@/lib/extract";
 import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
@@ -310,4 +312,58 @@ function dollars(
     { inputTokens: 0, outputTokens: 0 },
   );
   return costOf(modelId, total) ?? 0;
+}
+
+export type DocumentState = { error?: string };
+
+/**
+ * The new-request page's "File it from a document": the file arrives in
+ * FormData under "document", is checked before a byte is read, and is
+ * classified, extracted and filed as a request; then the page goes to it.
+ */
+export async function submitDocument(
+  _state: DocumentState,
+  formData: FormData,
+): Promise<DocumentState> {
+  const file = formData.get("document");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Choose a document to file." };
+  }
+  if (!MEDIA_TYPES.includes(file.type as MediaType)) {
+    return { error: "WorkBot reads PDF, PNG, JPEG and WebP files." };
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return { error: "Documents can be at most 10 MB." };
+  }
+  if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
+
+  let id: string;
+  try {
+    const model = chatModel("small");
+    const { request, usage } = await ingest(
+      {
+        kind: "file",
+        data: new Uint8Array(await file.arrayBuffer()),
+        mediaType: file.type as MediaType,
+      },
+      file.name,
+      model,
+    );
+    id = request.id;
+    await track("request_submitted", {
+      requestId: request.id,
+      team: request.team,
+      priority: request.priority,
+      channel: "document",
+      dollars: dollars(model, usage),
+    });
+  } catch (error) {
+    console.error("submitDocument:", error);
+    return {
+      error:
+        "WorkBot couldn't read that document. Try again, or fill in the form.",
+    };
+  }
+  // Outside the try: redirect() throws to navigate.
+  redirect(`/requests/${id}`);
 }

@@ -1,15 +1,35 @@
 import { generateText, type LanguageModel, Output } from "ai";
+import { io } from "next/cache";
 import { z } from "zod";
 
-import { KINDS, type Kind } from "@/lib/document-model";
-import { content, type Source } from "@/lib/extract";
+import { query } from "@/lib/db";
+import {
+  type Email,
+  type Invoice,
+  type JobPosting,
+  KINDS,
+  type Kind,
+  type Letter,
+  schemas,
+} from "@/lib/document-model";
+import { content, extract, type Source } from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
+import {
+  MAX_DETAILS_LENGTH,
+  MAX_TITLE_LENGTH,
+  RequestInput,
+  type WorkRequest,
+} from "@/lib/request-model";
+import { createRequest, deleteRequest } from "@/lib/requests";
 import type { WebOptions } from "@/lib/tools/web";
 
 /**
- * The first, cheap pass of progressive extraction: name the kind of a
- * document, so the full pass can use that kind's schema.
+ * Documents that file their own requests. A cheap first pass names the kind
+ * (the routing step of progressive extraction), the kind picks the schema for
+ * the full pass, and the record becomes a request for the right team. The
+ * record stays on the request with the fields to check marked.
  */
+
 export const Classification = z.object({
   kind: z
     .enum(KINDS)
@@ -30,11 +50,275 @@ export async function classify(
     messages: [{ role: "user", content: await content(source, web) }],
     output: Output.object({ schema: Classification }),
   });
+  return { kind: result.output.kind, usage: usageOf(result.usage) };
+}
+
+const usageOf = (spent: { inputTokens?: number; outputTokens?: number }) => ({
+  inputTokens: spent.inputTokens ?? 0,
+  outputTokens: spent.outputTokens ?? 0,
+});
+
+/** A record with its kind, so each branch of toRequest sees its own type. */
+export type ExtractedDocument =
+  | { type: "invoice"; data: Invoice }
+  | { type: "email"; data: Email }
+  | { type: "letter"; data: Letter }
+  | { type: "job"; data: JobPosting };
+
+const amount = (value: number) =>
+  value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+/** "label: value" lines, leaving out what the document didn't give. */
+const lines = (...entries: [string, string | number | null | undefined][]) =>
+  entries
+    .filter(
+      ([, value]) => value !== null && value !== undefined && value !== "",
+    )
+    .map(([label, value]) => `${label}: ${value}`)
+    .join("\n");
+
+const list = (title: string, items: string[]) =>
+  items.length ? `\n\n${title}:\n${items.map((i) => `- ${i}`).join("\n")}` : "";
+
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+/**
+ * The request a document files: invoices go to finance, complaints and
+ * questions to support, and the rest to operations, with an email's urgency
+ * as the priority. Title and details are cut to their limits, so filing
+ * never fails on length.
+ */
+export function toRequest(document: ExtractedDocument): RequestInput {
+  const request = (() => {
+    switch (document.type) {
+      case "invoice": {
+        const { data } = document;
+        const total = `${data.currency} ${amount(data.total)}`;
+        return {
+          title: `Pay ${data.vendor.name} invoice ${data.number}, ${total}`,
+          details:
+            lines(
+              ["Vendor", data.vendor.name],
+              ["Invoice", data.number],
+              ["Issued", data.issued],
+              ["Due", data.due],
+              ["Total", total],
+              ["Terms", data.terms],
+            ) +
+            list(
+              "Lines",
+              data.lines.map(
+                (line) =>
+                  `${line.description}: ${data.currency} ${amount(line.amount)}`,
+              ),
+            ),
+          team: "finance" as const,
+          priority: "normal" as const,
+        };
+      }
+      case "email": {
+        const { data } = document;
+        const intent = data.intent[0].toUpperCase() + data.intent.slice(1);
+        return {
+          title: `${intent}: ${data.subject ?? `email from ${data.from}`}`,
+          details:
+            lines(
+              ["From", data.from],
+              ["To", data.to.join(", ")],
+              ["Subject", data.subject],
+              ["Intent", data.intent],
+              ["Urgency", data.urgency],
+            ) + list("Asks for", data.actions),
+          team:
+            data.intent === "complaint" || data.intent === "question"
+              ? ("support" as const)
+              : ("operations" as const),
+          priority: data.urgency,
+        };
+      }
+      case "letter": {
+        const { data } = document;
+        return {
+          title: data.subject ?? `Letter from ${data.from}`,
+          details:
+            [
+              lines(["From", data.from], ["To", data.to], ["Date", data.date]),
+              data.summary,
+              data.requested ? `Asks for: ${data.requested}` : "",
+            ]
+              .filter(Boolean)
+              .join("\n\n") +
+            list(
+              "Fields",
+              data.fields.map((f) => `${f.label}: ${f.value || "(blank)"}`),
+            ),
+          team: "operations" as const,
+          priority: "normal" as const,
+        };
+      }
+      case "job": {
+        const { data } = document;
+        const pay = data.salary
+          ? `${data.salary.currency} ${[data.salary.min, data.salary.max]
+              .filter((v) => v !== null)
+              .map((v) => v!.toLocaleString("en-US"))
+              .filter((v, i, all) => all.indexOf(v) === i)
+              .join("–")} per ${data.salary.period}`
+          : null;
+        return {
+          title: `Job posting: ${data.title} at ${data.company}`,
+          details:
+            lines(
+              ["Company", data.company],
+              ["Location", data.location],
+              ["Workplace", data.workplace],
+              ["Pay", pay],
+            ) +
+            list("Requirements", data.requirements) +
+            list("Responsibilities", data.responsibilities),
+          team: "operations" as const,
+          priority: "normal" as const,
+        };
+      }
+    }
+  })();
   return {
-    kind: result.output.kind,
+    ...request,
+    title: clip(request.title.trim(), MAX_TITLE_LENGTH),
+    details: clip(request.details.trim(), MAX_DETAILS_LENGTH),
+  };
+}
+
+export const StoredDocument = z
+  .object({
+    id: z.uuid(),
+    requestId: z.uuid(),
+    type: z.enum(KINDS),
+    name: z.string(),
+    // jsonb: both drivers return it parsed, so this checks its shape only.
+    data: z.record(z.string(), z.unknown()),
+    confidence: z.record(z.string(), z.number()),
+    review: z.array(z.string()),
+    createdAt: z
+      .union([z.iso.datetime(), z.date()])
+      .transform((value) =>
+        typeof value === "string" ? value : value.toISOString(),
+      ),
+  })
+  // jsonb keeps an object's keys in its own order (shortest first), not the
+  // order they were written. Parsing the record with its kind's schema puts
+  // them back in the schema's order, nested objects included, so the page
+  // lists them as the document does. A record that no longer fits is kept.
+  .transform((document) => {
+    const ordered = schemas[document.type].safeParse(document.data);
+    return ordered.success
+      ? { ...document, data: ordered.data as Record<string, unknown> }
+      : document;
+  });
+export type StoredDocument = z.output<typeof StoredDocument>;
+
+const COLUMNS = `id, request_id as "requestId", type, name, data, confidence,
+  review, created_at as "createdAt"`;
+
+/**
+ * Keeps a document's record on its request. The jsonb values go in as JSON
+ * text cast through text, as saveReport does: postgres.js encodes a value
+ * bound to a jsonb parameter itself, so text bound straight to jsonb would be
+ * stored as one JSON string.
+ */
+export async function saveDocument(input: {
+  requestId: string;
+  type: Kind;
+  name: string;
+  data: unknown;
+  confidence: Record<string, number>;
+  review: string[];
+}): Promise<StoredDocument> {
+  const rows = await query(
+    `insert into documents (request_id, type, name, data, confidence, review)
+     values ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6::text::jsonb)
+     returning ${COLUMNS}`,
+    [
+      input.requestId,
+      input.type,
+      input.name,
+      JSON.stringify(input.data),
+      JSON.stringify(input.confidence),
+      JSON.stringify(input.review),
+    ],
+  );
+  return StoredDocument.parse(rows[0]);
+}
+
+/** A request's documents, newest first; none for an id that isn't a UUID. */
+export async function listDocuments(
+  requestId: string,
+): Promise<StoredDocument[]> {
+  await io();
+  if (!z.uuid().safeParse(requestId).success) return [];
+  const rows = await query(
+    `select ${COLUMNS} from documents where request_id = $1
+     order by created_at desc, id`,
+    [requestId],
+  );
+  return rows.map((row) => StoredDocument.parse(row));
+}
+
+export type Ingested = {
+  request: WorkRequest;
+  document: StoredDocument;
+  usage: Usage;
+};
+
+/**
+ * Files a document: classify it, extract it with its kind's schema, create
+ * the request it describes, and keep the record on it. 2 model calls, more
+ * if an extraction is retried.
+ */
+export async function ingest(
+  source: Source,
+  name: string,
+  model: LanguageModel,
+  web: WebOptions = {},
+): Promise<Ingested> {
+  const classified = await classify(source, model, web);
+  const extraction = await extract(source, schemas[classified.kind], model, {
+    web,
+  });
+  const input = RequestInput.parse(
+    toRequest({
+      type: classified.kind,
+      data: extraction.data,
+    } as ExtractedDocument),
+  );
+  const request = await createRequest(input);
+  let document: StoredDocument;
+  try {
+    document = await saveDocument({
+      requestId: request.id,
+      type: classified.kind,
+      name: clip(name.trim() || "document", 200),
+      data: extraction.data,
+      confidence: extraction.confidence,
+      review: extraction.review,
+    });
+  } catch (error) {
+    // Filing is all or nothing: the caller sees a failure, so a request left
+    // without its record would be filed again on a retry.
+    await deleteRequest(request.id).catch(() => {});
+    throw error;
+  }
+  return {
+    request,
+    document,
     usage: {
-      inputTokens: result.usage.inputTokens ?? 0,
-      outputTokens: result.usage.outputTokens ?? 0,
+      inputTokens: classified.usage.inputTokens + extraction.usage.inputTokens,
+      outputTokens:
+        classified.usage.outputTokens + extraction.usage.outputTokens,
     },
   };
 }

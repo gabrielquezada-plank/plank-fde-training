@@ -91,4 +91,19 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists recordings_request_idx
     on recordings (request_id, created_at desc)`,
+  // Documents that filed a request: what WorkBot read and how sure it was.
+  // data is the record; confidence the 0 to 1 score per field; review the
+  // fields under the threshold, for a person to check.
+  `create table if not exists documents (
+    id uuid primary key default gen_random_uuid(),
+    request_id uuid not null references requests (id) on delete cascade,
+    type text not null,
+    name text not null,
+    data jsonb not null,
+    confidence jsonb not null,
+    review jsonb not null,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists documents_request_idx
+    on documents (request_id, created_at desc)`,
 ];
