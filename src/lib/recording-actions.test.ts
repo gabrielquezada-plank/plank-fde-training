@@ -139,6 +139,18 @@ describe("attachRecording", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("spreads the frames over a recording longer than 3 minutes", async () => {
+    const { id } = await request();
+    vi.mocked(duration).mockResolvedValue(360);
+    await attachRecording(id, {}, video());
+    // 90 frames over 6 minutes: 1 every 4 seconds, not the first 3 minutes.
+    expect(vi.mocked(extractFrames).mock.calls[0][1]).toEqual({ every: 4 });
+
+    vi.mocked(duration).mockResolvedValue(13.4);
+    await attachRecording(id, {}, video());
+    expect(vi.mocked(extractFrames).mock.calls[1][1]).toEqual({ every: 2 });
+  });
+
   it("names a server with no ffmpeg", async () => {
     const { id } = await request();
     vi.mocked(duration).mockRejectedValue(

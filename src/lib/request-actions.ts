@@ -28,7 +28,9 @@ import {
   askRecording,
   describeFrames,
   duration,
+  EVERY,
   extractFrames,
+  LIMIT,
   summarize,
 } from "@/lib/video";
 import { visitorId } from "@/lib/visitor";
@@ -214,15 +216,18 @@ export async function attachRecording(
   if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
 
   const model = chatModel("small");
-  const dir = await mkdtemp(join(tmpdir(), "workbot-recording-"));
+  let dir: string | undefined;
   try {
+    dir = await mkdtemp(join(tmpdir(), "workbot-recording-"));
     // A fixed name: the caller's file name is kept as data, never as a path.
     const path = join(dir, "recording");
     await writeFile(path, new Uint8Array(await file.arrayBuffer()));
-    const [seconds, frames] = await Promise.all([
-      duration(path),
-      extractFrames(path),
-    ]);
+    const seconds = await duration(path);
+    // 1 frame every 2 seconds, spread wider past 3 minutes so the 90 frames
+    // still cover the whole recording rather than its start.
+    const frames = await extractFrames(path, {
+      every: Math.max(EVERY, seconds / LIMIT),
+    });
     if (frames.length === 0) {
       return { error: "WorkBot couldn't find any frames in that video." };
     }
@@ -250,7 +255,7 @@ export async function attachRecording(
           : "WorkBot couldn't read that recording. Try a shorter or more common video file.",
     };
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    if (dir) await rm(dir, { recursive: true, force: true });
   }
 
   refresh();
