@@ -241,11 +241,11 @@ export function VoiceLine() {
           throw new Error(error ?? "WorkBot couldn't answer just now.");
         }
         const reply = PostResponse.parse(body);
+        // A request filed after a hang-up still shows, so the caller
+        // doesn't file it again.
+        if (reply.request) setFiled(reply.request);
         if (!current) return;
-        if (reply.request) {
-          setFiled(reply.request);
-          lastLine.current = true;
-        }
+        if (reply.request) lastLine.current = true;
         dispatch({ type: "reply", text: reply.say });
       } catch (error) {
         if (!current) return;
