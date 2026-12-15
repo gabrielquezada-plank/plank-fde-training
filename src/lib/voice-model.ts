@@ -6,6 +6,9 @@
  * on their own.
  */
 
+/** The longest line WorkBot speaks. It's spoken whole, so it stays short. */
+export const MAX_LINE = 300;
+
 export type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 export type Turn = { role: "caller" | "workbot"; text: string };
@@ -35,12 +38,11 @@ export const IDLE: Voice = { state: "idle", turns: [], interim: "" };
 export function next(voice: Voice, event: VoiceEvent): Voice {
   switch (event.type) {
     case "start":
-      return voice.state === "idle"
-        ? { ...voice, state: "listening", interim: "" }
-        : voice;
+      // A new call starts with no turns: the last call's request is filed.
+      return voice.state === "idle" ? { ...IDLE, state: "listening" } : voice;
 
     case "stop":
-      // The turns stay, so the transcript stays on screen after the call.
+      // The turns stay, so the transcript stays on screen until the next call.
       return voice.state === "idle" && voice.interim === ""
         ? voice
         : { ...voice, state: "idle", interim: "" };
