@@ -126,6 +126,16 @@ describe("describeFrames", () => {
     expect(usage).toEqual({ inputTokens: 200, outputTokens: 20 });
   });
 
+  it("refuses a batch that isn't a whole number of 1 or more", async () => {
+    const { model, prompts } = scripted("{}");
+    for (const batch of [0, -1, 1.5]) {
+      await expect(
+        describeFrames([frame(0)], model, { batch }),
+      ).rejects.toThrow(/batch/);
+    }
+    expect(prompts).toHaveLength(0);
+  });
+
   it("matches notes by time, leaving a skipped frame empty", async () => {
     const { model } = scripted(
       JSON.stringify({

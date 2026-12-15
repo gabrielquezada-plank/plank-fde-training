@@ -131,6 +131,9 @@ export async function describeFrames(
   model: LanguageModel,
   { batch = BATCH }: { batch?: number } = {},
 ): Promise<{ scenes: Scene[]; usage: Usage }> {
+  if (!Number.isInteger(batch) || batch < 1) {
+    throw new Error("batch must be a whole number of 1 or more.");
+  }
   const scenes: Scene[] = [];
   const usage: Usage = { inputTokens: 0, outputTokens: 0 };
   for (let start = 0; start < frames.length; start += batch) {
