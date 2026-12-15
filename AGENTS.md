@@ -31,6 +31,9 @@ local testing only. `pnpm test:live:api` runs the same tests on the API key in
 machine's Google Chrome, or else Playwright's Chromium (`pnpm exec playwright-core install
 chromium`). Its live test skips when neither is installed, as in CI.
 
+**Video:** `src/lib/video.ts` and `pnpm video` run `ffmpeg` and `ffprobe` (`brew install
+ffmpeg`). Their tests skip locally without them; CI installs ffmpeg, so they run there.
+
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on
 pull requests, and a change that fails it is not finished.
 
