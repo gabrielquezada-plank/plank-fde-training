@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { Recordings } from "@/app/requests/[id]/_components/recordings";
 import { Research } from "@/app/requests/[id]/_components/research";
 import { StatusButtons } from "@/app/requests/[id]/_components/status-buttons";
 import {
@@ -8,6 +9,7 @@ import {
   TeamBadge,
 } from "@/components/request-badges";
 import { track } from "@/lib/analytics";
+import { listRecordings } from "@/lib/recordings";
 import { latestReport } from "@/lib/reports";
 import { getRequest } from "@/lib/requests";
 
@@ -20,9 +22,10 @@ const fullTime = new Intl.DateTimeFormat("en-US", {
 
 /** One request in full. An unknown id renders the not-found page. */
 export async function RequestDetail({ id }: { id: string }) {
-  const [request, report] = await Promise.all([
+  const [request, report, recordings] = await Promise.all([
     getRequest(id),
     latestReport(id),
+    listRecordings(id),
   ]);
   if (!request) notFound();
 
@@ -51,6 +54,7 @@ export async function RequestDetail({ id }: { id: string }) {
         <StatusButtons id={request.id} status={request.status} />
       </div>
       <Research id={request.id} report={report} />
+      <Recordings id={request.id} recordings={recordings} />
     </article>
   );
 }

@@ -3,13 +3,19 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { z } from "zod";
 
 import { track } from "@/lib/analytics";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { chatModel } from "@/lib/chat";
+import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
+import { getRecording, saveRecording } from "@/lib/recordings";
 import { saveReport } from "@/lib/reports";
 import { RequestInput, RequestStatus } from "@/lib/request-model";
 import {
@@ -18,6 +24,13 @@ import {
   getRequest,
   updateRequest,
 } from "@/lib/requests";
+import {
+  askRecording,
+  describeFrames,
+  duration,
+  extractFrames,
+  summarize,
+} from "@/lib/video";
 import { visitorId } from "@/lib/visitor";
 
 type Field = "title" | "details" | "team" | "priority";
@@ -129,13 +142,7 @@ export async function investigateRequest(id: unknown): Promise<void> {
   const request = await getRequest(id);
   if (!request) notFound();
 
-  // The same key as the API's callerKey: the visitor, or else the IP.
-  const visitor = await visitorId();
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
-  const { allowed } = await hit(
-    visitor ? `visitor:${visitor}` : `ip:${ip || "unknown"}`,
-  );
-  if (!allowed) throw new Error(TOO_MANY_REQUESTS);
+  if (!(await allowed())) throw new Error(TOO_MANY_REQUESTS);
 
   const result = await investigate(
     `${request.title}\n\n${request.details}`,
@@ -157,4 +164,145 @@ export async function investigateRequest(id: unknown): Promise<void> {
   });
 
   refresh();
+}
+
+/**
+ * Counts a paid action against the caller's hourly limit, with the same key
+ * as the API's callerKey: the visitor, or else the IP.
+ */
+async function allowed(): Promise<boolean> {
+  const visitor = await visitorId();
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+  const { allowed } = await hit(
+    visitor ? `visitor:${visitor}` : `ip:${ip || "unknown"}`,
+  );
+  return allowed;
+}
+
+/** The largest recording accepted, as next.config.ts lets through. */
+const MAX_RECORDING_BYTES = 50 * 1024 * 1024;
+
+export type AttachState = { error?: string };
+
+/**
+ * The Recordings section's upload. The file goes to a temporary directory,
+ * where ffmpeg takes its frames and length; the small model describes the
+ * frames and writes the timeline, and the notes are filed on the request. A
+ * finally removes the directory, so WorkBot never keeps the video. A failure
+ * comes back as a message for the form, such as a server without ffmpeg.
+ */
+export async function attachRecording(
+  id: unknown,
+  _state: AttachState,
+  formData: FormData,
+): Promise<AttachState> {
+  if (typeof id !== "string") notFound();
+  const request = await getRequest(id);
+  if (!request) notFound();
+
+  // Checked before a byte is read, and before any model call.
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Choose a video to attach." };
+  }
+  if (!file.type.startsWith("video/")) {
+    return { error: "That file isn't a video." };
+  }
+  if (file.size > MAX_RECORDING_BYTES) {
+    return { error: "Recordings can be at most 50 MB." };
+  }
+  if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
+
+  const model = chatModel("small");
+  const dir = await mkdtemp(join(tmpdir(), "workbot-recording-"));
+  try {
+    // A fixed name: the caller's file name is kept as data, never as a path.
+    const path = join(dir, "recording");
+    await writeFile(path, new Uint8Array(await file.arrayBuffer()));
+    const [seconds, frames] = await Promise.all([
+      duration(path),
+      extractFrames(path),
+    ]);
+    if (frames.length === 0) {
+      return { error: "WorkBot couldn't find any frames in that video." };
+    }
+    const { scenes, usage: described } = await describeFrames(frames, model);
+    const { timeline, usage: summarized } = await summarize(scenes, model);
+    const recording = await saveRecording({
+      requestId: request.id,
+      name: file.name.slice(0, 200) || "recording",
+      seconds,
+      scenes,
+      summary: timeline,
+    });
+    await track("recording_attached", {
+      requestId: request.id,
+      seconds: Math.round(recording.seconds),
+      frames: frames.length,
+      dollars: dollars(model, described, summarized),
+    });
+  } catch (error) {
+    console.error("attachRecording:", error);
+    return {
+      error:
+        error instanceof Error && /not installed/.test(error.message)
+          ? "This server can't read videos: it has no ffmpeg."
+          : "WorkBot couldn't read that recording. Try a shorter or more common video file.",
+    };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+
+  refresh();
+  return {};
+}
+
+export type AskState =
+  | { question: string; answer: string }
+  | { question: string; error: string }
+  | null;
+
+/**
+ * A question about a recording, answered from its stored frame notes in one
+ * text call, for useActionState: the last question and its answer.
+ */
+export async function askAboutRecording(
+  recordingId: unknown,
+  state: AskState,
+  formData: FormData,
+): Promise<AskState> {
+  const raw = formData.get("question");
+  const question = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+  if (!question || typeof recordingId !== "string") return state;
+  const recording = await getRecording(recordingId);
+  if (!recording) notFound();
+  if (!(await allowed())) return { question, error: TOO_MANY_REQUESTS };
+
+  try {
+    const { answer } = await askRecording(
+      recording.scenes,
+      question,
+      chatModel("small"),
+    );
+    return { question, answer };
+  } catch (error) {
+    console.error("askAboutRecording:", error);
+    return { question, error: "WorkBot couldn't answer just now." };
+  }
+}
+
+/** What the calls cost on the model's price, or 0 without one. */
+function dollars(
+  model: ReturnType<typeof chatModel>,
+  ...spent: Usage[]
+): number {
+  const modelId = typeof model === "string" ? model : model.modelId;
+  const total = spent.reduce(
+    (sum, u) => ({
+      inputTokens: sum.inputTokens + u.inputTokens,
+      outputTokens: sum.outputTokens + u.outputTokens,
+    }),
+    { inputTokens: 0, outputTokens: 0 },
+  );
+  return costOf(modelId, total) ?? 0;
 }

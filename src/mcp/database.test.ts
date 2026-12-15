@@ -125,6 +125,7 @@ describe("databaseServer", () => {
       "memories",
       "notes",
       "rate_limits",
+      "recordings",
       "reports",
       "requests",
     ]);
