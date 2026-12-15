@@ -24,5 +24,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The video tests extract frames from a test pattern ffmpeg generates.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # An Ubuntu mirror has hung this step for 20+ minutes, so each try gets
+      # 150 seconds and a slow mirror is retried, up to 3 times; the step's
+      # own limit is the backstop.
+      - name: Install ffmpeg
+        timeout-minutes: 8
+        run: |
+          for try in 1 2 3; do
+            if sudo timeout 150 sh -c 'apt-get update -o Acquire::Retries=3 && apt-get install -y --no-install-recommends -o Acquire::Retries=3 ffmpeg'; then
+              exit 0
+            fi
+            echo "Installing ffmpeg failed or timed out (try $try of 3)."
+          done
+          exit 1
       - run: pnpm check
