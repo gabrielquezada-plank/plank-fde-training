@@ -35,6 +35,28 @@ export const MEDIA_TYPES = [
 ] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
+/**
+ * Whether a file's first bytes match the media type it claims. A browser
+ * labels a file by its name, so a renamed file would otherwise reach the
+ * model as something it isn't.
+ */
+export function looksLike(bytes: Uint8Array, mediaType: MediaType): boolean {
+  const starts = (...signature: number[]) =>
+    signature.every((byte, index) => bytes[index] === byte);
+  const ascii = (text: string, at = 0) =>
+    [...text].every((char, index) => bytes[at + index] === char.charCodeAt(0));
+  switch (mediaType) {
+    case "application/pdf":
+      return ascii("%PDF-");
+    case "image/png":
+      return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/jpeg":
+      return starts(0xff, 0xd8, 0xff);
+    case "image/webp":
+      return ascii("RIFF") && ascii("WEBP", 8);
+  }
+}
+
 /** Where a document comes from: its text, a public page, or a file. */
 export type Source =
   | { kind: "text"; text: string }

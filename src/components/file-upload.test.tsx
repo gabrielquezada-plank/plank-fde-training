@@ -40,4 +40,24 @@ describe("FileUpload", () => {
     expect(html).toContain("Reading the document…");
     expect(html).toContain('disabled=""');
   });
+
+  it("lets the picker choose several files with multiple", () => {
+    status.pending = false;
+    const one = render().match(/<input[^>]*>/)?.[0] ?? "";
+    expect(one).not.toContain("multiple");
+    const html = renderToStaticMarkup(
+      <FileUpload
+        action={async () => ({})}
+        name="documents"
+        accept=".pdf"
+        icon={<svg />}
+        label="Upload documents"
+        busyLabel="Uploading…"
+        multiple
+      />,
+    );
+    const input = html.match(/<input[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('multiple=""');
+    expect(input).toContain('name="documents"');
+  });
 });

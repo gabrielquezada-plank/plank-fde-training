@@ -136,6 +136,22 @@ export async function deleteRequest(
   return parse(rows)[0];
 }
 
+/**
+ * Requests not done yet, filed more than the given days ago, oldest first:
+ * the morning reminders check in with each one's team.
+ */
+export async function staleRequests(days: number): Promise<WorkRequest[]> {
+  return parse(
+    await query(
+      `select ${COLUMNS} from requests
+       where status <> 'done'
+         and created_at < now() - $1::double precision * interval '1 day'
+       order by created_at, seq`,
+      [days],
+    ),
+  );
+}
+
 type Counts<K extends string> = Record<K, number>;
 
 export type RequestSummary = {

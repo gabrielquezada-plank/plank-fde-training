@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { Invoice } from "@/lib/document-model";
-import { content, extract, fromPath, MAX_TEXT } from "@/lib/extract";
+import { content, extract, fromPath, looksLike, MAX_TEXT } from "@/lib/extract";
 
 /** A model that answers each call with the next reply, recording prompts. */
 function scripted(...replies: string[]) {
@@ -199,5 +199,36 @@ describe("fromPath", () => {
       kind: "url",
       url: "https://example.com/x",
     });
+  });
+});
+
+describe("looksLike", () => {
+  const bytes = (...values: (number | string)[]) =>
+    new Uint8Array(
+      values.flatMap((value) =>
+        typeof value === "string"
+          ? [...value].map((char) => char.charCodeAt(0))
+          : [value],
+      ),
+    );
+
+  it("knows each media type by its first bytes", () => {
+    expect(looksLike(bytes("%PDF-1.7"), "application/pdf")).toBe(true);
+    expect(
+      looksLike(bytes(0x89, "PNG", 0x0d, 0x0a, 0x1a, 0x0a, 0, 0), "image/png"),
+    ).toBe(true);
+    expect(looksLike(bytes(0xff, 0xd8, 0xff, 0xe0), "image/jpeg")).toBe(true);
+    expect(looksLike(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8 "), "image/webp")).toBe(
+      true,
+    );
+  });
+
+  it("refuses bytes that don't match the claimed type", () => {
+    expect(looksLike(bytes("hello"), "application/pdf")).toBe(false);
+    expect(looksLike(bytes("%PDF-1.7"), "image/png")).toBe(false);
+    expect(looksLike(bytes("RIFF", 0, 0, 0, 0, "WAVE"), "image/webp")).toBe(
+      false,
+    );
+    expect(looksLike(new Uint8Array(), "image/jpeg")).toBe(false);
   });
 });
