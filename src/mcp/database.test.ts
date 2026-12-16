@@ -131,6 +131,7 @@ describe("databaseServer", () => {
       "recordings",
       "reports",
       "requests",
+      "traces",
     ]);
   });
 });

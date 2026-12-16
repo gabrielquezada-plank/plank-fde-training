@@ -6,6 +6,7 @@ import type {
   StreamEvents,
   Usage,
 } from "@/lib/providers";
+import { recordTrace } from "@/lib/tracing";
 
 /** Settings applied to every call in the session. */
 export type SessionSettings = Pick<
@@ -51,6 +52,7 @@ export class Session {
   async send(text: string, events: StreamEvents): Promise<string> {
     const user: Message = { role: "user", content: text };
     let reply = "";
+    const started = performance.now();
     const usage = await this.provider.stream(
       {
         model: this.model,
@@ -67,7 +69,9 @@ export class Session {
       },
     );
     this.history.push(user, { role: "assistant", content: reply });
-    this.record(this.model, usage);
+    await this.record(this.model, usage, this.provider, {
+      ms: performance.now() - started,
+    });
     return reply;
   }
 
@@ -79,15 +83,43 @@ export class Session {
 
   /**
    * Counts the usage of a call made on the session's behalf, priced by the
-   * model list of the provider that answered it.
+   * model list of the provider that answered it, and traces it for the
+   * tenant terminal. A provider without prices, such as claude-cli on the
+   * subscription, is traced with no dollars.
    */
-  record(
+  async record(
     model: string,
     usage: Usage,
     provider: Provider = this.provider,
-  ): void {
+    {
+      ms = 0,
+      name = "chat",
+      trace = true,
+    }: {
+      ms?: number;
+      name?: string;
+      /** False for calls already traced, such as those through chatModel. */
+      trace?: boolean;
+    } = {},
+  ): Promise<void> {
     const price = provider.models.find((m) => m.id === model)?.price;
     this.turns.push({ model, usage, price });
+    if (!trace) return;
+    await recordTrace({
+      tenant: "terminal",
+      name,
+      model,
+      input: usage.inputTokens,
+      output: usage.outputTokens,
+      cached: 0,
+      dollars: price
+        ? (usage.inputTokens * price.input +
+            usage.outputTokens * price.output) /
+          1_000_000
+        : undefined,
+      ms,
+      ok: true,
+    });
   }
 
   /** Adds up tokens and dollars, pricing each turn by its own model. */

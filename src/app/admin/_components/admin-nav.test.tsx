@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe("AdminNav", () => {
-  it("links to Overview, Inbox, Requests, Assistant and Settings under an Admin label", () => {
+  it("links to Overview, Inbox, Traces, Requests, Assistant and Settings under an Admin label", () => {
     const html = renderToStaticMarkup(<AdminNav />);
 
     expect(html).toMatch(/<p[^>]*uppercase[^>]*>Admin<\/p>/);
@@ -25,7 +25,10 @@ describe("AdminNav", () => {
     expect(html).toMatch(/href="\/admin\/inbox"[^>]*>Inbox</);
     // Inbox sits between Overview and Requests.
     expect(html.indexOf(">Overview<")).toBeLessThan(html.indexOf(">Inbox<"));
-    expect(html.indexOf(">Inbox<")).toBeLessThan(html.indexOf(">Requests<"));
+    expect(html).toMatch(/href="\/admin\/traces"[^>]*>Traces</);
+    // Traces sits between Inbox and Requests.
+    expect(html.indexOf(">Inbox<")).toBeLessThan(html.indexOf(">Traces<"));
+    expect(html.indexOf(">Traces<")).toBeLessThan(html.indexOf(">Requests<"));
     expect(html.indexOf(">Overview<")).toBeLessThan(html.indexOf(">Requests<"));
     expect(html.indexOf(">Requests<")).toBeLessThan(
       html.indexOf(">Assistant<"),

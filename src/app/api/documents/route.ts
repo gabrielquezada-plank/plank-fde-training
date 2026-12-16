@@ -15,6 +15,7 @@ import {
 } from "@/lib/extract";
 import { rateLimited } from "@/lib/rate-limit";
 import { assertPublic, defaultLookup } from "@/lib/tools/web";
+import { withTrace } from "@/lib/tracing";
 
 // Classifying and extracting are 2 model calls, more on a retry.
 export const maxDuration = 120;
@@ -103,7 +104,9 @@ export async function POST(request: Request) {
 
   let filed;
   try {
-    filed = await ingest(source, name, chatModel("small"));
+    filed = await withTrace({ tenant: "api", name: "document" }, () =>
+      ingest(source, name, chatModel("small")),
+    );
   } catch (error) {
     console.error("POST /api/documents:", error);
     return Response.json(

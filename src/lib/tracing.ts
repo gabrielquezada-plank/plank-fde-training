@@ -1,0 +1,306 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import type {
+  LanguageModelV4,
+  LanguageModelV4Middleware,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from "@ai-sdk/provider";
+import { wrapLanguageModel } from "ai";
+import { io } from "next/cache";
+import { z } from "zod";
+
+import { query } from "@/lib/db";
+import { callCost } from "@/lib/providers";
+
+/**
+ * A trace of every model call: what it cost, how long it took, whether it
+ * failed, and whom it was for. The record is made where WorkBot builds the
+ * model, so no call site records anything itself. Traces keep counts only,
+ * never the prompt or the reply, so the table holds no personal data.
+ */
+
+/** Who a call is for and what it's for, set once at the top of a request. */
+export type TraceContext = {
+  /** Whom the cost is charged to: a visitor's id, api, admin, workflow… */
+  tenant: string;
+  /** What the call does: chat, intake, extract… */
+  name: string;
+  /** The prompt and its version, such as workbot/system@1. */
+  prompt?: string;
+};
+
+const store = new AsyncLocalStorage<TraceContext>();
+
+/** Outside any withTrace, such as in a script: charged to nobody in particular. */
+const UNTRACED: TraceContext = { tenant: "unknown", name: "call" };
+
+/**
+ * Runs fn with a trace context that every model call inside reads, through
+ * everything it awaits. A nested withTrace keeps what it doesn't set, so a
+ * route can name a call without repeating its tenant.
+ */
+export function withTrace<T>(context: Partial<TraceContext>, fn: () => T): T {
+  const parent = store.getStore() ?? UNTRACED;
+  return store.run({ ...parent, ...context }, fn);
+}
+
+/** The trace context of the code running now. */
+export function currentTrace(): TraceContext {
+  return store.getStore() ?? UNTRACED;
+}
+
+export type TraceRecord = TraceContext & {
+  model: string;
+  /** All input tokens, cached ones included. */
+  input: number;
+  output: number;
+  /** Input tokens read from the prompt cache. */
+  cached: number;
+  /** Undefined when the model has no published price. */
+  dollars?: number;
+  ms: number;
+  ok: boolean;
+  error?: string;
+};
+
+/**
+ * Keeps one call's record. It never throws into the call: a tracing
+ * failure is logged, and the reply still goes out.
+ */
+export async function recordTrace(record: TraceRecord): Promise<void> {
+  try {
+    await query(
+      `insert into traces
+         (tenant, name, prompt, model, input, output, cached, dollars, ms, ok, error)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [
+        record.tenant.slice(0, 200),
+        record.name.slice(0, 100),
+        record.prompt?.slice(0, 200) ?? null,
+        record.model.slice(0, 100),
+        Math.round(record.input),
+        Math.round(record.output),
+        Math.round(record.cached),
+        record.dollars ?? null,
+        Math.round(record.ms),
+        record.ok,
+        record.error?.slice(0, 500) ?? null,
+      ],
+    );
+  } catch (error) {
+    console.error("recordTrace:", error);
+  }
+}
+
+/** The usage's tokens, split by how the cache served the input. */
+function tokensOf(usage: LanguageModelV4Usage | undefined) {
+  const total = usage?.inputTokens.total ?? 0;
+  const cacheRead = usage?.inputTokens.cacheRead ?? 0;
+  const cacheWrite = usage?.inputTokens.cacheWrite ?? 0;
+  return {
+    input: total,
+    cacheRead,
+    cacheWrite,
+    uncached: usage?.inputTokens.noCache ?? total - cacheRead - cacheWrite,
+    output: usage?.outputTokens.total ?? 0,
+  };
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Builds a call's record. The context comes in from the call's start: a
+ * stream finishes after its request may have returned, when the store
+ * could be gone.
+ */
+function recordOf(
+  context: TraceContext,
+  modelId: string,
+  started: number,
+  usage: LanguageModelV4Usage | undefined,
+  error?: unknown,
+): TraceRecord {
+  const tokens = tokensOf(usage);
+  return {
+    ...context,
+    model: modelId,
+    input: tokens.input,
+    output: tokens.output,
+    cached: tokens.cacheRead,
+    dollars: callCost(modelId, {
+      input: tokens.uncached,
+      cacheRead: tokens.cacheRead,
+      cacheWrite: tokens.cacheWrite,
+      output: tokens.output,
+    }),
+    ms: performance.now() - started,
+    ok: error === undefined,
+    error: error === undefined ? undefined : messageOf(error),
+  };
+}
+
+const tracing: LanguageModelV4Middleware = {
+  specificationVersion: "v4",
+  async wrapGenerate({ doGenerate, model }) {
+    const context = currentTrace();
+    const started = performance.now();
+    try {
+      const result = await doGenerate();
+      await recordTrace(
+        recordOf(context, model.modelId, started, result.usage),
+      );
+      return result;
+    } catch (error) {
+      await recordTrace(
+        recordOf(context, model.modelId, started, undefined, error),
+      );
+      throw error;
+    }
+  },
+  async wrapStream({ doStream, model }) {
+    const context = currentTrace();
+    const started = performance.now();
+    let result;
+    try {
+      result = await doStream();
+    } catch (error) {
+      // The stream never started: record it as it throws.
+      await recordTrace(
+        recordOf(context, model.modelId, started, undefined, error),
+      );
+      throw error;
+    }
+    let usage: LanguageModelV4Usage | undefined;
+    let failure: unknown;
+    const watch = new TransformStream<
+      LanguageModelV4StreamPart,
+      LanguageModelV4StreamPart
+    >({
+      transform(part, controller) {
+        if (part.type === "finish") usage = part.usage;
+        // A stream can also fail midway, with an error part.
+        if (part.type === "error" && failure === undefined) {
+          failure = part.error ?? "stream error";
+        }
+        controller.enqueue(part);
+      },
+      async flush() {
+        await recordTrace(
+          recordOf(context, model.modelId, started, usage, failure),
+        );
+      },
+    });
+    return { ...result, stream: result.stream.pipeThrough(watch) };
+  },
+};
+
+/** A model whose every call, generated or streamed, is traced. */
+export function traced(model: LanguageModelV4): LanguageModelV4 {
+  return wrapLanguageModel({ model, middleware: tracing });
+}
+
+// The summary the admin page shows.
+
+const number = z.coerce.number();
+
+const Totals = z.object({
+  calls: number,
+  errors: number,
+  dollars: number,
+  cached: number,
+  p50: number.nullable(),
+  p95: number.nullable(),
+});
+
+const ByTenant = z.object({
+  tenant: z.string(),
+  calls: number,
+  dollars: number,
+});
+
+const ByPrompt = z.object({
+  prompt: z.string(),
+  calls: number,
+  dollars: number,
+  p50: number,
+});
+
+export const Trace = z.object({
+  id: z.uuid(),
+  createdAt: z
+    .union([z.iso.datetime(), z.date()])
+    .transform((value) =>
+      typeof value === "string" ? value : value.toISOString(),
+    ),
+  tenant: z.string(),
+  name: z.string(),
+  prompt: z.string().nullable(),
+  model: z.string(),
+  input: number,
+  output: number,
+  cached: number,
+  dollars: number.nullable(),
+  ms: number,
+  ok: z.boolean(),
+  error: z.string().nullable(),
+});
+export type Trace = z.output<typeof Trace>;
+
+export type TraceSummary = z.output<typeof Totals> & {
+  hours: number;
+  byTenant: z.output<typeof ByTenant>[];
+  byPrompt: z.output<typeof ByPrompt>[];
+  latest: Trace[];
+};
+
+/**
+ * The last hours of calls: the count, the errors, what they cost, the
+ * cached input, and the median and 95th-percentile latency, with spend by
+ * tenant, spend and latency by prompt version, and the latest calls.
+ */
+export async function traceSummary(
+  hours = 24,
+  latest = 30,
+): Promise<TraceSummary> {
+  await io();
+  const since = `created_at > now() - $1::double precision * interval '1 hour'`;
+  const [totals] = await query(
+    `select count(*) as calls,
+       count(*) filter (where not ok) as errors,
+       coalesce(sum(dollars), 0) as dollars,
+       coalesce(sum(cached), 0) as cached,
+       percentile_cont(0.5) within group (order by ms) as p50,
+       percentile_cont(0.95) within group (order by ms) as p95
+     from traces where ${since}`,
+    [hours],
+  );
+  const byTenant = await query(
+    `select tenant, count(*) as calls, coalesce(sum(dollars), 0) as dollars
+     from traces where ${since}
+     group by tenant order by dollars desc, calls desc, tenant`,
+    [hours],
+  );
+  const byPrompt = await query(
+    `select prompt, count(*) as calls, coalesce(sum(dollars), 0) as dollars,
+       percentile_cont(0.5) within group (order by ms) as p50
+     from traces where ${since} and prompt is not null
+     group by prompt order by prompt`,
+    [hours],
+  );
+  const rows = await query(
+    `select id, created_at as "createdAt", tenant, name, prompt, model, input,
+       output, cached, dollars, ms, ok, error
+     from traces where ${since}
+     order by created_at desc, seq desc limit $2`,
+    [hours, latest],
+  );
+  return {
+    hours,
+    ...Totals.parse(totals),
+    byTenant: byTenant.map((row) => ByTenant.parse(row)),
+    byPrompt: byPrompt.map((row) => ByPrompt.parse(row)),
+    latest: rows.map((row) => Trace.parse(row)),
+  };
+}

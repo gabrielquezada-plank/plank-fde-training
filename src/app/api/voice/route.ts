@@ -7,6 +7,7 @@ import {
 import { track } from "@/lib/analytics";
 import { chatModel } from "@/lib/chat";
 import { rateLimited } from "@/lib/rate-limit";
+import { withTrace } from "@/lib/tracing";
 import { voiceTurn, type VoiceReply } from "@/lib/voice";
 
 const badRequest = (issues: BadRequest["issues"]) =>
@@ -48,7 +49,9 @@ export async function POST(request: Request) {
 
   let reply: VoiceReply;
   try {
-    reply = await voiceTurn(body.data.turns, chatModel("small"));
+    reply = await withTrace({ tenant: "api", name: "voice" }, () =>
+      voiceTurn(body.data.turns, chatModel("small")),
+    );
   } catch {
     return Response.json(
       {

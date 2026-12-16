@@ -30,8 +30,9 @@ import {
   type Compacted,
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
-import { rateLimited } from "@/lib/rate-limit";
-import { SYSTEM_PROMPT } from "@/lib/system-prompt";
+import { callerKey, rateLimited } from "@/lib/rate-limit";
+import { SYSTEM_PROMPT, SYSTEM_PROMPT_VERSION } from "@/lib/system-prompt";
+import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
 
 // A tool loop on the large model can outlast the platform's default limit;
@@ -111,6 +112,8 @@ export async function POST(request: Request) {
 
   // Without a visitor id, nothing is read and nothing is kept.
   const visitor = await visitorId();
+  // The calls are charged to the visitor, or to the caller's key without one.
+  const tenant = visitor ?? callerKey(request);
   // The most recent memories only, so the prompt stays small.
   const known = visitor ? recentMemories(await listMemories(visitor)) : [];
   const note = memoryNote(known);
@@ -119,7 +122,9 @@ export async function POST(request: Request) {
   // carry a summary of the rest in the instructions.
   let context: Compacted;
   try {
-    context = await compact(chatModel("small"), messages.data, CONTEXT_BUDGET);
+    context = await withTrace({ tenant, name: "summary" }, () =>
+      compact(chatModel("small"), messages.data, CONTEXT_BUDGET),
+    );
   } catch (error) {
     // A failed summary must not break the chat: answer from what fits.
     console.error("Could not summarize the conversation", error);
@@ -135,14 +140,20 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n\n");
 
-  const result = streamText({
-    model: chatModel(),
-    system,
-    messages: await convertToModelMessages(context.messages),
-    tools: chatTools,
-    // The same 8 rounds as the terminal's tool loop.
-    stopWhen: isStepCount(MAX_ROUNDS),
-  });
+  const modelMessages = await convertToModelMessages(context.messages);
+  // Every round of the tool loop starts inside the trace and keeps it.
+  const result = withTrace(
+    { tenant, name: "chat", prompt: SYSTEM_PROMPT_VERSION },
+    () =>
+      streamText({
+        model: chatModel(),
+        system,
+        messages: modelMessages,
+        tools: chatTools,
+        // The same 8 rounds as the terminal's tool loop.
+        stopWhen: isStepCount(MAX_ROUNDS),
+      }),
+  );
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
@@ -158,10 +169,8 @@ export async function POST(request: Request) {
         // The next conversation sees the new facts; this one does not.
         after(async () => {
           try {
-            const facts = await extractMemories(
-              chatModel("small"),
-              { user, assistant },
-              known,
+            const facts = await withTrace({ tenant, name: "memory" }, () =>
+              extractMemories(chatModel("small"), { user, assistant }, known),
             );
             await remember(visitor, facts);
           } catch (error) {

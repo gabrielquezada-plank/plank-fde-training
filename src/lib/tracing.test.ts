@@ -1,0 +1,317 @@
+import { generateText, simulateReadableStream, streamText } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { query } from "@/lib/db";
+import { callCost } from "@/lib/providers";
+import { Session } from "@/lib/session";
+import {
+  currentTrace,
+  recordTrace,
+  traced,
+  traceSummary,
+  withTrace,
+} from "@/lib/tracing";
+
+beforeEach(async () => {
+  await query("delete from traces");
+});
+
+const rows = () =>
+  query<Record<string, unknown>>(
+    `select tenant, name, prompt, model, input, output, cached, dollars, ms,
+       ok, error
+     from traces order by created_at, seq`,
+  );
+
+/** 3,000 input tokens: 1,000 uncached, 1,500 read from the cache, 500 written. */
+const USAGE = {
+  inputTokens: {
+    total: 3000,
+    noCache: 1000,
+    cacheRead: 1500,
+    cacheWrite: 500,
+  },
+  outputTokens: { total: 200, text: 200, reasoning: undefined },
+};
+// Haiku: $0.1 input, $0.01 cache read, $0.125 cache write, $0.5 output per M.
+const DOLLARS = (1000 * 0.1 + 1500 * 0.01 + 500 * 0.125 + 200 * 0.5) / 1e6;
+
+const finish = { unified: "stop" as const, raw: undefined };
+
+function generating() {
+  return new MockLanguageModelV4({
+    modelId: "claude-haiku-5-5",
+    doGenerate: async () => ({
+      content: [{ type: "text", text: "Hello." }],
+      finishReason: finish,
+      usage: USAGE,
+      warnings: [],
+    }),
+  });
+}
+
+function streaming(error?: Error) {
+  return new MockLanguageModelV4({
+    modelId: "claude-haiku-5-5",
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "1" },
+          { type: "text-delta", id: "1", delta: "Hello." },
+          ...(error ? [{ type: "error" as const, error }] : []),
+          { type: "text-end", id: "1" },
+          { type: "finish", finishReason: finish, usage: USAGE },
+        ],
+      }),
+    }),
+  });
+}
+
+describe("traced", () => {
+  it("records a call with its tenant, tokens, cached tokens and dollars", async () => {
+    await withTrace(
+      { tenant: "visitor-1", name: "chat", prompt: "workbot/system@1" },
+      () => generateText({ model: traced(generating()), prompt: "Hi" }),
+    );
+
+    const [row] = await rows();
+    expect(row).toMatchObject({
+      tenant: "visitor-1",
+      name: "chat",
+      prompt: "workbot/system@1",
+      model: "claude-haiku-5-5",
+      input: 3000,
+      output: 200,
+      cached: 1500,
+      ok: true,
+      error: null,
+    });
+    expect(row.dollars).toBeCloseTo(DOLLARS, 12);
+    expect(row.ms).toEqual(expect.any(Number));
+  });
+
+  it("records a stream once it has finished", async () => {
+    const result = await withTrace({ tenant: "api", name: "generate" }, () =>
+      streamText({ model: traced(streaming()), prompt: "Hi" }),
+    );
+    expect(await result.text).toBe("Hello.");
+
+    const [row] = await rows();
+    expect(row).toMatchObject({
+      tenant: "api",
+      name: "generate",
+      input: 3000,
+      output: 200,
+      cached: 1500,
+      ok: true,
+    });
+    expect(row.dollars).toBeCloseTo(DOLLARS, 12);
+  });
+
+  it("records a failing call as failed, and it still throws", async () => {
+    const failing = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doGenerate: async () => {
+        throw new Error("Overloaded");
+      },
+    });
+
+    await expect(
+      withTrace({ tenant: "api", name: "intake" }, () =>
+        generateText({ model: traced(failing), prompt: "Hi", maxRetries: 0 }),
+      ),
+    ).rejects.toThrow("Overloaded");
+
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        tenant: "api",
+        name: "intake",
+        ok: false,
+        error: "Overloaded",
+        input: 0,
+        output: 0,
+      }),
+    ]);
+  });
+
+  it("records a stream that carries an error part as failed", async () => {
+    const result = withTrace({ tenant: "visitor-1", name: "chat" }, () =>
+      streamText({
+        model: traced(streaming(new Error("Stream broke"))),
+        prompt: "Hi",
+        onError: () => {},
+      }),
+    );
+    await result.consumeStream();
+
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        tenant: "visitor-1",
+        ok: false,
+        error: "Stream broke",
+      }),
+    ]);
+  });
+
+  it("charges a call outside any trace to unknown", async () => {
+    await generateText({ model: traced(generating()), prompt: "Hi" });
+    expect(await rows()).toEqual([
+      expect.objectContaining({ tenant: "unknown", name: "call" }),
+    ]);
+  });
+});
+
+describe("withTrace", () => {
+  it("keeps what a nested trace doesn't set", () => {
+    withTrace({ tenant: "visitor-1", name: "chat" }, () => {
+      withTrace({ name: "summary" }, () => {
+        expect(currentTrace()).toEqual({
+          tenant: "visitor-1",
+          name: "summary",
+        });
+      });
+      expect(currentTrace().name).toBe("chat");
+    });
+  });
+});
+
+describe("recordTrace", () => {
+  it("never throws into the call", async () => {
+    await expect(
+      recordTrace({ tenant: "x" } as Parameters<typeof recordTrace>[0]),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe("callCost", () => {
+  it("prices cached input at the model's cache rates", () => {
+    expect(
+      callCost("claude-sonnet-5-5", {
+        input: 1_000_000,
+        cacheRead: 1_000_000,
+        cacheWrite: 1_000_000,
+        output: 1_000_000,
+      }),
+    ).toBeCloseTo(2 + 0.1 + 2.5 + 10, 10);
+    expect(
+      callCost("unknown-model", {
+        input: 1,
+        cacheRead: 0,
+        cacheWrite: 0,
+        output: 1,
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("Session.record", () => {
+  it("traces a terminal turn, with no dollars on an unpriced provider", async () => {
+    const provider = {
+      name: "claude-cli",
+      models: [{ id: "haiku" }],
+      stream: async () => ({ inputTokens: 0, outputTokens: 0 }),
+    };
+    const session = new Session(provider, "haiku", "You are WorkBot.");
+
+    await session.record("haiku", { inputTokens: 120, outputTokens: 30 });
+
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        tenant: "terminal",
+        name: "chat",
+        model: "haiku",
+        input: 120,
+        output: 30,
+        dollars: null,
+        ok: true,
+      }),
+    ]);
+  });
+});
+
+describe("traceSummary", () => {
+  const call = (
+    tenant: string,
+    ms: number,
+    dollars: number,
+    extra: Partial<Parameters<typeof recordTrace>[0]> = {},
+  ) =>
+    recordTrace({
+      tenant,
+      name: "chat",
+      prompt: "workbot/system@1",
+      model: "claude-haiku-5-5",
+      input: 1000,
+      output: 100,
+      cached: 400,
+      dollars,
+      ms,
+      ok: true,
+      ...extra,
+    });
+
+  it("adds up the calls, errors, spend, cache and latency", async () => {
+    await call("visitor-1", 100, 0.002);
+    await call("visitor-1", 200, 0.003);
+    await call("api", 300, 0.001, { prompt: undefined, name: "intake" });
+    await call("api", 400, 0.004, {
+      ok: false,
+      error: "Overloaded",
+      prompt: "workbot/system@2",
+    });
+    // Older than the window: left out.
+    await call("visitor-1", 9000, 1);
+    await query(
+      `update traces set created_at = now() - interval '2 days' where ms = 9000`,
+    );
+
+    const summary = await traceSummary(24);
+
+    expect(summary).toMatchObject({
+      hours: 24,
+      calls: 4,
+      errors: 1,
+      cached: 1600,
+    });
+    expect(summary.dollars).toBeCloseTo(0.01, 10);
+    expect(summary.p50).toBeCloseTo(250);
+    expect(summary.p95).toBeCloseTo(385);
+    // Both tenants spent $0.005, so their order is a tie.
+    expect(summary.byTenant).toHaveLength(2);
+    expect(summary.byTenant).toEqual(
+      expect.arrayContaining([
+        { tenant: "visitor-1", calls: 2, dollars: expect.closeTo(0.005, 10) },
+        { tenant: "api", calls: 2, dollars: expect.closeTo(0.005, 10) },
+      ]),
+    );
+    expect(summary.byPrompt).toEqual([
+      {
+        prompt: "workbot/system@1",
+        calls: 2,
+        dollars: expect.closeTo(0.005, 10),
+        p50: 150,
+      },
+      {
+        prompt: "workbot/system@2",
+        calls: 1,
+        dollars: expect.closeTo(0.004, 10),
+        p50: 400,
+      },
+    ]);
+    expect(summary.latest.map(({ ms }) => ms)).toEqual([400, 300, 200, 100]);
+    expect(summary.latest[0]).toMatchObject({ ok: false, error: "Overloaded" });
+  });
+
+  it("reads an empty window as zeros", async () => {
+    expect(await traceSummary(24)).toMatchObject({
+      calls: 0,
+      errors: 0,
+      dollars: 0,
+      p50: null,
+      p95: null,
+      latest: [],
+    });
+  });
+});

@@ -35,6 +35,7 @@ import {
   LIMIT,
   summarize,
 } from "@/lib/video";
+import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
 
 type Field = "title" | "details" | "team" | "priority";
@@ -148,10 +149,12 @@ export async function investigateRequest(id: unknown): Promise<void> {
 
   if (!(await allowed())) throw new Error(TOO_MANY_REQUESTS);
 
-  const result = await investigate(
-    `${request.title}\n\n${request.details}`,
-    { analyst: chatModel(), specialist: chatModel("small") },
-    { browser: findBrowser() ? (start) => chromeBrowser(start) : undefined },
+  const result = await asVisitor("investigate", () =>
+    investigate(
+      `${request.title}\n\n${request.details}`,
+      { analyst: chatModel(), specialist: chatModel("small") },
+      { browser: findBrowser() ? (start) => chromeBrowser(start) : undefined },
+    ),
   );
   await saveReport({
     requestId: request.id,
@@ -181,6 +184,15 @@ async function allowed(): Promise<boolean> {
     visitor ? `visitor:${visitor}` : `ip:${ip || "unknown"}`,
   );
   return allowed;
+}
+
+/**
+ * Runs a visitor's model calls under their trace, so their cost is charged
+ * to them by name.
+ */
+async function asVisitor<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const tenant = (await visitorId()) ?? "visitor";
+  return withTrace({ tenant, name }, fn);
 }
 
 /** The largest recording accepted, as next.config.ts lets through. */
@@ -233,8 +245,12 @@ export async function attachRecording(
     if (frames.length === 0) {
       return { error: "WorkBot couldn't find any frames in that video." };
     }
-    const { scenes, usage: described } = await describeFrames(frames, model);
-    const { timeline, usage: summarized } = await summarize(scenes, model);
+    const { scenes, usage: described } = await asVisitor("recording", () =>
+      describeFrames(frames, model),
+    );
+    const { timeline, usage: summarized } = await asVisitor("recording", () =>
+      summarize(scenes, model),
+    );
     const recording = await saveRecording({
       requestId: request.id,
       name: file.name.slice(0, 200) || "recording",
@@ -286,10 +302,8 @@ export async function askAboutRecording(
   if (!(await allowed())) return { question, error: TOO_MANY_REQUESTS };
 
   try {
-    const { answer } = await askRecording(
-      recording.scenes,
-      question,
-      chatModel("small"),
+    const { answer } = await asVisitor("recording-question", () =>
+      askRecording(recording.scenes, question, chatModel("small")),
     );
     return { question, answer };
   } catch (error) {
@@ -340,14 +354,13 @@ export async function submitDocument(
   let id: string;
   try {
     const model = chatModel("small");
-    const { request, usage } = await ingest(
-      {
-        kind: "file",
-        data: new Uint8Array(await file.arrayBuffer()),
-        mediaType: file.type as MediaType,
-      },
-      file.name,
-      model,
+    const data = new Uint8Array(await file.arrayBuffer());
+    const { request, usage } = await asVisitor("document", () =>
+      ingest(
+        { kind: "file", data, mediaType: file.type as MediaType },
+        file.name,
+        model,
+      ),
     );
     id = request.id;
     await track("request_submitted", {

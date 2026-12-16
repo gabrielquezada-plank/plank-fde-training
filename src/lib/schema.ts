@@ -140,4 +140,27 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists notifications_created_idx
     on notifications (created_at desc, id desc)`,
+  // One row per model call: whom it was for, what it was, which prompt
+  // version, its tokens (cached is the input read from the prompt cache),
+  // its price (null when the model has none), its latency and whether it
+  // failed. Never the prompt or the reply. seq orders calls made within the
+  // same millisecond.
+  `create table if not exists traces (
+    id uuid primary key default gen_random_uuid(),
+    seq bigint generated always as identity,
+    created_at timestamptz not null default now(),
+    tenant text not null,
+    name text not null,
+    prompt text,
+    model text not null,
+    input integer not null,
+    output integer not null,
+    cached integer not null,
+    dollars double precision,
+    ms integer not null,
+    ok boolean not null,
+    error text
+  )`,
+  `create index if not exists traces_created_idx
+    on traces (created_at desc, seq desc)`,
 ];
