@@ -50,7 +50,11 @@ async function main() {
     (c) => !args.only || c.kind === args.only,
   );
   const prompt = await versionOf(args.prompt);
-  const started = new Date();
+  // The last trace before the run: seq only grows, so the run's traces are
+  // the eval rows after it, with no tie at the boundary.
+  const [before] = await query<{ seq: string }>(
+    "select coalesce(max(seq), 0) as seq from traces",
+  );
   const model = chatModel();
   const judgeModel = chatModel("small");
 
@@ -84,8 +88,8 @@ async function main() {
   // What the run cost, from its traces.
   const [spent] = await query<{ calls: string; dollars: string | null }>(
     `select count(*) as calls, sum(dollars) as dollars from traces
-     where tenant = 'eval' and created_at >= $1`,
-    [started.toISOString()],
+     where tenant = 'eval' and seq > $1`,
+    [before.seq],
   );
   console.error(
     `${spent.calls} calls, $${Number(spent.dollars ?? 0).toFixed(4)}. The judge isn't calibrated against human scores yet: read scores beside their reasons.`,
