@@ -41,8 +41,9 @@ pull requests, and a change that fails it is not finished.
 
 **Claude Code setup:** skills `/pr-loop`, `/feature-dev`, `/component`, `/api-route`,
 `/pre-deploy`, `/pr-review` and `/explainlikeiam5` live in `.claude/skills/`
-(`/explainlikeiam5` explains a topic or ticket plainly and keeps
-`docs/explain-like-five.md`, one entry per finished ticket); the reviewers `bug-hunter`, `performance-reviewer`
+(`/explainlikeiam5 <anything>` explains a ticket, feature or file plainly, from Linear,
+the backlog, the git history and the code, including how to test it; `/pr-loop` and
+`/feature-dev` run `/explainlikeiam5 entry WB-N` to keep `docs/explain-like-five.md`); the reviewers `bug-hunter`, `performance-reviewer`
 and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
 `.claude/settings.json` runs Prettier on every file Claude edits or writes. `.mcp.json`
 connects the Linear, GitHub and Figma MCP servers; sign-in tokens stay outside the repo.
