@@ -126,6 +126,15 @@ export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
 export const VOYAGE_API_KEY = readOptional("VOYAGE_API_KEY");
 
 /**
+ * Inngest Cloud's keys, for the workflow engine (src/inngest/client.ts).
+ * Optional: Inngest's Vercel integration sets both in production. Without a
+ * signing key the client runs in dev mode, against the local dev server
+ * (pnpm inngest), which is also how the tests run.
+ */
+export const INNGEST_EVENT_KEY = readOptional("INNGEST_EVENT_KEY");
+export const INNGEST_SIGNING_KEY = readOptional("INNGEST_SIGNING_KEY");
+
+/**
  * The model the web chat uses. Optional: without it, the chat uses the
  * provider's default model. The live suite sets it to the small model.
  */
