@@ -1,0 +1,192 @@
+import { NonRetriableError } from "inngest";
+
+import { inngest } from "@/inngest/client";
+import { documentReceived, documentReviewed } from "@/inngest/events";
+import { chatModel } from "@/lib/chat";
+import { schemas, type Kind } from "@/lib/document-model";
+import { classify, saveDocument, toRequest } from "@/lib/documents";
+import type { ExtractedDocument } from "@/lib/documents";
+import { extract, type Source } from "@/lib/extract";
+import { fileOf, getItem, updateItem } from "@/lib/inbox";
+import { notify, REVIEWERS } from "@/lib/notify";
+import { RequestInput } from "@/lib/request-model";
+import { createRequest } from "@/lib/requests";
+
+/** How long a doubtful document waits for a reviewer before it expires. */
+export const REVIEW_TIMEOUT = "3d";
+
+/** Where a reviewer answers: the admin inbox. */
+const INBOX_LINK = "/admin/inbox";
+
+/**
+ * The file, read from the inbox by each step that sends it to the model, so
+ * no step passes the bytes on and a replay finds the same ones.
+ */
+async function sourceOf(id: string): Promise<Source> {
+  const file = await fileOf(id);
+  if (!file) throw new NonRetriableError(`No document ${id} in the inbox.`);
+  return { kind: "file", data: file.bytes, mediaType: file.mediaType };
+}
+
+/**
+ * A reviewer's corrections merged into the record, checked against the
+ * kind's schema. A correction that doesn't fit ends the run: retrying it
+ * would fail the same way.
+ */
+export function corrected(
+  kind: Kind,
+  data: Record<string, unknown>,
+  corrections: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const merged = schemas[kind].safeParse({ ...data, ...corrections });
+  if (!merged.success) {
+    throw new NonRetriableError(
+      `The corrections don't fit the ${kind}: ${merged.error.issues
+        .map((issue) => `${issue.path.join(".") || "record"}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  return merged.data as Record<string, unknown>;
+}
+
+/**
+ * Day 17's pipeline as a durable workflow: classify, extract, ask a reviewer
+ * when a field is doubtful and wait up to 3 days, then file the request,
+ * attach the record and tell the uploader. Each model call and each write
+ * that must not repeat is a step, so a crash or a deploy resumes at the step
+ * it interrupted. Every step writes its outcome to the inbox row.
+ */
+export const documentApproval = inngest.createFunction(
+  {
+    id: "document-approval",
+    retries: 3,
+    triggers: [documentReceived],
+    // The retries are spent: mark the row, so it never sits at received.
+    onFailure: async ({ event, error }) => {
+      await updateItem(event.data.event.data.id, {
+        status: "failed",
+        error: error.message,
+      });
+    },
+  },
+  async ({ event, step }) => {
+    const { id } = event.data;
+    // Reading the row is not a step: it's cheap, and each replay reads it.
+    const item = await getItem(id);
+    if (!item) throw new NonRetriableError(`No document ${id} in the inbox.`);
+
+    const kind = await step.run("classify", async () => {
+      const { kind } = await classify(await sourceOf(id), chatModel("small"));
+      await updateItem(id, { kind });
+      return kind;
+    });
+
+    // A step's result is kept as JSON, so this returns the record and its
+    // scores, not the row.
+    const extraction = await step.run("extract", async () => {
+      const { data, confidence, review } = await extract(
+        await sourceOf(id),
+        schemas[kind],
+        chatModel("small"),
+      );
+      await updateItem(id, {
+        status: "extracted",
+        kind,
+        data,
+        confidence,
+        review,
+      });
+      return { data: data as Record<string, unknown>, confidence, review };
+    });
+
+    let data = extraction.data;
+    let review = extraction.review;
+    if (review.length > 0) {
+      await step.run("ask-for-review", async () => {
+        await updateItem(id, {
+          status: "awaiting_review",
+          kind,
+          data: extraction.data,
+          confidence: extraction.confidence,
+          review,
+        });
+        await notify(
+          REVIEWERS,
+          `${item.name}: check ${review.join(", ")}`,
+          INBOX_LINK,
+        );
+      });
+
+      const answer = await step.waitForEvent("review", {
+        event: documentReviewed,
+        match: "data.id",
+        timeout: REVIEW_TIMEOUT,
+      });
+
+      if (!answer) {
+        await step.run("expire", async () => {
+          await updateItem(id, { status: "expired" });
+          await notify(
+            item.uploader,
+            `${item.name} wasn't reviewed within 3 days, so it wasn't filed.`,
+            INBOX_LINK,
+          );
+        });
+        return { status: "expired" as const };
+      }
+      if (answer.data.decision === "reject") {
+        await step.run("reject", async () => {
+          await updateItem(id, { status: "rejected" });
+          await notify(
+            item.uploader,
+            `${item.name} was rejected by a reviewer, so it wasn't filed.`,
+            INBOX_LINK,
+          );
+        });
+        return { status: "rejected" as const };
+      }
+      data = corrected(kind, data, answer.data.corrections);
+      // A person checked the doubtful fields, so none is left to check.
+      review = [];
+    }
+
+    // Returns the request's id, title and team, not the request with its Date.
+    const filed = await step.run("file", async () => {
+      const request = await createRequest(
+        RequestInput.parse(
+          toRequest({ type: kind, data } as ExtractedDocument),
+        ),
+      );
+      return { id: request.id, title: request.title, team: request.team };
+    });
+
+    await step.run("attach", async () => {
+      await saveDocument({
+        requestId: filed.id,
+        type: kind,
+        name: item.name,
+        data,
+        confidence: extraction.confidence,
+        review,
+      });
+      await updateItem(id, {
+        status: "stored",
+        kind,
+        data,
+        confidence: extraction.confidence,
+        review,
+        requestId: filed.id,
+      });
+    });
+
+    await step.run("notify", async () => {
+      await notify(
+        item.uploader,
+        `${item.name} is filed as "${filed.title}" for ${filed.team}.`,
+        `/requests/${filed.id}`,
+      );
+    });
+
+    return { status: "stored" as const, requestId: filed.id };
+  },
+);

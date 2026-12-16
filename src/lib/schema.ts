@@ -106,4 +106,36 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists documents_request_idx
     on documents (request_id, created_at desc)`,
+  // Documents on their way to becoming requests, one row per run of the
+  // approval workflow. bytes is the file itself, read by each step that needs
+  // it; the steps write their outcome here, so pages read the database, not
+  // the engine. data, confidence and review fill in once extracted.
+  `create table if not exists inbox (
+    id uuid primary key default gen_random_uuid(),
+    name text not null,
+    media_type text not null,
+    bytes bytea not null,
+    uploader text not null,
+    status text not null default 'received' check (status in
+      ('received', 'extracted', 'awaiting_review', 'stored', 'rejected',
+       'expired', 'failed')),
+    kind text,
+    data jsonb,
+    confidence jsonb,
+    review jsonb,
+    request_id uuid references requests (id) on delete set null,
+    error text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`,
+  `create index if not exists inbox_status_idx on inbox (status, updated_at)`,
+  // The outbox: messages a mail or chat integration would send. recipient is
+  // a role, a team or an uploader; link is a path in WorkBot.
+  `create table if not exists notifications (
+    id uuid primary key default gen_random_uuid(),
+    recipient text not null,
+    message text not null,
+    link text,
+    created_at timestamptz not null default now()
+  )`,
 ];
