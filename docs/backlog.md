@@ -66,6 +66,22 @@ Ticket ids go in commit subjects only, never in code.
 | WB-54 | Index and search the corpus                   | M    | Done   |
 | WB-55 | Tools scoped by section                       | M    | Done   |
 | WB-56 | Compare top-5 with the agent                  | M    | Done   |
+| WB-57 | Extract records with a schema                 | M    | Done   |
+| WB-58 | Try the scraper on real pages                 | S    | Done   |
+| WB-59 | A browser kept in bounds                      | M    | Done   |
+| WB-60 | The screenshot loop                           | M    | Done   |
+| WB-61 | Specialists as tools                          | M    | Done   |
+| WB-62 | The web specialist's fallback                 | S    | Done   |
+| WB-63 | Logging and cost per agent                    | M    | Done   |
+| WB-64 | File the report on the ticket                 | M    | Done   |
+| WB-65 | The call as a state machine                   | S    | Done   |
+| WB-66 | Speech behind 2 interfaces                    | M    | Done   |
+| WB-67 | A recording, frame by frame                   | M    | Done   |
+| WB-68 | Recordings on the request                     | M    | Done   |
+| WB-69 | One schema per document kind                  | S    | Done   |
+| WB-70 | Validate, retry and score                     | M    | Done   |
+| WB-71 | Measure on 18 documents                       | M    | Done   |
+| WB-72 | Documents file their own requests             | M    | Done   |
 
 ## WB-1: Landing page
 
@@ -808,3 +824,121 @@ The analyst's report is saved on the request, where whoever picks up the ticket 
 The action counts against the caller's hourly limit. The live check on Postgres found the
 findings stored as a JSON string (postgres.js encoded them twice); casting through text fixed
 it. 2 runs on Haiku cost $0.012. The Figma frame is still pending.
+
+## WB-65: The call as a state machine
+
+A voice call's rules come first, as a pure reducer with no browser objects, so they can be
+tested on their own. (PR #105)
+
+- [x] src/lib/voice-model.ts defines Voice as { state, turns, interim }, with the states idle, listening, thinking and speaking, and the events start, stop, heard, reply and spoken
+- [x] next(voice, event) is the reducer: a final transcript while listening adds a caller turn and moves to thinking, a reply adds a WorkBot turn and moves to speaking, and spoken returns to listening
+- [x] The interruption is one branch: heard while speaking moves to listening with the words as the interim text
+- [x] Everything heard while idle or thinking is ignored, so a second request never starts while the model answers
+- [x] 3 tests: a full turn, the interruption, and the ignored events
+
+An ignored event returns the same object, so React skips the re-render. A final sentence spoken
+over WorkBot becomes the caller's turn rather than being lost. No paid calls.
+
+## WB-66: Speech behind 2 interfaces
+
+The browser's speech recognition and synthesis give the call ears and a voice, each behind a
+2-method interface a hosted provider could replace. (PR #106)
+
+- [x] webSpeechListener() returns { start(on), stop() } and restarts recognition on end until the call stops
+- [x] webSpeechSpeaker() returns { speak(text), stop() }; speak resolves on end, on error, or on a timer sized to the text
+- [x] The component holds the reducer: entering thinking posts the turns to /api/voice, entering speaking speaks the last line, and cutting in cancels the speech
+- [x] src/lib/voice.ts has voiceTurn(turns, model), which asks at most 2 questions, then files the request through Day 12's intake and names its team and title
+- [x] POST /api/voice and the /voice page: status pill, waveform, transcript bubbles, the filed request's card, and a text field for browsers without speech
+- [x] Tests for voiceTurn, the route and the component, and a live test that files a high-priority printer request
+
+The route counts against the hourly limit. Starting a call clears the last call's turns. The
+live test and a typed conversation on Haiku cost about $0.001. The microphone checks are manual,
+and the Figma frame is still pending.
+
+## WB-67: A recording, frame by frame
+
+A vision model reads frames, not videos, so ffmpeg turns a recording into frames, the model
+describes them in batches, and a second call writes the timeline. (PR #107)
+
+- [x] src/lib/video.ts has extractFrames (1 frame every 2 seconds, at most 1024 wide, cut at each PNG signature) and duration (ffprobe)
+- [x] describeFrames sends 8 frames per call, each after its time; summarize writes the timeline; askRecording answers from the notes with a time
+- [x] pnpm video <file> [--every n] [--ask "…"] prints the length, frame count, timeline, answer and cost
+- [x] Tests on an ffmpeg test pattern (frames at 0, 2 and 4 seconds; 1600 wide comes out 1024) and with scripted models; CI installs ffmpeg
+- [x] The live test reads 3 labeled scenes and answers which said what
+
+ffmpeg 9.1 is installed with Homebrew. The command resolves the file from where pnpm was run.
+The live runs on Haiku cost $0.0014.
+
+## WB-68: Recordings on the request
+
+A recording attached to a request becomes a timeline on the page, with a question box under
+it; only the frame notes are kept. (PR #108)
+
+- [x] A recordings table (scenes as jsonb, cast through text), deleted with its request, with saveRecording, listRecordings and getRecording
+- [x] attachRecording writes the file to a temporary directory under a fixed name, reads it, saves the notes, tracks recording_attached and removes the directory in a finally
+- [x] askAboutRecording answers from the stored notes in one text call, for useActionState
+- [x] PendingButton serves the Investigate button, the upload and Ask
+- [x] The request page's Recordings section shows each recording's length, when it was read, its timeline and the question box; next.config.ts allows 50 MB uploads
+
+Uploads and questions count against the hourly limit. A recording over 3 minutes spreads its 90
+frames over its whole length. Vercel has no ffmpeg, so attaching works under pnpm dev. The live
+check on Haiku cost about $0.001, and the Figma frame is still pending.
+
+## WB-69: One schema per document kind
+
+The model fills in a schema instead of writing free text, one Zod schema per kind of document.
+(PR #109)
+
+- [x] src/lib/document-model.ts defines Invoice, Email, Letter (letters and filled forms) and JobPosting, exported as schemas keyed invoice, email, letter and job
+- [x] Every field is described, what a document may leave out is nullable, and fixed vocabularies are enums with each value defined
+- [x] A complaint is "something went wrong, even if the email also asks for a fix"
+- [x] Dates are YYYY-MM-DD strings, and money is a plain number
+- [x] toRequest is tested for 3 kinds, and pnpm extract reads email-1.txt as a complaint (with the later tickets)
+
+A test walks the JSON Schema the model gets and checks every field has a description, which
+caught descriptions lost inside a nullable union. No paid calls.
+
+## WB-70: Validate, retry and score
+
+The engine checks every record, sends a misfit back with its reason up to 3 times, and scores
+each field. (PR #110)
+
+- [x] src/lib/extract.ts defines Source (text, URL, or a PDF, PNG, JPEG or WebP file), content() and fromPath()
+- [x] extract() wraps the schema as { data, confidence: [{ field, score }] } and, on NoObjectGeneratedError, appends the raw output and "That did not match the schema: <reason>"
+- [x] It returns the record, the confidence by field, review (the fields under 0.7) and the attempts, and counts the usage of failed attempts too
+- [x] pnpm extract <file or url> [--as kind] prints the record, the confidences, the fields to check and the cost
+- [x] The retry test shows exactly 2 calls with an assistant message between them
+- [x] The live test reads an invoice PDF, a form screenshot and the damaged-delivery email as a complaint with high urgency
+
+Pages are read through Day 14's fetchPage (public addresses only); text is cut at 20,000
+characters and files at 10 MB. The live test on Haiku cost $0.0011.
+
+## WB-71: Measure on 18 documents
+
+18 labeled documents give a number across many, so a change that makes extraction worse shows
+up. (PR #111)
+
+- [x] content/eval/documents has 5 invoices, 5 emails, 5 job postings and 3 letters and forms, all invented, HTML or text
+- [x] expected.json holds each document's kind and 87 plainly stated fields
+- [x] same() grades a string by containment ignoring case and spacing, a number to the cent, a list by its items and a record by its fields
+- [x] classify names the kind, and pnpm extract no longer needs --as
+- [x] pnpm extract:eval renders invoices as PDFs and the rest as screenshots, and ends with the kinds and fields right
+
+The run on Haiku got 18/18 kinds and 87/87 fields for $0.0105. docs/extraction-eval.md says
+that reflects an easy set, and how to make it harder and keep it in CI once CI has a key.
+
+## WB-72: Documents file their own requests
+
+A document that arrives is classified, extracted with its kind's schema, and filed for the
+right team, with the record kept on the request. (PR #112)
+
+- [x] toRequest sends invoices to finance ("Pay <vendor> invoice <number>, <currency> <total>"), complaints and questions to support, and the rest to operations, with an email's urgency as the priority
+- [x] ingest classifies, extracts, files the request and saves the record; a documents table keeps it as jsonb
+- [x] POST /api/documents takes { text }, { url } on a public host, or a PDF or image as form data, and answers 201, 400, 429 or 502
+- [x] FileUpload replaces the recording upload, and the new-request page has "File it from a document"
+- [x] The request page's Documents section shows the record field by field, with Check on the fields to review
+- [x] invoice-1.html as a PDF files a finance request titled "Pay Acme Supplies Co. invoice INV-4471, USD 1,551.35"
+
+If the record can't be saved, the request is removed, so a retry doesn't file it twice. Stored
+records are read back in their schema's order, since jsonb reorders keys. The live check on
+Haiku cost about $0.001, and the Figma frame is still pending.
