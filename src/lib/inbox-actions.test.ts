@@ -79,6 +79,18 @@ describe("uploadDocuments", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("refuses a file whose bytes aren't what its type claims", async () => {
+    const renamed = new File(["just some text"], "invoice.pdf", {
+      type: "application/pdf",
+    });
+
+    const state = await uploadDocuments({}, form(pdf("a.pdf"), renamed));
+
+    expect(state.error).toMatch(/invoice\.pdf isn't the file/);
+    expect(await listInbox()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("refuses more than 10 files and an empty upload", async () => {
     const many = Array.from({ length: 11 }, (_, i) => pdf(`${i}.pdf`));
     expect((await uploadDocuments({}, form(...many))).error).toMatch(/10/);

@@ -137,14 +137,14 @@ export async function deleteRequest(
 }
 
 /**
- * Open requests filed more than the given days ago, oldest first: the
- * morning reminders check in with each one's team.
+ * Requests not done yet, filed more than the given days ago, oldest first:
+ * the morning reminders check in with each one's team.
  */
 export async function staleRequests(days: number): Promise<WorkRequest[]> {
   return parse(
     await query(
       `select ${COLUMNS} from requests
-       where status = 'open'
+       where status <> 'done'
          and created_at < now() - $1::double precision * interval '1 day'
        order by created_at, seq`,
       [days],

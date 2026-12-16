@@ -28,7 +28,7 @@ async function waiting(hours: number) {
 }
 
 /** A request for operations, filed the given days ago. */
-async function filed(days: number, status?: "done") {
+async function filed(days: number, status?: "in_progress" | "done") {
   const request = await createRequest({
     title: `Replace the forklift battery ${crypto.randomUUID().slice(0, 8)}`,
     details: "The battery on forklift FL-3 no longer holds a charge.",
@@ -49,6 +49,7 @@ describe("reminders", () => {
     const old = await waiting(30);
     const fresh = await waiting(2);
     const stale = await filed(8);
+    const started = await filed(9, "in_progress");
     const recent = await filed(3);
     const done = await filed(10, "done");
 
@@ -57,12 +58,13 @@ describe("reminders", () => {
       events: [{ name: "reminders/requested", data: { by: "test" } }] as never,
     });
 
-    expect(result).toEqual({ reminded: 1, checkedIn: 1 });
+    expect(result).toEqual({ reminded: 1, checkedIn: 2 });
     const ids = ctx.step.run.mock.calls.map(([id]) => id);
     expect(ids).toEqual([
       "find-waiting",
       `remind-${old.id}`,
       "find-stale",
+      `check-in-${started.id}`,
       `check-in-${stale.id}`,
     ]);
     expect(ids).not.toContain(`remind-${fresh.id}`);
@@ -85,6 +87,6 @@ describe("reminders", () => {
         }),
       ]),
     );
-    expect(messages).toHaveLength(2);
+    expect(messages).toHaveLength(3);
   });
 });

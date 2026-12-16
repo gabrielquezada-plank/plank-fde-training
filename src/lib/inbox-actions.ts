@@ -10,7 +10,12 @@ import {
   documentReviewed,
   remindersRequested,
 } from "@/inngest/events";
-import { MAX_FILE_BYTES, MEDIA_TYPES, type MediaType } from "@/lib/extract";
+import {
+  looksLike,
+  MAX_FILE_BYTES,
+  MEDIA_TYPES,
+  type MediaType,
+} from "@/lib/extract";
 import { discard, getItem, receive } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
@@ -61,22 +66,36 @@ export async function uploadDocuments(
   }
 
   // Each document is 2 paid model calls, so each counts against the limit.
+  // Each document is 2 paid model calls, so each counts against the limit.
   const { key, uploader } = await caller();
-  for (let i = 0; i < files.length; i++) {
-    if (!(await hit(key)).allowed) return { error: TOO_MANY_REQUESTS };
+  const hits = await Promise.all(files.map(() => hit(key)));
+  if (hits.some((result) => !result.allowed)) {
+    return { error: TOO_MANY_REQUESTS };
+  }
+
+  const documents = await Promise.all(
+    files.map(async (file) => ({
+      name: file.name.trim().slice(0, 200) || "document",
+      mediaType: file.type as MediaType,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      uploader,
+    })),
+  );
+  const mislabeled = documents.find(
+    ({ bytes, mediaType }) => !looksLike(bytes, mediaType),
+  );
+  if (mislabeled) {
+    return { error: `${mislabeled.name} isn't the file its name says it is.` };
   }
 
   const ids: string[] = [];
   try {
-    for (const file of files) {
-      const item = await receive({
-        name: file.name.trim().slice(0, 200) || "document",
-        mediaType: file.type as MediaType,
-        bytes: new Uint8Array(await file.arrayBuffer()),
-        uploader,
-      });
-      ids.push(item.id);
+    const items = await Promise.allSettled(documents.map(receive));
+    for (const item of items) {
+      if (item.status === "fulfilled") ids.push(item.value.id);
     }
+    const failed = items.find((item) => item.status === "rejected");
+    if (failed) throw failed.reason;
     await inngest.send(
       ids.map((id) => documentReceived.create({ id, uploader })),
     );
