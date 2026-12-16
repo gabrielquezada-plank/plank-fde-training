@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BadRequest, MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { CHAT_BURST } from "@/lib/rate-limit";
 import { addVersion, promptOf, setShares } from "@/lib/prompts";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { traced } from "@/lib/tracing";
@@ -101,8 +102,10 @@ async function chunks(response: Response) {
 }
 
 describe("POST /api/chat", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     model.current = scriptedModel();
+    // Each test starts with its caller under both limits.
+    await query("delete from rate_limits");
   });
 
   it("streams a UI message stream with the tool call, its result and the text", async () => {
@@ -237,6 +240,31 @@ describe("POST /api/chat", () => {
     expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(
       0,
     );
+  });
+
+  it("allows 20 messages in 5 minutes and answers the 21st with 429, before any model call", async () => {
+    await query("delete from rate_limits");
+    try {
+      for (let i = 0; i < CHAT_BURST.limit; i++) {
+        model.current = scriptedModel();
+        const response = await post({ id: `burst-${i}`, messages: [question] });
+        expect(response.status).toBe(200);
+        await response.text();
+      }
+      const scripted = scriptedModel();
+      model.current = scripted;
+
+      const response = await post({ id: "burst-21", messages: [question] });
+
+      expect(response.status).toBe(429);
+      expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(
+        300,
+      );
+      expect(scripted.doStreamCalls).toHaveLength(0);
+    } finally {
+      await query("delete from rate_limits");
+    }
   });
 
   it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {

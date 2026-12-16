@@ -37,3 +37,11 @@ export const remindersRequested = eventType("reminders/requested", {
     by: z.string().max(200).optional(),
   }),
 });
+
+/** Run the watch now, as the hourly schedule would. */
+export const watchRequested = eventType("watch/requested", {
+  schema: z.object({
+    /** Who asked, for the log. */
+    by: z.string().max(200).optional(),
+  }),
+});

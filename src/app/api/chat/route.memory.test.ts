@@ -98,6 +98,7 @@ const systemOf = (model: MockLanguageModelV4, call: number) =>
 
 beforeEach(async () => {
   await query("delete from memories");
+  await query("delete from rate_limits");
   visitor.id = "visitor-1";
   pending.length = 0;
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { query } from "@/lib/db";
-import { callerKey, hit } from "@/lib/rate-limit";
+import { callerKey, hit, rateLimited } from "@/lib/rate-limit";
 
 beforeEach(async () => {
   await query("delete from rate_limits");
@@ -34,6 +34,19 @@ describe("hit", () => {
         count: 1,
       },
     );
+  });
+
+  it("counts a shorter window, such as 5 minutes, on its own", async () => {
+    const per = 5 * 60 * 1000;
+    for (let i = 0; i < 2; i++)
+      await hit("chat:visitor:a", 2, at("2026-12-10T10:01:00Z"), per);
+    expect(
+      await hit("chat:visitor:a", 2, at("2026-12-10T10:04:30Z"), per),
+    ).toEqual({ allowed: false, count: 3, retryAfter: 30 });
+    // The next 5 minutes start again.
+    expect(
+      await hit("chat:visitor:a", 2, at("2026-12-10T10:05:00Z"), per),
+    ).toMatchObject({ allowed: true, count: 1 });
   });
 
   it("counts each caller apart", async () => {
@@ -106,5 +119,23 @@ describe("rateLimited", () => {
       error: expect.stringContaining("Too many requests"),
     });
     vi.unstubAllEnvs();
+  });
+
+  it("counts a limit of its own apart from the hourly one", async () => {
+    const request = () =>
+      new Request("http://localhost/api/chat", {
+        headers: { "x-forwarded-for": "9.9.9.9" },
+      });
+    const burst = { scope: "chat", limit: 2, per: 5 * 60 * 1000 };
+
+    expect(await rateLimited(request(), burst)).toBeUndefined();
+    expect(await rateLimited(request(), burst)).toBeUndefined();
+    expect((await rateLimited(request(), burst))?.status).toBe(429);
+    // The hourly count is untouched.
+    expect(await rateLimited(request())).toBeUndefined();
+    const keys = await query<{ key: string }>(
+      "select key from rate_limits order by key",
+    );
+    expect(keys.map((k) => k.key)).toEqual(["chat:ip:9.9.9.9", "ip:9.9.9.9"]);
   });
 });
