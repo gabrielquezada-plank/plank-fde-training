@@ -90,8 +90,11 @@ const ask = async (text: string) => {
   return response;
 };
 
+/** Every system message of a call: the prompt, then the note, if any. */
 const systemOf = (model: MockLanguageModelV4, call: number) =>
-  JSON.stringify(model.doStreamCalls[call].prompt[0]);
+  JSON.stringify(
+    model.doStreamCalls[call].prompt.filter((m) => m.role === "system"),
+  );
 
 beforeEach(async () => {
   await query("delete from memories");

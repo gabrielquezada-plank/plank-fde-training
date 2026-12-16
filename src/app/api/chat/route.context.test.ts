@@ -103,7 +103,9 @@ describe("POST /api/chat over the context budget", () => {
 
     expect(response.status).toBe(200);
     expect(small.doGenerateCalls).toHaveLength(1);
-    const [system, ...sent] = reply.doStreamCalls[0].prompt;
+    // The prompt, then the summary in a second system message.
+    const [, system, ...sent] = reply.doStreamCalls[0].prompt;
+    expect(system.role).toBe("system");
     expect(JSON.stringify(system)).toContain(
       "Earlier in this conversation: The person shared details about a refund.",
     );

@@ -4,6 +4,7 @@ import {
   isStepCount,
   safeValidateUIMessages,
   streamText,
+  type SystemModelMessage,
   toUIMessageStream,
   type UIMessage,
 } from "ai";
@@ -30,8 +31,9 @@ import {
   type Compacted,
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
+import { promptOf } from "@/lib/prompts";
 import { callerKey, rateLimited } from "@/lib/rate-limit";
-import { SYSTEM_PROMPT, SYSTEM_PROMPT_VERSION } from "@/lib/system-prompt";
+import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
 
@@ -132,27 +134,37 @@ export async function POST(request: Request) {
       messages: fitContext(messages.data, CONTEXT_BUDGET).kept,
     };
   }
-  const system = [
-    SYSTEM_PROMPT,
-    note,
-    context.summary && summaryNote(context.summary),
-  ]
+  // The version of the prompt this tenant gets, seeded from the code on the
+  // first request.
+  const prompt = await promptOf(PROMPT_NAME, tenant, SYSTEM_PROMPT);
+  // What's about this person and this conversation changes on every turn,
+  // so it goes in its own message after the prompt.
+  const extra = [note, context.summary && summaryNote(context.summary)]
     .filter(Boolean)
     .join("\n\n");
+  const system: SystemModelMessage[] = [
+    // The prompt is the same on every turn: the end of the prefix (the tools
+    // and this message) that the API caches.
+    {
+      role: "system",
+      content: prompt.text,
+      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+    },
+    // Only with something to say: the API rejects an empty text block.
+    ...(extra ? [{ role: "system" as const, content: extra }] : []),
+  ];
 
   const modelMessages = await convertToModelMessages(context.messages);
   // Every round of the tool loop starts inside the trace and keeps it.
-  const result = withTrace(
-    { tenant, name: "chat", prompt: SYSTEM_PROMPT_VERSION },
-    () =>
-      streamText({
-        model: chatModel(),
-        system,
-        messages: modelMessages,
-        tools: chatTools,
-        // The same 8 rounds as the terminal's tool loop.
-        stopWhen: isStepCount(MAX_ROUNDS),
-      }),
+  const result = withTrace({ tenant, name: "chat", prompt: prompt.label }, () =>
+    streamText({
+      model: chatModel(),
+      system,
+      messages: modelMessages,
+      tools: chatTools,
+      // The same 8 rounds as the terminal's tool loop.
+      stopWhen: isStepCount(MAX_ROUNDS),
+    }),
   );
 
   return createUIMessageStreamResponse({
