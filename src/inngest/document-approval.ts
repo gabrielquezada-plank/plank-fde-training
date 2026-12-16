@@ -16,6 +16,7 @@ import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { RequestInput } from "@/lib/request-model";
 import { createRequest } from "@/lib/requests";
+import { withTrace } from "@/lib/tracing";
 
 /** How long a doubtful document waits for a reviewer before it expires. */
 export const REVIEW_TIMEOUT = "3d";
@@ -112,7 +113,11 @@ export const documentApproval = inngest.createFunction(
     if (!item) throw new NonRetriableError(`No document ${id} in the inbox.`);
 
     const kind = await step.run("classify", async () => {
-      const { kind } = await classify(await sourceOf(id), chatModel("small"));
+      const source = await sourceOf(id);
+      const { kind } = await withTrace(
+        { tenant: "workflow", name: "classify" },
+        () => classify(source, chatModel("small")),
+      );
       await updateItem(id, { kind });
       return kind;
     });
@@ -120,10 +125,12 @@ export const documentApproval = inngest.createFunction(
     // A step's result is kept as JSON, so this returns the record and its
     // scores, not the row.
     const extraction = await step.run("extract", async () => {
-      const { data, confidence, review } = await extract(
-        await sourceOf(id),
-        schemas[kind],
-        chatModel("small"),
+      const source = await sourceOf(id);
+      // Traced inside the step: a step may run on a later request than the
+      // one that started the run.
+      const { data, confidence, review } = await withTrace(
+        { tenant: "workflow", name: "extract" },
+        () => extract(source, schemas[kind], chatModel("small")),
       );
       await updateItem(id, {
         status: "extracted",

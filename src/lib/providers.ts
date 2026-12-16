@@ -10,8 +10,16 @@ import { runTool, type ToolCall } from "@/lib/tools";
 /** A model and its published price per million tokens, if it has one. */
 export type Model = {
   id: string;
-  /** Dollars per million tokens. Missing when no price is published. */
-  price?: { input: number; output: number };
+  /**
+   * Dollars per million tokens. Missing when no price is published. Cache
+   * reads and writes are priced on their own when the model's are known.
+   */
+  price?: {
+    input: number;
+    output: number;
+    cacheRead?: number;
+    cacheWrite?: number;
+  };
 };
 
 export type Message = { role: "user" | "assistant"; content: string };
@@ -78,11 +86,23 @@ export function anthropic(options: ProviderOptions = {}): Provider {
     name: "anthropic",
     // Prices from Anthropic's published rates; Haiku's apply up to 100K
     // input tokens per request. Haiku comes first, so every call that spends
-    // API money defaults to the cheapest model; pick another by name.
+    // API money defaults to the cheapest model; pick another by name. A
+    // cache read costs a tenth of the input price on Haiku and a twentieth
+    // on Sonnet and Opus, and a cache write 1.25 times it (rates published
+    // on 2026-10-25).
     models: [
-      { id: "claude-haiku-5-5", price: { input: 0.1, output: 0.5 } },
-      { id: "claude-sonnet-5-5", price: { input: 2, output: 10 } },
-      { id: "claude-opus-5-5", price: { input: 4, output: 20 } },
+      {
+        id: "claude-haiku-5-5",
+        price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+      },
+      {
+        id: "claude-sonnet-5-5",
+        price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+      },
+      {
+        id: "claude-opus-5-5",
+        price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+      },
     ],
     async stream(completion, events) {
       const tools = completion.tools ?? [];
@@ -190,4 +210,35 @@ export function costOf(modelId: string, usage: Usage): number | undefined {
     ? (usage.inputTokens * price.input + usage.outputTokens * price.output) /
         1_000_000
     : undefined;
+}
+
+/** A call's tokens, with its input split by how the cache served it. */
+export type CallUsage = {
+  /** Input tokens read and written at the full input price. */
+  input: number;
+  /** Input tokens read from the prompt cache. */
+  cacheRead: number;
+  /** Input tokens written to the prompt cache. */
+  cacheWrite: number;
+  output: number;
+};
+
+/**
+ * What one call cost in dollars, with cached input at its own price, or
+ * undefined when the model has no published price. A model without cache
+ * prices charges cached tokens at the input price.
+ */
+export function callCost(
+  modelId: string,
+  usage: CallUsage,
+): number | undefined {
+  const price = priceOf(modelId);
+  if (!price) return undefined;
+  return (
+    (usage.input * price.input +
+      usage.cacheRead * (price.cacheRead ?? price.input) +
+      usage.cacheWrite * (price.cacheWrite ?? price.input) +
+      usage.output * price.output) /
+    1_000_000
+  );
 }

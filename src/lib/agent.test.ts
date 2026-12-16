@@ -250,7 +250,12 @@ function loopingModel(modelId: string, delayMs = 0) {
 
 describe("priceOf", () => {
   it("finds a model's published price, and nothing for an unpriced model", () => {
-    expect(priceOf("claude-haiku-5-5")).toEqual({ input: 0.1, output: 0.5 });
+    expect(priceOf("claude-haiku-5-5")).toEqual({
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      cacheWrite: 0.125,
+    });
     expect(priceOf("mock-model-id")).toBeUndefined();
   });
 });

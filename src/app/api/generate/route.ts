@@ -5,6 +5,7 @@ import { chatModel } from "@/lib/chat";
 import { generateInstructions } from "@/lib/generate";
 import { rateLimited } from "@/lib/rate-limit";
 import { requestSummary } from "@/lib/requests";
+import { withTrace } from "@/lib/tracing";
 
 // A page can take a while to write; the same limit as the chat route.
 export const maxDuration = 60;
@@ -42,11 +43,14 @@ export async function POST(request: Request) {
   const limited = await rateLimited(request);
   if (limited) return limited;
 
-  const result = streamText({
-    model: chatModel(),
-    system: generateInstructions(await requestSummary(), body.data.currentSpec),
-    prompt: body.data.prompt,
-  });
+  const system = generateInstructions(
+    await requestSummary(),
+    body.data.currentSpec,
+  );
+  // The stream's calls start inside the trace and keep it to the end.
+  const result = withTrace({ tenant: "api", name: "generate" }, () =>
+    streamText({ model: chatModel(), system, prompt: body.data.prompt }),
+  );
   return createTextStreamResponse({
     stream: toTextStream({ stream: result.stream }),
   });

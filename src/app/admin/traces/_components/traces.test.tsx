@@ -1,0 +1,63 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { Traces } from "@/app/admin/traces/_components/traces";
+import { query } from "@/lib/db";
+import { recordTrace } from "@/lib/tracing";
+
+beforeEach(async () => {
+  await query("delete from traces");
+});
+
+const VISITOR = "2b1f12fa-6b1d-4c63-9a52-1f0e2d3c4b5a";
+
+describe("Traces", () => {
+  it("shows the totals, spend by tenant and prompt, and the latest calls", async () => {
+    await recordTrace({
+      tenant: VISITOR,
+      name: "chat",
+      prompt: "workbot/system@1",
+      model: "claude-haiku-5-5",
+      input: 2512,
+      output: 327,
+      cached: 1463,
+      dollars: 0.0003,
+      ms: 1892,
+      ok: true,
+    });
+    await recordTrace({
+      tenant: "api",
+      name: "intake",
+      model: "claude-haiku-5-5",
+      input: 0,
+      output: 0,
+      cached: 0,
+      ms: 120,
+      ok: false,
+      error: "Overloaded",
+    });
+
+    const html = renderToStaticMarkup(await Traces());
+
+    expect(html).toContain(">Calls<");
+    expect(html).toMatch(/>2<\/p>/);
+    expect(html).toContain("$0.0003");
+    expect(html).toContain("50.0%");
+    // A visitor's id by its first 8 characters, the whole id on hover.
+    expect(html).toContain(`title="${VISITOR}">2b1f12fa<`);
+    expect(html).toContain(">api<");
+    expect(html).toContain(">workbot/system@1<");
+    expect(html).toContain("2512 / 1463 / 327");
+    expect(html).toContain(">1892 ms<");
+    expect(html).toContain(">ok<");
+    expect(html).toMatch(/title="Overloaded"[^>]*>error</);
+    // An unpriced call shows no spend rather than $0.
+    expect(html).toContain(">—<");
+  });
+
+  it("says there were no calls", async () => {
+    const html = renderToStaticMarkup(await Traces());
+    expect(html).toContain("No model calls in the last 24 hours.");
+    expect(html).toContain("— / — ms");
+  });
+});

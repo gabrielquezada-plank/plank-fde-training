@@ -9,6 +9,7 @@ import { chatModel } from "@/lib/chat";
 import { intake } from "@/lib/intake";
 import { rateLimited } from "@/lib/rate-limit";
 import type { WorkRequest } from "@/lib/request-model";
+import { withTrace } from "@/lib/tracing";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
@@ -45,7 +46,9 @@ export async function POST(request: Request) {
 
   let created: WorkRequest;
   try {
-    created = await intake(body.data.message, chatModel("small"));
+    created = await withTrace({ tenant: "api", name: "intake" }, () =>
+      intake(body.data.message, chatModel("small")),
+    );
   } catch {
     return Response.json(
       {

@@ -5,6 +5,7 @@
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
+import { withTrace } from "@/lib/tracing";
 import { chatModel } from "@/lib/chat";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { formatCost, formatEntry, investigate } from "@/lib/investigate";
@@ -190,7 +191,8 @@ async function runResearch(session: Session, line: string) {
         step: (message) => process.stdout.write(`${DIM}${message}…${RESET}\n`),
         text: (delta) => process.stdout.write(delta),
         // /cost counts every call of the chain.
-        spend: (model, usage) => session.record(model, usage, provider),
+        spend: (model, usage) =>
+          session.record(model, usage, provider, { name: "research" }),
       },
       { models: { small, large: session.model } },
     );
@@ -223,25 +225,33 @@ async function runInvestigate(session: Session, line: string) {
     `${DIM}Investigating on anthropic: analyst ${model}, specialists ${small} (API key)…${RESET}\n`,
   );
   try {
-    const result = await investigate(
-      question,
-      { analyst: chatModel(model), specialist: chatModel(small) },
-      {
-        browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
-        on: {
-          log: (entry) =>
-            process.stdout.write(
-              entry.kind === "thought"
-                ? `${formatEntry(entry)}\n`
-                : `${DIM}${formatEntry(entry)}${RESET}\n`,
-            ),
-        },
-      },
+    // Its calls go through chatModel, which traces each one as it runs.
+    const result = await withTrace(
+      { tenant: "terminal", name: "investigate" },
+      () =>
+        investigate(
+          question,
+          { analyst: chatModel(model), specialist: chatModel(small) },
+          {
+            browser: findBrowser()
+              ? (start) => chromeBrowser(start)
+              : undefined,
+            on: {
+              log: (entry) =>
+                process.stdout.write(
+                  entry.kind === "thought"
+                    ? `${formatEntry(entry)}\n`
+                    : `${DIM}${formatEntry(entry)}${RESET}\n`,
+                ),
+            },
+          },
+        ),
     );
-    // /cost counts the run's tokens, priced by the API's model list.
-    session.record(model, result.tokens.analyst, api);
+    // /cost counts the run's tokens, priced by the API's model list; the
+    // traces have them already.
+    session.record(model, result.tokens.analyst, api, { trace: false });
     for (const agent of ["knowledge", "web"] as const) {
-      session.record(small, result.tokens[agent], api);
+      session.record(small, result.tokens[agent], api, { trace: false });
     }
     process.stdout.write(`\n${result.report}\n`);
     process.stdout.write(
