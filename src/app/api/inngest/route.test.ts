@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
 import { GET } from "@/app/api/inngest/route";
-import { functions } from "@/inngest/functions";
 
 describe("GET /api/inngest", () => {
   it("tells the engine which functions the app serves", async () => {
@@ -20,6 +19,8 @@ describe("GET /api/inngest", () => {
     };
     // No signing key in the tests: dev mode, against the dev server.
     expect(body.mode).toBe("dev");
-    expect(body.function_count).toBe(functions.length);
+    // The approval workflow and its failure handler, which the engine runs
+    // as a function of its own.
+    expect(body.function_count).toBe(2);
   });
 });
