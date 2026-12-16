@@ -16,6 +16,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm test`          | Unit tests, offline                                            |
 | `pnpm test:live`     | A few live tests through the Claude Code CLI (subscription)    |
 | `pnpm test:live:api` | The same tests on the Anthropic API key (costs money)          |
+| `pnpm inngest`       | Inngest's dev server at localhost:8288, for the workflows      |
 | `pnpm check`         | lint, Prettier check, typecheck, tests and build; CI runs this |
 
 **Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
@@ -66,6 +67,8 @@ Every change must follow these.
   `pnpm dlx shadcn@latest add <name>`, not by hand.
 - `src/components/` holds components shared across routes.
 - `src/lib/` holds shared logic, data access and utilities. `src/hooks/` holds hooks.
+- `src/inngest/` holds the workflow engine's client, events and functions, served at
+  `/api/inngest`.
 - Import through the `@/` alias (`@/components/...`), not long relative paths.
 
 **Server Components by default**

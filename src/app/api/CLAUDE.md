@@ -1,6 +1,6 @@
 # API routes
 
-- A route is a folder, `src/app/api/<name>/`, holding `route.ts`, `types.ts` and `route.test.ts`. `/api-route` scaffolds all three. `health` predates this and has only `route.ts`.
+- A route is a folder, `src/app/api/<name>/`, holding `route.ts`, `types.ts` and `route.test.ts`. `/api-route` scaffolds all three. `health` predates this and has only `route.ts`. `inngest` is the Inngest SDK's own handler (`serve` from `inngest/next`), so it has `route.ts` and `route.test.ts` but no `types.ts`: the SDK defines what it accepts.
 - `types.ts` is the contract: a Zod schema per method's request and response, with the inferred type exported under the same name. Reuse a schema from `src/lib` rather than copying it.
 - `route.ts` exports only handlers, plus route segment config such as `maxDuration` when a route needs it. They parse input, call `src/lib`, and return the result; any logic belongs in `src/lib`.
 - Status codes: 200 for a read, 201 for a create, 400 with `{ issues }` for invalid input or a body that is not JSON, 404 for a missing resource, 409 for a conflict.

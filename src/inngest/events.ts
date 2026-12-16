@@ -1,0 +1,39 @@
+import { eventType } from "inngest";
+import { z } from "zod";
+
+/**
+ * The workflow engine's events, each with a schema the SDK checks when one is
+ * sent. Event data must be JSON, and stays small: ids, not documents.
+ */
+
+/** A document arrived in the inbox; starts its approval workflow. */
+export const documentReceived = eventType("document/received", {
+  schema: z.object({
+    /** The inbox row's id. */
+    id: z.uuid(),
+    /** Who uploaded it, to tell them when it's filed. */
+    uploader: z.string().min(1).max(200),
+  }),
+});
+
+/**
+ * A reviewer's answer for a document paused at review. The paused run waits
+ * for this event with the same id.
+ */
+export const documentReviewed = eventType("document/reviewed", {
+  schema: z.object({
+    /** The inbox row's id, matched by the waiting run. */
+    id: z.uuid(),
+    decision: z.enum(["approve", "reject"]),
+    /** Corrected values for the fields the reviewer changed, by field. */
+    corrections: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+/** Run the reminders now, as the morning schedule would. */
+export const remindersRequested = eventType("reminders/requested", {
+  schema: z.object({
+    /** Who asked, for the log. */
+    by: z.string().max(200).optional(),
+  }),
+});

@@ -3,5 +3,8 @@ packages:
 
 allowBuilds:
   esbuild: false
+  # Its install script downloads the Inngest dev server's binary.
+  inngest-cli: true
+  protobufjs: false
   sharp: false
   unrs-resolver: false
