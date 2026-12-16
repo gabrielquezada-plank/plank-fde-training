@@ -82,6 +82,12 @@ describe("saveSplit", () => {
     ]);
   });
 
+  it("names a version that doesn't exist", async () => {
+    expect(
+      await saveSplit({}, form({ "share-1": "50", "share-9": "50" })),
+    ).toEqual({ error: "workbot/system has no version 9." });
+  });
+
   it("refuses a share that isn't a whole number from 0 to 100", async () => {
     expect(
       await saveSplit({}, form({ "share-1": "50.5", "share-2": "49.5" })),

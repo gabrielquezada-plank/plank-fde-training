@@ -90,6 +90,11 @@ export async function addVersion(
   }
 }
 
+/** A request the prompts can't take, with a message for the person. */
+export class PromptError extends Error {
+  name = "PromptError";
+}
+
 /** The traffic split: each version's share, as whole percentages. */
 export const Shares = z
   .record(z.string().regex(/^\d+$/), z.number().int().min(0).max(100))
@@ -123,7 +128,7 @@ export async function setShares(
   const known = new Set((await versions(name)).map((v) => v.version));
   const missing = Object.keys(split).filter((v) => !known.has(Number(v)));
   if (missing.length > 0) {
-    throw new Error(`${name} has no version ${missing.join(", ")}.`);
+    throw new PromptError(`${name} has no version ${missing.join(", ")}.`);
   }
   const listed = Object.entries(split);
   await query(
@@ -194,6 +199,9 @@ export async function promptOf(
     );
     all = await versions(name);
   }
+  // setShares keeps the shares at 100, so every bucket lands on a version
+  // with traffic. Only a table edited by hand gets here without one, and
+  // then it's version 1, the seed (versions are newest first).
   const chosen = pick(all, bucketOf(tenant)) ?? all.at(-1)!;
   return { ...chosen, label: `${name}@${chosen.version}` };
 }

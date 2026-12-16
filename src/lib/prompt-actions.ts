@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { addVersion, NewVersion, setShares } from "@/lib/prompts";
+import { addVersion, NewVersion, PromptError, setShares } from "@/lib/prompts";
 import { PROMPT_NAME } from "@/lib/system-prompt";
 
 /** What a prompts form returns: an error to show in place, or nothing. */
@@ -37,6 +37,7 @@ export async function saveSplit(
     await setShares(PROMPT_NAME, shares);
   } catch (error) {
     if (error instanceof z.ZodError) return { error: firstIssue(error) };
+    if (error instanceof PromptError) return { error: error.message };
     console.error("saveSplit:", error);
     return { error: "WorkBot couldn't save the split. Try again." };
   }
