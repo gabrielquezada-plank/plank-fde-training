@@ -40,7 +40,9 @@ Run `pnpm check` before you call a change done. CI runs it on pushes to `main` a
 pull requests, and a change that fails it is not finished.
 
 **Claude Code setup:** skills `/pr-loop`, `/feature-dev`, `/component`, `/api-route`,
-`/pre-deploy` and `/pr-review` live in `.claude/skills/`; the reviewers `bug-hunter`, `performance-reviewer`
+`/pre-deploy`, `/pr-review` and `/explainlikeiam5` live in `.claude/skills/`
+(`/explainlikeiam5` explains a topic or ticket plainly and keeps
+`docs/explain-like-five.md`, one entry per finished ticket); the reviewers `bug-hunter`, `performance-reviewer`
 and `security-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
 `.claude/settings.json` runs Prettier on every file Claude edits or writes. `.mcp.json`
 connects the Linear, GitHub and Figma MCP servers; sign-in tokens stay outside the repo.

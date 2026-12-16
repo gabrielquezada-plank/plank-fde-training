@@ -63,7 +63,9 @@ variable, and run from the repository root.
    `node_modules/next/dist/docs/` first. Then trim it once: list every new
    type, module, export, field, table, column and flag the change adds, and
    merge, inline or delete each one that no criterion needs. Keep the list
-   for the **pr** step.
+   for the **pr** step. When the change implements a Linear issue,
+   run `/explainlikeiam5 WB-N` with the Skill tool, so the issue's plain
+   entry in `docs/explain-like-five.md` ships in the same PR.
 3. **check**: `pnpm check`. Fix and rerun until it passes.
 4. **notes**: when the change implements a Linear issue (an id such as
    `WB-77` in what to ship), record its decisions there. Skip this step

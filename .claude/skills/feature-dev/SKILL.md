@@ -67,6 +67,10 @@ confirmed them. Then branch as `/pr-loop`'s **branch** step does. Log
 6. Write the issue's Implementation notes, as described in
    `.claude/skills/pr-loop/SKILL.md` under **Implementation notes**, if the
    feature has a Linear issue.
+7. If the feature has a Linear issue, run `/explainlikeiam5 WB-N` with the
+   Skill tool for its plain entry in `docs/explain-like-five.md`, and commit
+   that with the feature. Run it again whenever a review fix changes what the
+   feature does.
 
 Log `draft`.
 
