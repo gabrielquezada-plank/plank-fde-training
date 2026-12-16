@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { PendingButton } from "@/components/pending-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -23,6 +23,11 @@ export const dateOf = (iso: string) =>
  */
 export function SplitForm({ versions }: { versions: PromptVersion[] }) {
   const [state, action] = useActionState(saveSplit, {});
+  // Controlled, because React resets a form's fields after each action: an
+  // uncontrolled split would jump back to the saved one after an error.
+  const [shares, setShares] = useState(() =>
+    Object.fromEntries(versions.map((v) => [v.version, String(v.share)])),
+  );
   return (
     <form action={action} className="flex flex-col gap-6">
       {versions.map((version) => (
@@ -46,7 +51,13 @@ export function SplitForm({ versions }: { versions: PromptVersion[] }) {
                 min={0}
                 max={100}
                 step={1}
-                defaultValue={version.share}
+                value={shares[version.version] ?? ""}
+                onChange={(event) =>
+                  setShares((current) => ({
+                    ...current,
+                    [version.version]: event.target.value,
+                  }))
+                }
                 className="w-20 text-right tabular-nums"
               />
               %

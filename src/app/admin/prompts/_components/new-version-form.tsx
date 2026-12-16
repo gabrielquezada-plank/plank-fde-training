@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,10 @@ export function NewVersionForm({
   maxText: number;
 }) {
   const [state, action] = useActionState(addPromptVersion, {});
+  // Controlled, so an error keeps what was typed: React resets a form's
+  // fields after each action. A saved version remounts the form (its key).
+  const [note, setNote] = useState("");
+  const [text, setText] = useState(latest);
   return (
     <form action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -30,6 +34,8 @@ export function NewVersionForm({
           required
           maxLength={maxNote}
           placeholder="what changed, in a few words"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -39,7 +45,8 @@ export function NewVersionForm({
           name="text"
           required
           maxLength={maxText}
-          defaultValue={latest}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
           rows={12}
         />
       </div>
