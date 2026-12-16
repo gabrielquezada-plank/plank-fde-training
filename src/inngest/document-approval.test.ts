@@ -2,12 +2,18 @@ import { InngestTestEngine, mockCtx } from "@inngest/test";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { corrected, documentApproval } from "@/inngest/document-approval";
+import {
+  attach,
+  corrected,
+  documentApproval,
+  markFailed,
+} from "@/inngest/document-approval";
 import type { Invoice } from "@/lib/document-model";
 import { listDocuments } from "@/lib/documents";
-import { getItem, receive } from "@/lib/inbox";
+import { query } from "@/lib/db";
+import { getItem, receive, updateItem, waitingSince } from "@/lib/inbox";
 import { listNotifications } from "@/lib/notify";
-import { getRequest } from "@/lib/requests";
+import { createRequest, getRequest } from "@/lib/requests";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("@/lib/chat", async (original) => ({
@@ -200,10 +206,10 @@ describe("document-approval", () => {
     expect(await getItem(item.id)).toMatchObject({ status, requestId: null });
     expect(ctx.step.run).not.toHaveBeenCalledWith("file", expect.anything());
     const messages = await messagesAbout(item.name);
-    expect(messages.map(({ recipient }) => recipient)).toEqual([
-      UPLOADER,
-      "reviewers",
-    ]);
+    // Both notices can share a timestamp, so their order isn't checked.
+    expect(messages.map(({ recipient }) => recipient).sort()).toEqual(
+      ["reviewers", UPLOADER].sort(),
+    );
   });
 
   it("runs the real classify and extract steps and writes what they found", async () => {
@@ -281,5 +287,70 @@ describe("corrected", () => {
     expect(() =>
       corrected("invoice", { ...INVOICE }, { total: "a lot" }),
     ).toThrow(/total/);
+  });
+});
+
+describe("attach", () => {
+  it("attaches the record once when the step runs again", async () => {
+    const item = await inboxed();
+    const request = await createRequest({
+      title: "Pay Acme Supplies Co. invoice INV-4471",
+      details: "Steel shelving and delivery, net 30.",
+      team: "finance",
+      priority: "normal",
+    });
+    const document = {
+      requestId: request.id,
+      type: "invoice" as const,
+      name: item.name,
+      data: INVOICE,
+      confidence: SURE,
+      review: [],
+    };
+
+    await attach(item.id, document);
+    await attach(item.id, document);
+
+    expect(await listDocuments(request.id)).toHaveLength(1);
+    expect(await getItem(item.id)).toMatchObject({
+      status: "stored",
+      requestId: request.id,
+    });
+  });
+});
+
+describe("markFailed", () => {
+  it("marks a document failed with the error", async () => {
+    const item = await inboxed();
+    await markFailed(item.id, "The model was unavailable.");
+    expect(await getItem(item.id)).toMatchObject({
+      status: "failed",
+      error: "The model was unavailable.",
+    });
+  });
+
+  it("leaves a filed document stored when a later step fails", async () => {
+    const item = await inboxed();
+    await updateItem(item.id, { status: "stored" });
+    await markFailed(item.id, "The notice couldn't be written.");
+    expect(await getItem(item.id)).toMatchObject({
+      status: "stored",
+      error: null,
+    });
+  });
+});
+
+describe("waitingSince", () => {
+  it("finds reviews that have waited longer than the hours given", async () => {
+    const item = await inboxed();
+    await updateItem(item.id, { status: "awaiting_review" });
+    await query(
+      `update inbox set updated_at = now() - interval '2 hours' where id = $1`,
+      [item.id],
+    );
+    const ids = async (hours: number) =>
+      (await waitingSince(hours)).map(({ id }) => id);
+    expect(await ids(1.5)).toContain(item.id);
+    expect(await ids(24)).not.toContain(item.id);
   });
 });

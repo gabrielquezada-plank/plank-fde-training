@@ -159,7 +159,7 @@ export async function waitingSince(hours: number): Promise<InboxItem[]> {
   const rows = await query(
     `select ${COLUMNS} from inbox
      where status = 'awaiting_review'
-       and updated_at < now() - make_interval(hours => $1::int)
+       and updated_at < now() - $1::double precision * interval '1 hour'
      order by updated_at, id`,
     [hours],
   );

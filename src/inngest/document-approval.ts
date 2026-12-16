@@ -4,7 +4,12 @@ import { inngest } from "@/inngest/client";
 import { documentReceived, documentReviewed } from "@/inngest/events";
 import { chatModel } from "@/lib/chat";
 import { schemas, type Kind } from "@/lib/document-model";
-import { classify, saveDocument, toRequest } from "@/lib/documents";
+import {
+  classify,
+  listDocuments,
+  saveDocument,
+  toRequest,
+} from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
 import { extract, type Source } from "@/lib/extract";
 import { fileOf, getItem, updateItem } from "@/lib/inbox";
@@ -26,6 +31,40 @@ async function sourceOf(id: string): Promise<Source> {
   const file = await fileOf(id);
   if (!file) throw new NonRetriableError(`No document ${id} in the inbox.`);
   return { kind: "file", data: file.bytes, mediaType: file.mediaType };
+}
+
+/**
+ * Marks a document failed once its run has spent its retries, so it never
+ * sits at received. A document already filed stays stored: only a step after
+ * filing, such as the uploader's notice, can fail then.
+ */
+export async function markFailed(id: string, message: string): Promise<void> {
+  const item = await getItem(id);
+  if (!item || item.status === "stored") return;
+  await updateItem(id, { status: "failed", error: message });
+}
+
+/**
+ * Puts the record on the filed request, as the Documents section shows it,
+ * and marks the row stored. The step may run again after a failure between
+ * the 2 writes, so it attaches the record only once.
+ */
+export async function attach(
+  id: string,
+  document: Parameters<typeof saveDocument>[0] & { type: Kind },
+): Promise<void> {
+  const attached = (await listDocuments(document.requestId)).some(
+    ({ name }) => name === document.name,
+  );
+  if (!attached) await saveDocument(document);
+  await updateItem(id, {
+    status: "stored",
+    kind: document.type,
+    data: document.data,
+    confidence: document.confidence,
+    review: document.review,
+    requestId: document.requestId,
+  });
 }
 
 /**
@@ -63,10 +102,7 @@ export const documentApproval = inngest.createFunction(
     triggers: [documentReceived],
     // The retries are spent: mark the row, so it never sits at received.
     onFailure: async ({ event, error }) => {
-      await updateItem(event.data.event.data.id, {
-        status: "failed",
-        error: error.message,
-      });
+      await markFailed(event.data.event.data.id, error.message);
     },
   },
   async ({ event, step }) => {
@@ -129,7 +165,6 @@ export const documentApproval = inngest.createFunction(
           await notify(
             item.uploader,
             `${item.name} wasn't reviewed within 3 days, so it wasn't filed.`,
-            INBOX_LINK,
           );
         });
         return { status: "expired" as const };
@@ -140,7 +175,6 @@ export const documentApproval = inngest.createFunction(
           await notify(
             item.uploader,
             `${item.name} was rejected by a reviewer, so it wasn't filed.`,
-            INBOX_LINK,
           );
         });
         return { status: "rejected" as const };
@@ -160,24 +194,16 @@ export const documentApproval = inngest.createFunction(
       return { id: request.id, title: request.title, team: request.team };
     });
 
-    await step.run("attach", async () => {
-      await saveDocument({
+    await step.run("attach", () =>
+      attach(id, {
         requestId: filed.id,
         type: kind,
         name: item.name,
         data,
         confidence: extraction.confidence,
         review,
-      });
-      await updateItem(id, {
-        status: "stored",
-        kind,
-        data,
-        confidence: extraction.confidence,
-        review,
-        requestId: filed.id,
-      });
-    });
+      }),
+    );
 
     await step.run("notify", async () => {
       await notify(

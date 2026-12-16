@@ -138,4 +138,6 @@ export const SCHEMA: readonly string[] = [
     link text,
     created_at timestamptz not null default now()
   )`,
+  `create index if not exists notifications_created_idx
+    on notifications (created_at desc, id desc)`,
 ];
