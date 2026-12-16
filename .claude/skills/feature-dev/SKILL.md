@@ -120,7 +120,8 @@ the PR. Log `verify`.
 
 Rewrite the PR description, bottom line first: what changed, the invariants,
 how it was tested (with the live calls and their cost), and screenshots for
-anything visual. Add the timing from the log, as `/pr-loop` does. Wait for CI
+anything visual, taken and hosted as `/pr-loop` describes under
+**Screenshots**. Add the timing from the log, as `/pr-loop` does. Wait for CI
 and the Vercel preview to pass, then `gh pr ready`. Log `ready`.
 
 Report the PR link and the time, and tell the user the PR is ready for them
