@@ -20,7 +20,7 @@ describe("GET /api/inngest", () => {
     // No signing key in the tests: dev mode, against the dev server.
     expect(body.mode).toBe("dev");
     // The approval workflow, its failure handler (which the engine runs as a
-    // function of its own) and the reminders.
-    expect(body.function_count).toBe(3);
+    // function of its own), the reminders and the watch.
+    expect(body.function_count).toBe(4);
   });
 });

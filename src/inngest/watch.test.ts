@@ -1,0 +1,108 @@
+import { InngestTestEngine } from "@inngest/test";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { alertsOf, watch } from "@/inngest/watch";
+import { query } from "@/lib/db";
+import { listNotifications } from "@/lib/notify";
+import { recordTrace } from "@/lib/tracing";
+
+beforeEach(async () => {
+  await query("delete from traces");
+  await query("delete from notifications");
+});
+
+/** One traced call, made the given hours ago. */
+async function call({ ok = true, dollars = 0.01, hoursAgo = 0 } = {}) {
+  await recordTrace({
+    tenant: "visitor-1",
+    name: "chat",
+    model: "claude-haiku-5-5",
+    input: 1000,
+    output: 100,
+    cached: 0,
+    dollars,
+    ms: 500,
+    ok,
+    error: ok ? undefined : "Overloaded",
+  });
+  if (hoursAgo) {
+    await query(
+      `update traces set created_at = now() - make_interval(hours => $1)
+       where seq = (select max(seq) from traces)`,
+      [hoursAgo],
+    );
+  }
+}
+
+const run = () =>
+  new InngestTestEngine({ function: watch }).execute({
+    events: [{ name: "watch/requested", data: { by: "test" } }] as never,
+  });
+
+describe("watch", () => {
+  it("raises 2 alerts from 11 traces: failures over 10% and spend over the budget", async () => {
+    // 11 calls in the last hour, 2 failed (18%), $0.50 each: $5.50 in a day.
+    for (let i = 0; i < 11; i++) await call({ ok: i >= 2, dollars: 0.5 });
+
+    const { result, ctx } = await run();
+
+    expect(result).toEqual({ alerts: 2 });
+    expect(ctx.step.run.mock.calls.map(([id]) => id)).toEqual([
+      "check",
+      "alert-1",
+      "alert-2",
+    ]);
+    const messages = await listNotifications();
+    expect(messages).toHaveLength(2);
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipient: "operations",
+          message: "2 of 11 model calls failed in the last hour (18%).",
+          link: "/admin/traces",
+        }),
+        expect.objectContaining({
+          recipient: "operations",
+          message:
+            "Model spend in the last 24 hours is $5.50, over the $5.00 budget.",
+        }),
+      ]),
+    );
+  });
+
+  it("stays quiet when the hour is healthy and the day under budget", async () => {
+    for (let i = 0; i < 12; i++) await call();
+    // Failures older than the hour don't count toward its rate.
+    for (let i = 0; i < 5; i++) await call({ ok: false, hoursAgo: 3 });
+
+    const { result, ctx } = await run();
+
+    expect(result).toEqual({ alerts: 0 });
+    expect(ctx.step.run.mock.calls.map(([id]) => id)).toEqual(["check"]);
+    expect(await listNotifications()).toHaveLength(0);
+  });
+});
+
+describe("alertsOf", () => {
+  const quiet = { calls: 0, errors: 0, dollars: 0 };
+
+  it("needs at least 10 calls before a failure rate counts", () => {
+    expect(alertsOf({ calls: 9, errors: 5, dollars: 0 }, quiet, 5)).toEqual([]);
+  });
+
+  it("alerts only over 10%, not at exactly 10%", () => {
+    expect(alertsOf({ calls: 10, errors: 1, dollars: 0 }, quiet, 5)).toEqual(
+      [],
+    );
+    expect(alertsOf({ calls: 10, errors: 2, dollars: 0 }, quiet, 5)).toEqual([
+      "2 of 10 model calls failed in the last hour (20%).",
+    ]);
+  });
+
+  it("alerts only over the budget, not at it", () => {
+    expect(alertsOf(quiet, { calls: 1, errors: 0, dollars: 5 }, 5)).toEqual([]);
+    expect(
+      alertsOf(quiet, { calls: 1, errors: 0, dollars: 5.01 }, 5),
+    ).toHaveLength(1);
+  });
+});

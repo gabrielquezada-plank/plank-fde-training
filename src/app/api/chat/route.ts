@@ -32,7 +32,7 @@ import {
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
 import { promptOf } from "@/lib/prompts";
-import { callerKey, rateLimited } from "@/lib/rate-limit";
+import { CHAT_BURST, callerKey, rateLimited } from "@/lib/rate-limit";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
@@ -109,7 +109,9 @@ export async function POST(request: Request) {
   }
 
   // Checked before any model call, so a refused request costs nothing.
-  const limited = await rateLimited(request);
+  // The hour's limit, then the 5-minute one for bursts.
+  const limited =
+    (await rateLimited(request)) ?? (await rateLimited(request, CHAT_BURST));
   if (limited) return limited;
 
   // Without a visitor id, nothing is read and nothing is kept.

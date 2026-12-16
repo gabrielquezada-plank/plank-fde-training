@@ -156,6 +156,24 @@ export const CONTEXT_BUDGET = readContextBudget();
  */
 export const RATE_LIMIT_PER_HOUR = readRateLimit();
 
+/**
+ * The day's model spend, in dollars, past which the hourly watch alerts ops.
+ * Optional: 5 by default.
+ */
+export const ALERT_DAILY_DOLLARS = readAlertDollars();
+
+function readAlertDollars(): number {
+  const value = readOptional("ALERT_DAILY_DOLLARS");
+  if (value === undefined) return 5;
+  const dollars = Number(value);
+  if (!Number.isFinite(dollars) || dollars <= 0) {
+    throw new Error(
+      "ALERT_DAILY_DOLLARS must be a positive number of dollars.",
+    );
+  }
+  return dollars;
+}
+
 function readRateLimit(): number {
   const value = readOptional("RATE_LIMIT_PER_HOUR");
   if (value === undefined) return 20;
