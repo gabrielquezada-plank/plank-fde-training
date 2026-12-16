@@ -60,13 +60,21 @@ describe("uploadDocuments", () => {
     expect(sentEvents()).toHaveLength(4);
   });
 
-  it("takes the rows back out when the engine doesn't take the events", async () => {
+  it("marks the rows failed when the engine doesn't confirm the events", async () => {
     send.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:8288"));
 
     const state = await uploadDocuments({}, form(pdf("a.pdf"), pdf("b.pdf")));
 
     expect(state.error).toMatch(/workflow engine/);
-    expect(await listInbox()).toEqual([]);
+    // The engine may have taken them, so each run would still find its row.
+    const items = await listInbox();
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item).toMatchObject({
+        status: "failed",
+        error: expect.stringMatching(/didn't confirm/),
+      });
+    }
   });
 
   it("refuses a file WorkBot can't read before keeping any", async () => {

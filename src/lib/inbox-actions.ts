@@ -16,7 +16,7 @@ import {
   MEDIA_TYPES,
   type MediaType,
 } from "@/lib/extract";
-import { discard, getItem, receive } from "@/lib/inbox";
+import { discard, getItem, receive, updateItem } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
 
@@ -25,6 +25,10 @@ const MAX_FILES = 10;
 
 /** What an inbox action returns for its form: an error, or nothing. */
 export type InboxState = { error?: string };
+
+/** A row whose run may never have started: the send failed. */
+const NOT_STARTED =
+  "The workflow engine didn't confirm it took this document. Upload it again.";
 
 /** The engine couldn't be reached, so nothing was started. */
 const ENGINE_DOWN =
@@ -41,8 +45,8 @@ async function caller(): Promise<{ key: string; uploader: string }> {
 /**
  * Keeps up to 10 files in the inbox and starts one approval run per file,
  * with one send of all their events, so the runs go in parallel. Returns
- * before any model call. When the send fails, the rows are taken back out,
- * so no upload is left that the engine never heard of.
+ * before any model call. When the send fails, the rows are marked failed,
+ * so no upload sits at received with no run behind it.
  */
 export async function uploadDocuments(
   _state: InboxState,
@@ -88,20 +92,30 @@ export async function uploadDocuments(
     return { error: `${mislabeled.name} isn't the file its name says it is.` };
   }
 
-  const ids: string[] = [];
+  const items = await Promise.allSettled(documents.map(receive));
+  const ids = items.flatMap((item) =>
+    item.status === "fulfilled" ? [item.value.id] : [],
+  );
+  const unsaved = items.find((item) => item.status === "rejected");
+  if (unsaved) {
+    // No event has gone out yet, so the rows that were kept can go.
+    console.error("uploadDocuments:", unsaved.reason);
+    await discard(ids).catch(() => {});
+    return { error: "WorkBot couldn't keep the documents. Upload them again." };
+  }
+
   try {
-    const items = await Promise.allSettled(documents.map(receive));
-    for (const item of items) {
-      if (item.status === "fulfilled") ids.push(item.value.id);
-    }
-    const failed = items.find((item) => item.status === "rejected");
-    if (failed) throw failed.reason;
     await inngest.send(
       ids.map((id) => documentReceived.create({ id, uploader })),
     );
   } catch (error) {
+    // The engine may have taken the events even though the call failed, so
+    // the rows stay: a run that started still finds its file and moves its
+    // row on. Each is marked failed, so none sits at received with no run.
     console.error("uploadDocuments:", error);
-    await discard(ids).catch(() => {});
+    await Promise.all(
+      ids.map((id) => updateItem(id, { status: "failed", error: NOT_STARTED })),
+    ).catch(() => {});
     return { error: ENGINE_DOWN };
   }
   refresh();

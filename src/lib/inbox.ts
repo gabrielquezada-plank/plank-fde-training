@@ -152,8 +152,8 @@ export async function listInbox(limit = 50): Promise<InboxItem[]> {
 }
 
 /**
- * Takes documents back out of the inbox, for an upload whose events the
- * engine never received: a row no run will ever move would sit at received.
+ * Takes documents back out of the inbox, for an upload that failed before
+ * any event went out: a row no run will ever move would sit at received.
  */
 export async function discard(ids: string[]): Promise<void> {
   const valid = ids.filter(isId);
