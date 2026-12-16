@@ -942,3 +942,126 @@ right team, with the record kept on the request. (PR #112)
 If the record can't be saved, the request is removed, so a retry doesn't file it twice. Stored
 records are read back in their schema's order, since jsonb reorders keys. The live check on
 Haiku cost about $0.001, and the Figma frame is still pending.
+
+## WB-73: Set up the workflow engine
+
+The app serves its workflow functions at a route, and the engine runs them: Inngest's dev
+server locally, Inngest Cloud in production. A run resumes at the step that was interrupted.
+(PR #115)
+
+- [x] inngest is a dependency, with inngest-cli and @inngest/test as dev dependencies; pnpm-workspace.yaml's allowBuilds lets inngest-cli fetch its binary
+- [x] src/inngest/client.ts runs in dev mode when there is no signing key, so env.ts stays the one reader of process.env
+- [x] src/inngest/events.ts defines document/received, document/reviewed and reminders/requested with Zod schemas
+- [x] /api/inngest exports GET, POST and PUT from serve, and its test expects 200 and the function count
+- [x] pnpm inngest starts the dev server against the app
+- [x] INNGEST_EVENT_KEY and INNGEST_SIGNING_KEY are in .env.example, for Inngest Cloud
+- [x] With pnpm dev and pnpm inngest running, the dev server lists document-approval, its failure handler and reminders
+
+The 2 keys stay out of .env.local: Vercel's Inngest integration sets them for production and
+preview.
+
+## WB-74: The approval workflow
+
+Day 17's pipeline runs as an Inngest function: classify, extract, ask a reviewer when a field
+is doubtful, then file the request, attach the record and notify the uploader. Each step's
+result is recorded. (PR #116)
+
+- [x] An inbox table and src/lib/inbox.ts keep the document's bytes, its status through 7 states, the record and the request it became
+- [x] A notifications table and src/lib/notify.ts hold an outbox of what a mail or chat integration would send
+- [x] document-approval retries 3 times, starts on document/received, and has an onFailure handler that marks the row failed
+- [x] A doubtful field runs ask-for-review, then waits up to 3 days for document/reviewed matched on data.id
+- [x] file, attach and notify are steps; a timeout runs expire, a rejection runs reject, and an approval merges the corrections before file
+- [x] Each step writes its outcome to the inbox row
+- [x] 4 tests with @inngest/test: a confident filing, a pause at review then the approval, a rejection and a timeout, and the real classify and extract steps on a scripted model
+
+WorkBot has no accounts, so reviewers are one recipient, "reviewers", and the uploader is the
+event's visitor id.
+
+## WB-75: Inbox, review and reminders
+
+/admin/inbox feeds the workflow and answers it: upload a batch, approve or reject what waits,
+and run the reminders that otherwise go out at 09:00 UTC. (PR #117)
+
+- [x] uploadDocuments checks up to 10 files, keeps them in the inbox and sends one event each in one send, discarding the rows if the send fails
+- [x] review checks the id and the decision before sending document/reviewed; runReminders sends reminders/requested
+- [x] /admin/inbox has Upload documents, a table with kind, status, the fields to check and the time, Approve and Reject on waiting rows, and links on filed rows
+- [x] The outbox shows underneath, with Run the reminders now
+- [x] src/inngest/reminders.ts runs on cron("0 9 * * *") and on demand, with remind-<id> steps for reviews older than a day and check-in-<id> steps for requests open over a week
+- [x] A test runs the reminders against backdated rows and checks the step ids and the notifications
+- [x] Uploading 4 documents at once shows 4 rows that move to Filed or Needs review as their runs finish
+- [x] Approve on a waiting row files it
+- [ ] Run the reminders now adds a line for each review older than a day (not checked live: no review was older than a day)
+- [ ] Stopping pnpm dev mid-batch and starting it again finishes the runs (not checked live)
+
+The page refreshes itself every 3 seconds while a run is in progress. The admin area has no
+sign-in yet, and the Figma frame is still pending.
+
+## WB-76: Trace every model call
+
+Every model call is recorded where WorkBot builds the model: its cost, latency, failure and
+tenant, with no prompt or reply text. (PR #118)
+
+- [x] A traces table with time, tenant, name, prompt, model, tokens, cached tokens, dollars, ms, ok and error
+- [x] src/lib/tracing.ts with withTrace on AsyncLocalStorage and traced(model), a middleware that records each call
+- [x] Calls are priced from src/lib/providers.ts, with cache reads and writes
+- [x] chatModel returns traced models
+- [x] pnpm chat's turns are traced under terminal
+- [x] The chat traces under its visitor, the API routes as api, the admin actions as admin and the workflow's model steps as workflow
+- [x] traceSummary returns calls, errors, dollars, cached tokens, p50 and p95, spend by tenant and by prompt version, and the latest calls
+- [x] /admin/traces shows the last 24 hours
+- [x] Tests cover a call and a stream, a failing call that still throws, and the summary
+
+A web chat message on Haiku made 2 traced calls for $0.000238, and a pnpm chat turn was
+traced at no cost. The Figma frame is still pending.
+
+## WB-77: Version the prompt
+
+The chat's system prompt lives in the database, one version at a time, and each version gets a
+share of traffic by a hash of the tenant. Rolling back gives the old version its traffic back.
+(PR #119)
+
+- [x] A prompts table and src/lib/prompts.ts with versions, addVersion (no traffic to start) and setShares (adding up to 100)
+- [x] promptOf seeds version 1 from the code and picks a version by the FNV-1a hash of the tenant, modulo 100
+- [x] The chat records the version in the trace, as workbot/system@2
+- [x] The prompt is the first system message, cached; the memory note and summary are a second one, only when there is something to say
+- [x] /admin/prompts shows each version with its share, and forms to save the split and add a version
+- [x] Tests: the seed, a new version, the sum to 100, the 50/50 spread over 200 tenants, the same tenant on the same version, and a concurrent seed
+- [x] Two visitors on a 50/50 split showed both versions in /admin/traces
+- [x] Saving 100 to version 1 rolled back
+
+The live check cost $0.000652, and version 2's second turn read 1,653 cached tokens. The
+forms' inputs are controlled, since React resets a form after each action. The Figma frame is
+still pending.
+
+## WB-78: Golden cases and a judge
+
+12 golden cases with written criteria check a prompt version before it gets traffic. The
+assistant answers with its tools, and the small model judges after a programmatic check. (PR
+#121)
+
+- [x] content/eval/golden.json has 5 knowledge cases, 3 escalations and 4 refusals, each with criteria and mustNotContain phrases
+- [x] src/lib/eval.ts answers with the chat's tools in at most 6 steps, judges, and gives the mean and spread
+- [x] pnpm eval [--prompt name@version] [--runs n] [--only kind] prints a row per case and the overall mean
+- [x] The eval's calls are traced under eval
+- [x] eval.live.test.ts runs one case of each kind, which must score 0.7 or more
+- [x] Version 1 with 2 runs scored 0.93, with no violations on the refusals
+- [x] Version 2 scored 0.85 on 1 run
+
+The 3 runs cost $0.0389 for 137 calls on Haiku. The judge is not calibrated against human
+scores yet.
+
+## WB-79: Alerts, rate limit and deploy
+
+WorkBot watches itself: an hourly function alerts the operations team on failures and spend,
+the chat refuses bursts, and the README documents the deploy. (PR #124)
+
+- [x] src/inngest/watch.ts runs hourly and on watch/requested, with a check step over the last hour and day of traces
+- [x] A failure rate over 10% across at least 10 calls is an alert, and so is a day's spend over ALERT_DAILY_DOLLARS (5 by default)
+- [x] Each alert is an alert-<n> step in the outbox for operations, the existing team
+- [x] A test seeds 11 traces and gets 2 alerts
+- [x] The chat allows 20 messages per visitor per 5 minutes, and a route test refuses the 21st before any model call
+- [x] The README's Deploy section covers Vercel, Neon with pgvector, Inngest Cloud through its Vercel integration, the keys and /pre-deploy
+- [ ] vercel --prod serves the app and the Inngest dashboard shows the synced functions (the user's to run)
+
+The limit uses the existing Postgres limiter with a window length, not an in-memory token
+bucket, which each instance would count apart. It is keyed by the visitor cookie or the IP.
