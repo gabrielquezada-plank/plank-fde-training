@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BadRequest, MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { addVersion, promptOf, setShares } from "@/lib/prompts";
+import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
+import { traced } from "@/lib/tracing";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
@@ -150,6 +153,40 @@ describe("POST /api/chat", () => {
       "calculator",
       "read_url",
     ]);
+  });
+
+  it("sends the prompt's live version as one cached system message, recorded on the trace", async () => {
+    await query("delete from prompts where name = $1", [PROMPT_NAME]);
+    await query("delete from traces");
+    // Version 2 gets all the traffic.
+    await promptOf(PROMPT_NAME, "seed", SYSTEM_PROMPT);
+    await addVersion(PROMPT_NAME, "You are WorkBot, version two.", "A test");
+    await setShares(PROMPT_NAME, { 2: 100 });
+    const scripted = scriptedModel();
+    model.current = traced(scripted);
+
+    await (await post({ id: "chat-1", messages: [question] })).text();
+
+    const system = scripted.doStreamCalls[0].prompt.filter(
+      (m) => m.role === "system",
+    );
+    // No memory and no summary: the prompt alone, never an empty message.
+    expect(system).toEqual([
+      {
+        role: "system",
+        content: "You are WorkBot, version two.",
+        providerOptions: {
+          anthropic: { cacheControl: { type: "ephemeral" } },
+        },
+      },
+    ]);
+    const traces = await query<{ prompt: string; name: string }>(
+      "select prompt, name from traces",
+    );
+    expect(traces.length).toBeGreaterThan(0);
+    expect(traces.every((t) => t.prompt === "workbot/system@2")).toBe(true);
+
+    await query("delete from prompts where name = $1", [PROMPT_NAME]);
   });
 
   it("allows 60 seconds, so a long tool loop is not cut off", () => {

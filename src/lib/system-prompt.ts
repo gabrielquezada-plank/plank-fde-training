@@ -11,7 +11,8 @@ Safety. Never state a limit, amount or deadline that you cannot source from a do
 Style. Be brief, friendly and plain. Answer first, then add only the detail the person needs. Use short lists for steps.`;
 
 /**
- * The system prompt's name and version, recorded on each chat call's trace.
- * Prompts aren't versioned yet, so this names the one in the code.
+ * The prompt's name in the prompts table. The text above is its version 1,
+ * seeded on the chat's first request; later versions live in the database
+ * and are edited at /admin/prompts.
  */
-export const SYSTEM_PROMPT_VERSION = "workbot/system@1";
+export const PROMPT_NAME = "workbot/system";

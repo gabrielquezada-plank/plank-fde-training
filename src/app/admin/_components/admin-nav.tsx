@@ -8,6 +8,7 @@ const links = [
   { href: "/admin", label: "Overview", segment: null },
   { href: "/admin/inbox", label: "Inbox", segment: "inbox" },
   { href: "/admin/traces", label: "Traces", segment: "traces" },
+  { href: "/admin/prompts", label: "Prompts", segment: "prompts" },
   { href: "/admin/requests", label: "Requests", segment: "requests" },
   { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
   { href: "/admin/settings", label: "Settings", segment: "settings" },
