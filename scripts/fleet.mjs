@@ -525,16 +525,16 @@ function startCloud(version) {
         "--model",
         MODEL,
       ];
-      // claude --cloud wants a terminal: script gives it one.
+      // claude --cloud wants a terminal: script gives it one. Its input is
+      // /dev/null, since macOS's script refuses the pipe Node gives it.
       const quoted = ["claude", ...args]
         .map((a) => `'${a.replaceAll("'", "'\\''")}'`)
         .join(" ");
+      const options = { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] };
       const child =
         process.platform === "darwin"
-          ? spawn("script", ["-q", "/dev/null", "claude", ...args], {
-              cwd: ROOT,
-            })
-          : spawn("script", ["-q", "-c", quoted, "/dev/null"], { cwd: ROOT });
+          ? spawn("script", ["-q", "/dev/null", "claude", ...args], options)
+          : spawn("script", ["-q", "-c", quoted, "/dev/null"], options);
       let output = "";
       const done = (error, url) => {
         clearTimeout(timer);
