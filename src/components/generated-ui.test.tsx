@@ -150,6 +150,51 @@ describe("GeneratedUI", () => {
       'value="New laptop"',
     );
   });
+
+  it("links each form field's label to its control", () => {
+    const form: Spec = {
+      root: "form",
+      elements: {
+        form: {
+          type: "Form",
+          props: { title: "File a request" },
+          children: ["title", "details", "team"],
+        },
+        title: {
+          type: "Input",
+          props: { label: "Title", value: null, placeholder: null },
+          children: [],
+        },
+        details: {
+          type: "Textarea",
+          props: { label: "Details", value: null, placeholder: null },
+          children: [],
+        },
+        team: {
+          type: "Select",
+          props: {
+            label: "Team",
+            value: null,
+            options: [{ value: "support", label: "Support" }],
+          },
+          children: [],
+        },
+      },
+    };
+    const html = renderToStaticMarkup(<GeneratedUI spec={form} />);
+
+    for (const [label, tag] of [
+      ["Title", "input"],
+      ["Details", "textarea"],
+      ["Team", "select"],
+    ] as const) {
+      const id = new RegExp(`<label[^>]*for="([^"]+)"[^>]*>${label}</`).exec(
+        html,
+      )?.[1];
+      expect(id, `${label} label has a for`).toBeTruthy();
+      expect(html).toMatch(new RegExp(`<${tag}[^>]*id="${id}"`));
+    }
+  });
 });
 
 describe("charts and tables of requests", () => {
