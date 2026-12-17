@@ -39,15 +39,15 @@
       ],
     },
   },
-  // Edits are allowed, commands ask first, and env files are denied, except the
-  // example, which holds no secret.
+  // Edits are allowed and commands ask first. The 2 env files Claude Code and Codex
+  // deny are denied here too; .env.example matches neither, so it stays readable
+  // whichever order OpenCode applies the rules in.
   "permission": {
     "edit": "allow",
     "bash": "ask",
     "read": {
       "*.env": "deny",
-      "*.env.*": "deny",
-      "*.env.example": "allow",
+      "*.env.local": "deny",
     },
   },
 }

@@ -84,7 +84,7 @@ describe("the agent configuration", () => {
     expect(read(".codex/config.toml")).toMatch(/"\*\*\/\.env\.local" = "deny"/);
     expect(openCode.permission.read).toMatchObject({
       "*.env": "deny",
-      "*.env.*": "deny",
+      "*.env.local": "deny",
     });
   });
 });

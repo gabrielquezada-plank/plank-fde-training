@@ -69,6 +69,15 @@ describe("the brain index", () => {
     expect(notes().filter((note) => !indexed.includes(note))).toEqual([]);
   });
 
+  it("links every index row to a note that exists, once", () => {
+    const rows = indexRows().map((row) => row.note);
+    const bad = rows.filter(
+      (note) => note === undefined || !notes().includes(note),
+    );
+    expect(bad).toEqual([]);
+    expect(new Set(rows).size).toBe(rows.length);
+  });
+
   it("gives every index row a Reviewed date in YYYY-MM-DD", () => {
     const bad = indexRows().filter((row) => !isIsoDate(row.reviewed));
     expect(bad.map((row) => `${row.note}: ${row.reviewed}`)).toEqual([]);
