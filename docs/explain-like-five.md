@@ -15,3 +15,14 @@ lets one visitor send at most 20 messages in 5 minutes, and the 21st gets "too
 many requests" before WorkBot spends anything on it. The README now explains
 how to put WorkBot online with Vercel (the hosting), Neon (the database) and
 Inngest (the background jobs), but it hasn't been published to production yet.
+
+## Writing it down
+
+**Document WorkBot as built (a map of the house).** There is now one page,
+the architecture document, that shows every part of WorkBot on one drawing:
+where people come in (the web, the terminal, the API), what runs in the app,
+what waits in the background, and what lives in the database. It says which
+AI model does each job and what it costs, follows a chat message and a document
+step by step, and lists what breaks when an outside service is down. It also
+lists what is still missing, such as sign-in for the admin area, as ideas for
+later tickets.
