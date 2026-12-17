@@ -72,3 +72,11 @@ and pull request templates in 28 seconds, OpenCode wrote a test that keeps the
 brain's table of contents honest in 35 seconds for about a cent, and Claude Code
 did the open-ended work of the shared rules and the brain. A one-page guide says
 which tool suits which kind of task.
+
+**Fifty tasks that fit an agent (a stack of job cards).** Before handing work to a
+crowd of AI agents, the work is cut into 50 small job cards. Each card has one goal,
+a checklist, the files it may touch and the test to write first, and no two cards
+touch the same file, so the agents never trip over each other. The cards came from
+3 sweeps of the code, one per area, plus 4 left over from earlier reviews. A second
+AI read every card against the code before any was filed, and a small script turns
+the stack into GitHub issues, skipping any already filed.
