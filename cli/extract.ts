@@ -4,6 +4,7 @@
 // document. Each call is a Haiku call on the API key (a PDF
 // or an image is billed by the token), so it is paid.
 
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -20,17 +21,31 @@ const USAGE = `Usage: pnpm extract <file or url> [--as ${KINDS.join("|")}]`;
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { as: { type: "string" } },
+    options: {
+      as: { type: "string" },
+      help: { type: "boolean" },
+    },
   });
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
   const [given] = positionals;
   if (!given || positionals.length > 1) throw new Error(USAGE);
+  // Checked by presence, not truthiness: `--as ""` is a kind that is not one.
+  if (values.as !== undefined && !KINDS.includes(values.as as Kind)) {
+    throw new Error(
+      `Unknown kind "${values.as}". Use one of: ${KINDS.join(", ")}.`,
+    );
+  }
   const givenKind = values.as as Kind | undefined;
-  if (givenKind && !KINDS.includes(givenKind)) throw new Error(USAGE);
 
+  const isUrl = /^https?:\/\//i.test(given);
   // pnpm runs scripts from the repository; INIT_CWD is where you ran it.
-  const path = /^https?:\/\//i.test(given)
+  const path = isUrl
     ? given
     : resolve(process.env.INIT_CWD ?? process.cwd(), given);
+  if (!isUrl && !existsSync(path)) throw new Error(`No file at ${given}.`);
   const source = await fromPath(path);
   const model = chatModel(MODEL);
   const usage = { inputTokens: 0, outputTokens: 0 };
