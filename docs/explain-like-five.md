@@ -80,3 +80,12 @@ touch the same file, so the agents never trip over each other. The cards came fr
 3 sweeps of the code, one per area, plus 4 left over from earlier reviews. A second
 AI read every card against the code before any was filed, and a small script turns
 the stack into GitHub issues, skipping any already filed.
+
+**Dispatch to worktrees and the cloud (a dispatcher handing out job cards).** One
+command hands the fleet's job cards to AI agents: up to a set number on this laptop,
+each in its own copy of the code, and the rest in Anthropic's cloud. Every agent
+gets the same short brief: read the card, write the test first and watch it fail,
+make the change, run the checks, and make one commit that closes the card. A
+second command prints a board with a row per card (waiting, running and for how
+long, in review with its checks, merged or failed) and a count of each. The
+agents' branches don't make website previews, so only the final change gets one.
