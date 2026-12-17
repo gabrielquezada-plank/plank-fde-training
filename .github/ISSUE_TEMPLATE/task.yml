@@ -1,0 +1,34 @@
+name: Task
+description: Describe a task and how its completion will be accepted.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should this task accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: What must be true for this task to be complete?
+      value: |-
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: What limits or requirements should guide the work?
+  - type: textarea
+    id: related-code-and-docs
+    attributes:
+      label: Related code and docs
+      description: Link relevant files, documentation, or context.
+  - type: input
+    id: session-link
+    attributes:
+      label: Session link
+      description: Link the session that produced this brief, if available.
