@@ -42,7 +42,8 @@ describe("the policy files", () => {
     );
   });
 
-  it("leave out the folder's CLAUDE.md instructions", () => {
+  it("leave out the folder's AGENTS.md and CLAUDE.md instructions", () => {
+    expect(isPolicyFile("AGENTS.md")).toBe(false);
     expect(isPolicyFile("CLAUDE.md")).toBe(false);
     expect(isPolicyFile("travel.md")).toBe(true);
   });

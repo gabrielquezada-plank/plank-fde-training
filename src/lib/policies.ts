@@ -42,7 +42,7 @@ export const parsePolicy = parseDocument;
 /** Parses every file and sorts the policies by title. */
 export const parsePolicies = parseDocuments;
 
-/** Whether a file in the policies folder is a policy, not CLAUDE.md. */
+/** Whether a file in the policies folder is a policy, not an agent instruction file. */
 export const isPolicyFile = isDocumentFile;
 
 /** Whether a value is shaped like a slug, so it can't name a path such as ../package. */

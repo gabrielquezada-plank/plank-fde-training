@@ -1,0 +1,63 @@
+# Codex's view of the project policy. The source is AGENTS.md, .claude/settings.json,
+# .mcp.json and .claude/skills; scripts/agent-config.test.ts keeps this file in step.
+# Codex loads it only once the project is trusted in ~/.codex/config.toml.
+
+approval_policy = "on-request"
+default_permissions = "workbot"
+
+# Writes stay in the workspace, and no command reads the env files that hold secrets.
+[permissions.workbot]
+description = "WorkBot: edit the workspace, never read .env files."
+extends = ":workspace"
+
+[permissions.workbot.filesystem.":workspace_roots"]
+"**/.env" = "deny"
+"**/.env.local" = "deny"
+
+# The same 5 servers as .mcp.json. The local ones read .env.local themselves, so no
+# secret is written here; the remote ones sign in through Codex.
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+
+[mcp_servers.database]
+command = "node"
+args = ["--env-file-if-exists=.env.local", "--import", "tsx", "mcp/database.ts"]
+
+[mcp_servers.posthog]
+command = "node"
+args = ["--env-file-if-exists=.env.local", "--import", "tsx", "mcp/posthog.ts"]
+
+# Every skill in .claude/skills, which Codex finds through the .agents/skills link.
+[[skills.config]]
+name = "api-route"
+enabled = true
+
+[[skills.config]]
+name = "component"
+enabled = true
+
+[[skills.config]]
+name = "explainlikeiam5"
+enabled = true
+
+[[skills.config]]
+name = "feature-dev"
+enabled = true
+
+[[skills.config]]
+name = "pr-loop"
+enabled = true
+
+[[skills.config]]
+name = "pr-review"
+enabled = true
+
+[[skills.config]]
+name = "pre-deploy"
+enabled = true
