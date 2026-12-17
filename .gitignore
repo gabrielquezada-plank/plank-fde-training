@@ -48,3 +48,6 @@ dist/
 
 # embedded database (PGlite) when DATABASE_URL is unset
 /.data/
+
+# the agent fleet's local state (scripts/fleet.mjs)
+/.fleet.json
