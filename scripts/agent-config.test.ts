@@ -28,7 +28,8 @@ const Codex = z.object({
 });
 const OpenCode = z.object({
   instructions: z.array(z.string()),
-  mcp: z.object({ servers: z.record(z.string(), z.unknown()) }),
+  mcp: z.record(z.string(), z.unknown()),
+  permission: z.object({ read: z.record(z.string(), z.string()) }),
 });
 
 const claudeMcp = ClaudeMcp.parse(JSON.parse(read(".mcp.json")));
@@ -45,7 +46,7 @@ describe("the agent configuration", () => {
     const servers = sorted(Object.keys(claudeMcp.mcpServers));
     expect(servers).toHaveLength(5);
     expect(sorted(Object.keys(codex.mcp_servers))).toEqual(servers);
-    expect(sorted(Object.keys(openCode.mcp.servers))).toEqual(servers);
+    expect(sorted(Object.keys(openCode.mcp))).toEqual(servers);
   });
 
   it("lists the brain and every nested AGENTS.md for OpenCode, with a CLAUDE.md beside it", () => {
@@ -81,9 +82,10 @@ describe("the agent configuration", () => {
     const claude = JSON.parse(read(".claude/settings.json"));
     expect(claude.permissions.deny).toContain("Read(./.env.local)");
     expect(read(".codex/config.toml")).toMatch(/"\*\*\/\.env\.local" = "deny"/);
-    expect(read("opencode.jsonc")).toMatch(
-      /"action": "read", "resource": "\*\.env\.\*", "effect": "deny"/,
-    );
+    expect(openCode.permission.read).toMatchObject({
+      "*.env": "deny",
+      "*.env.local": "deny",
+    });
   });
 });
 

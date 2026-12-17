@@ -63,15 +63,17 @@ own files:
 |              | Claude Code                                     | Codex                                                   | OpenCode                                                  |
 | ------------ | ----------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
 | Instructions | `CLAUDE.md` (`@AGENTS.md`), and the nested ones | `AGENTS.md`, and the nested ones                        | `AGENTS.md`, and the nested ones listed in `instructions` |
-| Permissions  | `.claude/settings.json`                         | `.codex/config.toml`, profile `workbot`                 | `opencode.jsonc`, `permissions`                           |
-| MCP servers  | `.mcp.json`                                     | `.codex/config.toml`, `[mcp_servers.*]`                 | `opencode.jsonc`, `mcp.servers`                           |
+| Permissions  | `.claude/settings.json`                         | `.codex/config.toml`, profile `workbot`                 | `opencode.jsonc`, `permission`                            |
+| MCP servers  | `.mcp.json`                                     | `.codex/config.toml`, `[mcp_servers.*]`                 | `opencode.jsonc`, `mcp`                                   |
 | Skills       | `.claude/skills/`                               | `.agents/skills` (a link to it) and `[[skills.config]]` | `.claude/skills/`, and commands in `.opencode/commands/`  |
 
 When you add or change a skill, run `pnpm sync:commands` to rewrite OpenCode's commands,
 and add a Codex entry for a new skill. Codex reads `.codex/config.toml` only after you
 trust the project in an interactive `codex` session. No config holds a secret: the local
 servers read `.env.local` themselves, and every CLI is denied reading it.
-`scripts/agent-config.test.ts` fails when the 3 drift apart.
+`scripts/agent-config.test.ts` fails when the 3 drift apart. `docs/agentic-development.md`
+is the workflow: a brief per task (the Task issue form), the PR template, and which CLI
+suits which task.
 
 **Company brain:** `brain/` holds what stays true about WorkBot: the product, the
 decisions (D1, D2 and on), the customer and our style. Read `brain/README.md`, the index,
