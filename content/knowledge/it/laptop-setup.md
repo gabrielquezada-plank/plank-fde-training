@@ -18,7 +18,7 @@ Email, calendar, chat, the VPN and WorkBot install by themselves within an hour 
 
 ## Encryption and updates on company laptops
 
-The laptop's disk is encrypted and updates install automatically. Never turn either off: the **Acceptable use** policy forbids it.
+The laptop's disk is encrypted and updates install automatically. Never turn either off: the **Acceptable use of company systems** policy forbids it.
 
 ## Getting a monitor or other equipment
 
