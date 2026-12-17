@@ -43,3 +43,14 @@ own, but only once tests show it's good enough. Refunds come in week 5, and the
 grading dashboards in week 6. The AI costs about $96 a day for 10,000 tickets,
 within a $250 budget. There is also a two-and-a-half-minute pitch for the
 store's founder, with the questions they'll likely ask and the answers.
+
+## Working with AI coding tools
+
+**One policy for 3 coding tools (one house rulebook, three languages).** WorkBot
+is built with three AI coding assistants: Claude Code, Codex and OpenCode. Each
+one looks for its rules in a different place, so the rules are written once and
+each assistant gets a small file that points to them. All three know the same
+project rules, the same connected services (Linear, GitHub, Figma, the database
+and analytics) and the same 7 workflows, such as shipping a pull request. None of
+them may read the file that holds the secret keys. A test fails if the three ever
+drift apart.

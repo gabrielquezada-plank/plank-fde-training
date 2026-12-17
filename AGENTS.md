@@ -51,9 +51,27 @@ It also starts two local servers over stdio: `mcp/database.ts`, a read-only data
 server that needs a `postgres://` `DATABASE_URL` in `.env.local`, and `mcp/posthog.ts`,
 which reads analytics events and needs `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONAL_KEY`.
 
-**Folder instructions:** `src/app/api/CLAUDE.md` holds the rules for API routes, and
-`content/knowledge/CLAUDE.md` the rules for knowledge base documents. Claude Code loads
-each one the first time a session reads or edits a file in that folder.
+**Folder instructions:** `src/app/api/AGENTS.md` holds the rules for API routes,
+`content/knowledge/AGENTS.md` the rules for knowledge base documents, and `site/AGENTS.md`
+the public site's. Each has a one-line `CLAUDE.md` (`@AGENTS.md`) beside it, so Claude Code
+loads it the first time a session reads or edits a file in that folder.
+
+**One policy for 3 CLIs:** this file, `.claude/settings.json`, `.mcp.json` and
+`.claude/skills/` are the source. Claude Code, Codex and OpenCode each read it from their
+own files:
+
+|              | Claude Code                                     | Codex                                                   | OpenCode                                                  |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
+| Instructions | `CLAUDE.md` (`@AGENTS.md`), and the nested ones | `AGENTS.md`, and the nested ones                        | `AGENTS.md`, and the nested ones listed in `instructions` |
+| Permissions  | `.claude/settings.json`                         | `.codex/config.toml`, profile `workbot`                 | `opencode.jsonc`, `permissions`                           |
+| MCP servers  | `.mcp.json`                                     | `.codex/config.toml`, `[mcp_servers.*]`                 | `opencode.jsonc`, `mcp.servers`                           |
+| Skills       | `.claude/skills/`                               | `.agents/skills` (a link to it) and `[[skills.config]]` | `.claude/skills/`, and commands in `.opencode/commands/`  |
+
+When you add or change a skill, run `pnpm sync:commands` to rewrite OpenCode's commands,
+and add a Codex entry for a new skill. Codex reads `.codex/config.toml` only after you
+trust the project in an interactive `codex` session. No config holds a secret: the local
+servers read `.env.local` themselves, and every CLI is denied reading it.
+`scripts/agent-config.test.ts` fails when the 3 drift apart.
 
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs

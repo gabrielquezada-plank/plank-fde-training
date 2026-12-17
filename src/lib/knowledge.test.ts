@@ -73,7 +73,8 @@ describe("the knowledge base", () => {
     expect(slugs).toEqual(expect.arrayContaining(DAY_4_POLICIES));
   });
 
-  it("skips the folder's CLAUDE.md", () => {
+  it("skips the folder's AGENTS.md and CLAUDE.md", () => {
+    expect(isDocumentFile("AGENTS.md")).toBe(false);
     expect(isDocumentFile("CLAUDE.md")).toBe(false);
     expect(isDocumentFile("returns.md")).toBe(true);
   });

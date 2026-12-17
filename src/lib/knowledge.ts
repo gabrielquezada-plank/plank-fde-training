@@ -110,9 +110,12 @@ export function isSlug(value: string): boolean {
   return SLUG.test(value);
 }
 
-/** Whether a file is a document. CLAUDE.md files hold instructions. */
+/** Files that hold instructions for coding agents, not documents. */
+const INSTRUCTION_FILES = new Set(["AGENTS.md", "CLAUDE.md"]);
+
+/** Whether a file is a document, not an agent instruction file. */
 export function isDocumentFile(name: string): boolean {
-  return name.endsWith(".md") && name !== "CLAUDE.md";
+  return name.endsWith(".md") && !INSTRUCTION_FILES.has(name);
 }
 
 /** Parses every file and sorts the documents by title. Throws on the first invalid file. */
