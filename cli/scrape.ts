@@ -9,6 +9,24 @@ import { scrape, Supplier } from "@/lib/scrape";
 
 const MODEL = "claude-haiku-5-5";
 const USAGE = "Usage: pnpm scrape <url> [--pages n] [--limit n]";
+const HELP = `${USAGE}
+
+  <url>        http:// or https:// address of the first page to read
+  --pages n    how many pages to read, following next links (default 1)
+  --limit n    stop after this many records (default: no limit)
+  --help, -h   print this usage and exit`;
+
+const checkUrl = (url: string) => {
+  let protocol: string | undefined;
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    // Not a URL at all; reported below like any other non-http address.
+  }
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error(`The URL must start with http:// or https://.\n${USAGE}`);
+  }
+};
 
 const count = (value: string | undefined, name: string) => {
   if (value === undefined) return undefined;
@@ -26,10 +44,16 @@ async function main() {
     options: {
       pages: { type: "string" },
       limit: { type: "string" },
+      help: { type: "boolean", short: "h" },
     },
   });
+  if (values.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
   const [url] = positionals;
   if (!url || positionals.length > 1) throw new Error(USAGE);
+  checkUrl(url);
 
   const result = await scrape(url, Supplier, chatModel(MODEL), {
     pages: count(values.pages, "pages"),
