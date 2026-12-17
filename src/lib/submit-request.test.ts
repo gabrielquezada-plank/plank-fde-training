@@ -66,6 +66,22 @@ describe("submitRequest", () => {
     const offline = vi.fn<typeof fetch>(async () => {
       throw new TypeError("fetch failed");
     });
-    expect((await submitRequest(form, offline)).status).toBe("error");
+    expect(await submitRequest(form, offline)).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("connection"),
+    });
+  });
+
+  it("does not blame the connection when a 2xx answer is not a request", async () => {
+    const malformed = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: 1 }, { status: 201 }),
+    );
+
+    expect(await submitRequest(form, malformed)).toEqual({
+      status: "error",
+      message:
+        "The request was filed, but WorkBot could not read the server's answer.",
+      errors: {},
+    });
   });
 });
