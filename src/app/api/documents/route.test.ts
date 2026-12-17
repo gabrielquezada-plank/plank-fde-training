@@ -71,9 +71,29 @@ const postJson = (body: unknown) =>
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
-const postFile = (type: string, name = "scan.png") => {
+/** The first bytes of each accepted type, padded out to 16 bytes. */
+const SIGNATURES: Record<string, Buffer> = {
+  "application/pdf": Buffer.from("%PDF-1.4", "latin1"),
+  "image/png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  "image/jpeg": Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  "image/webp": Buffer.concat([
+    Buffer.from("RIFF", "latin1"),
+    Buffer.alloc(4),
+    Buffer.from("WEBP", "latin1"),
+  ]),
+};
+const signed = (type: string): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(
+    Buffer.concat([SIGNATURES[type] ?? Buffer.alloc(0), Buffer.alloc(16)]),
+  );
+
+const postFile = (
+  type: string,
+  name = "scan.png",
+  bytes: Uint8Array<ArrayBuffer> = signed(type),
+) => {
   const form = new FormData();
-  form.set("document", new File([new Uint8Array(16)], name, { type }));
+  form.set("document", new File([bytes], name, { type }));
   return POST(
     new Request("http://localhost/api/documents", {
       method: "POST",
@@ -121,6 +141,35 @@ describe("POST /api/documents", () => {
     expect(response.status).toBe(201);
     const body = PostResponse.parse(await response.json());
     expect(body.document.name).toBe("complaint.png");
+  });
+
+  it("files a PDF, PNG, JPEG or WebP whose bytes match its type", async () => {
+    for (const type of Object.keys(SIGNATURES)) {
+      filing();
+      const response = await postFile(type, `scan.${type.split("/")[1]}`);
+      expect(response.status).toBe(201);
+      PostResponse.parse(await response.json());
+    }
+  });
+
+  it("refuses a file whose bytes don't match its type, before the rate limit and any model call", async () => {
+    const calls = filing();
+
+    const response = await postFile(
+      "image/png",
+      "scan.png",
+      new Uint8Array(16),
+    );
+
+    expect(response.status).toBe(400);
+    const body = BadRequest.parse(await response.json());
+    expect(body.issues).toHaveLength(1);
+    expect(body.issues[0]).toMatchObject({
+      path: ["document"],
+      message: "scan.png isn't the file its name says it is.",
+    });
+    expect(calls).toHaveLength(0);
+    expect(await query("select * from rate_limits")).toHaveLength(0);
   });
 
   it("answers 400 for bad input, before any model call", async () => {
