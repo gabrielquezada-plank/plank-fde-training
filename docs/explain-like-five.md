@@ -26,3 +26,12 @@ AI model does each job and what it costs, follows a chat message and a document
 step by step, and lists what breaks when an outside service is down. It also
 lists what is still missing, such as sign-in for the admin area, as ideas for
 later tickets.
+
+**Design a system for a brief (a blueprint for someone else's house).** Using
+the parts WorkBot already has, there is now a plan for an online store that
+gets 10,000 support tickets a day and wants 8 in 10 answered automatically.
+Each ticket is sorted, answered by one assistant, and sent only when the
+assistant is sure enough; otherwise a person checks it first. Refunds are never
+up to the AI: it can only suggest one, rules written in code check it, and a
+person approves anything over $200. A sample of the replies is graded so the
+store can see quality and adjust. It's a plan on paper; nothing of it is built.

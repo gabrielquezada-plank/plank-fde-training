@@ -56,7 +56,8 @@ which reads analytics events and needs `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONA
 each one the first time a session reads or edits a file in that folder.
 
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
-state is, which model does what, and why.
+state is, which model does what, and why. `docs/design/` holds designs for other briefs
+built from the same parts, starting with `docs/design/brief-a.md`.
 
 **Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-79), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
