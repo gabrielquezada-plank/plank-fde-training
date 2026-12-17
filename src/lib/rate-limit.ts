@@ -54,14 +54,28 @@ export async function hit(
 export const TOO_MANY_REQUESTS =
   "Too many requests. You have reached this hour's limit; try again later.";
 
-/** A limit of its own, counted under its own key: `limit` requests `per` ms. */
-export type Limit = { scope: string; limit: number; per: number };
+/**
+ * A limit of its own, counted under its own key: `limit` requests `per` ms.
+ * `message` is the 429 text when it's refused; without one, the hourly text.
+ */
+export type Limit = {
+  scope: string;
+  limit: number;
+  per: number;
+  message?: string;
+};
 
 /**
  * The chat's short window, on top of the hourly limit: 20 messages per
  * visitor per 5 minutes, so a burst can't spend the hour's allowance at once.
  */
-export const CHAT_BURST: Limit = { scope: "chat", limit: 20, per: 5 * MINUTE };
+export const CHAT_BURST: Limit = {
+  scope: "chat",
+  limit: 20,
+  per: 5 * MINUTE,
+  message:
+    "Too many requests. You have reached the limit of 20 messages per 5 minutes; try again in a few minutes.",
+};
 
 /**
  * Checks a paid request against its caller's limit. Returns the 429 response
@@ -84,7 +98,7 @@ export async function rateLimited(
     : await hit(callerKey(request));
   if (allowed) return undefined;
   return Response.json(
-    { error: TOO_MANY_REQUESTS },
+    { error: limit?.message ?? TOO_MANY_REQUESTS },
     { status: 429, headers: { "Retry-After": String(retryAfter) } },
   );
 }
