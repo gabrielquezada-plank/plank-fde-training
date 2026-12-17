@@ -63,3 +63,12 @@ we write. An assistant reads the notebook's table of contents first and opens a
 page only when its task needs it. Pages not checked for 90 days get moved aside,
 but decisions are kept forever. WorkBot's own chat never reads this notebook; it
 answers only from the customer's documents.
+
+**Briefs and a task per tool (a job ticket for every task).** Every task now
+starts as a GitHub issue with a required goal and a checklist of what "done"
+means, and every pull request carries that brief, the plan, and which AI tool did
+the work. Three tasks were done with three different tools: Codex wrote the issue
+and pull request templates in 28 seconds, OpenCode wrote a test that keeps the
+brain's table of contents honest in 35 seconds for about a cent, and Claude Code
+did the open-ended work of the shared rules and the brain. A one-page guide says
+which tool suits which kind of task.
