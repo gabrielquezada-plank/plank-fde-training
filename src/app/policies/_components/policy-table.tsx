@@ -12,6 +12,14 @@ import type { Policy } from "@/lib/policies";
 
 /** Every policy with its owning team and last update, each linking to its page. */
 export function PolicyTable({ policies }: { policies: Policy[] }) {
+  if (policies.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
+        No policies yet.
+      </p>
+    );
+  }
+
   return (
     <Table>
       <TableHeader>
