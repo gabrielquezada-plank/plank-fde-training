@@ -14,8 +14,28 @@ import { embedder } from "@/lib/embeddings";
 /** The same model on both sides, so the comparison measures retrieval. */
 const MODEL = "claude-haiku-5-5";
 
+const USAGE = `Usage: pnpm compare:retrieval [--help]
+
+Answers 10 questions twice, from the 5 best chunks and with the analyst and its
+specialists, on ${MODEL} with the API key, and prints each pair with its tokens,
+then the totals. It spends money: run it once, with a go.`;
+
+/** Exits before any model call unless the arguments are exactly none or --help. */
+function checkArgs(args: string[]) {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  const [first] = args;
+  if (first !== undefined) {
+    console.error(`Unexpected argument: ${first}\n\n${USAGE}`);
+    process.exit(1);
+  }
+}
+
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
+  checkArgs(process.argv.slice(2));
   console.log(
     `Comparing top-5 with the analyst on ${MODEL} (API key), find by ${embedder ? "meaning" : "words (no VOYAGE_API_KEY)"}…\n`,
   );
