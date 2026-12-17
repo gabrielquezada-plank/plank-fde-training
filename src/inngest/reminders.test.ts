@@ -7,8 +7,15 @@ import { receive, updateItem } from "@/lib/inbox";
 import { listNotifications } from "@/lib/notify";
 import { createRequest, updateRequest } from "@/lib/requests";
 
-/** A document at review, its last change backdated by the given hours. */
-async function waiting(hours: number) {
+/**
+ * A document at review, its last change backdated by the given hours. Its
+ * review fields are as given; null leaves the column unset, as a document
+ * that names no fields has it.
+ */
+async function waiting(
+  hours: number,
+  review: string[] | null = ["number", "total"],
+) {
   const item = await receive({
     name: `pallets-${crypto.randomUUID().slice(0, 8)}.png`,
     mediaType: "image/png",
@@ -17,7 +24,7 @@ async function waiting(hours: number) {
   });
   await updateItem(item.id, {
     status: "awaiting_review",
-    review: ["number", "total"],
+    ...(review ? { review } : {}),
   });
   await query(
     `update inbox set updated_at = now() - make_interval(hours => $2)
@@ -88,5 +95,31 @@ describe("reminders", () => {
       ]),
     );
     expect(messages).toHaveLength(3);
+  });
+
+  it("names the fields to check only when the review has some", async () => {
+    const bare = await waiting(30, null);
+    const checklist = await waiting(30, ["total", "due"]);
+
+    const t = new InngestTestEngine({ function: reminders });
+    await t.execute({
+      events: [{ name: "reminders/requested", data: { by: "test" } }] as never,
+    });
+
+    const messages = await listNotifications();
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipient: "reviewers",
+          message: `${bare.name} has waited over a day for review.`,
+          link: "/admin/inbox",
+        }),
+        expect.objectContaining({
+          recipient: "reviewers",
+          message: `${checklist.name} has waited over a day for review: check total, due`,
+          link: "/admin/inbox",
+        }),
+      ]),
+    );
   });
 });
