@@ -48,10 +48,11 @@ describe("the agent configuration", () => {
     expect(sorted(Object.keys(openCode.mcp.servers))).toEqual(servers);
   });
 
-  it("lists every nested AGENTS.md for OpenCode, with a CLAUDE.md beside it", () => {
-    expect(sorted(openCode.instructions)).toEqual(
-      NESTED.map((folder) => `${folder}/AGENTS.md`),
-    );
+  it("lists the brain and every nested AGENTS.md for OpenCode, with a CLAUDE.md beside it", () => {
+    expect(sorted(openCode.instructions)).toEqual([
+      "brain/README.md",
+      ...NESTED.map((folder) => `${folder}/AGENTS.md`),
+    ]);
     for (const folder of ["", ...NESTED.map((f) => `${f}/`)]) {
       expect(existsSync(join(ROOT, `${folder}AGENTS.md`))).toBe(true);
       expect(read(`${folder}CLAUDE.md`)).toBe("@AGENTS.md\n");

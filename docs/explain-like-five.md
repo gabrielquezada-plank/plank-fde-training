@@ -54,3 +54,12 @@ project rules, the same connected services (Linear, GitHub, Figma, the database
 and analytics) and the same 7 workflows, such as shipping a pull request. None of
 them may read the file that holds the secret keys. A test fails if the three ever
 drift apart.
+
+**The brain (a team notebook).** WorkBot's builders, people and AI coding
+assistants alike, now share a notebook of what stays true about the project:
+what WorkBot is for and who uses each part, the 13 big decisions so far with why
+they were made and what undoing them would take, who the customer is, and how
+we write. An assistant reads the notebook's table of contents first and opens a
+page only when its task needs it. Pages not checked for 90 days get moved aside,
+but decisions are kept forever. WorkBot's own chat never reads this notebook; it
+answers only from the customer's documents.
