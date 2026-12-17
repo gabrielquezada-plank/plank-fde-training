@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryList } from "@/app/settings/_components/memory-list";
+
+const status = vi.hoisted(() => ({ pending: false }));
+vi.mock("react-dom", async (original) => ({
+  ...(await original<typeof import("react-dom")>()),
+  useFormStatus: () => status,
+}));
 
 vi.mock("@/lib/memory-actions", () => ({
   forgetMemory: vi.fn(),
@@ -26,7 +32,36 @@ const memories = [
   },
 ];
 
+beforeEach(() => {
+  status.pending = false;
+});
+
 describe("MemoryList", () => {
+  it("shows each Forget button enabled, with its aria-label, while idle", () => {
+    const markup = renderToStaticMarkup(<MemoryList memories={memories} />);
+
+    expect(markup).toContain(
+      'aria-label="Forget: The person prefers short answers."',
+    );
+    expect(markup).not.toMatch(/<button[^>]*\sdisabled=""/);
+    expect(markup).not.toContain("animate-spin");
+    expect(markup).not.toContain("Forgetting…");
+  });
+
+  it("disables each Forget button with a spinner and 'Forgetting…' while its form is pending", () => {
+    status.pending = true;
+    const markup = renderToStaticMarkup(<MemoryList memories={memories} />);
+
+    const forgetButtons =
+      markup.match(/<button[^>]*aria-label="Forget: [^"]*"[^>]*>/g) ?? [];
+    expect(forgetButtons).toHaveLength(3);
+    for (const button of forgetButtons) {
+      expect(button).toMatch(/\sdisabled=""/);
+    }
+    expect(markup).toContain("animate-spin");
+    expect(markup).toContain("Forgetting…");
+  });
+
   it("groups the memories by kind, in a fixed order, with a Forget button each", () => {
     const markup = renderToStaticMarkup(<MemoryList memories={memories} />);
 
