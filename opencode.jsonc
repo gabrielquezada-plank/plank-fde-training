@@ -12,42 +12,42 @@
   ],
   // The same 5 servers as .mcp.json. The local ones read .env.local themselves.
   "mcp": {
-    "servers": {
-      "linear": { "type": "remote", "url": "https://mcp.linear.app/mcp" },
-      "github": {
-        "type": "remote",
-        "url": "https://api.githubcopilot.com/mcp/",
-      },
-      "figma": { "type": "remote", "url": "https://mcp.figma.com/mcp" },
-      "database": {
-        "type": "local",
-        "command": [
-          "node",
-          "--env-file-if-exists=.env.local",
-          "--import",
-          "tsx",
-          "mcp/database.ts",
-        ],
-      },
-      "posthog": {
-        "type": "local",
-        "command": [
-          "node",
-          "--env-file-if-exists=.env.local",
-          "--import",
-          "tsx",
-          "mcp/posthog.ts",
-        ],
-      },
+    "linear": { "type": "remote", "url": "https://mcp.linear.app/mcp" },
+    "github": {
+      "type": "remote",
+      "url": "https://api.githubcopilot.com/mcp/",
+    },
+    "figma": { "type": "remote", "url": "https://mcp.figma.com/mcp" },
+    "database": {
+      "type": "local",
+      "command": [
+        "node",
+        "--env-file-if-exists=.env.local",
+        "--import",
+        "tsx",
+        "mcp/database.ts",
+      ],
+    },
+    "posthog": {
+      "type": "local",
+      "command": [
+        "node",
+        "--env-file-if-exists=.env.local",
+        "--import",
+        "tsx",
+        "mcp/posthog.ts",
+      ],
     },
   },
-  // The last matching rule wins: edits are allowed, commands ask, and env files are
-  // denied, except the example, which holds no secret.
-  "permissions": [
-    { "action": "edit", "resource": "*", "effect": "allow" },
-    { "action": "shell", "resource": "*", "effect": "ask" },
-    { "action": "read", "resource": "*.env", "effect": "deny" },
-    { "action": "read", "resource": "*.env.*", "effect": "deny" },
-    { "action": "read", "resource": "*.env.example", "effect": "allow" },
-  ],
+  // Edits are allowed, commands ask first, and env files are denied, except the
+  // example, which holds no secret.
+  "permission": {
+    "edit": "allow",
+    "bash": "ask",
+    "read": {
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+    },
+  },
 }

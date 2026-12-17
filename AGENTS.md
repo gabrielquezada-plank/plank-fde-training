@@ -63,8 +63,8 @@ own files:
 |              | Claude Code                                     | Codex                                                   | OpenCode                                                  |
 | ------------ | ----------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
 | Instructions | `CLAUDE.md` (`@AGENTS.md`), and the nested ones | `AGENTS.md`, and the nested ones                        | `AGENTS.md`, and the nested ones listed in `instructions` |
-| Permissions  | `.claude/settings.json`                         | `.codex/config.toml`, profile `workbot`                 | `opencode.jsonc`, `permissions`                           |
-| MCP servers  | `.mcp.json`                                     | `.codex/config.toml`, `[mcp_servers.*]`                 | `opencode.jsonc`, `mcp.servers`                           |
+| Permissions  | `.claude/settings.json`                         | `.codex/config.toml`, profile `workbot`                 | `opencode.jsonc`, `permission`                            |
+| MCP servers  | `.mcp.json`                                     | `.codex/config.toml`, `[mcp_servers.*]`                 | `opencode.jsonc`, `mcp`                                   |
 | Skills       | `.claude/skills/`                               | `.agents/skills` (a link to it) and `[[skills.config]]` | `.claude/skills/`, and commands in `.opencode/commands/`  |
 
 When you add or change a skill, run `pnpm sync:commands` to rewrite OpenCode's commands,
