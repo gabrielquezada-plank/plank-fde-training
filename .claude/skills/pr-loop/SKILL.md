@@ -64,7 +64,7 @@ variable, and run from the repository root.
    type, module, export, field, table, column and flag the change adds, and
    merge, inline or delete each one that no criterion needs. Keep the list
    for the **pr** step. When the change implements a Linear issue,
-   run `/explainlikeiam5 WB-N` with the Skill tool, so the issue's plain
+   run `/explainlikeiam5 entry WB-N` with the Skill tool, so the issue's plain
    entry in `docs/explain-like-five.md` ships in the same PR.
 3. **check**: `pnpm check`. Fix and rerun until it passes.
 4. **notes**: when the change implements a Linear issue (an id such as
