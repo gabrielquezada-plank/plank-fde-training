@@ -210,7 +210,6 @@ const LOCAL_TOOLS = [
   "Bash(git log:*)",
   "Bash(git add:*)",
   "Bash(git commit:*)",
-  "Bash(git push -u origin fleet/:*)",
   "Bash(gh issue view:*)",
   "Bash(gh pr create:*)",
   "Bash(gh pr view:*)",
@@ -502,6 +501,8 @@ function startLocal(version) {
         "acceptEdits",
         "--allowedTools",
         ...LOCAL_TOOLS,
+        // Exact, so the agent can push its own branch and no other.
+        `Bash(git push -u origin fleet/${task.number})`,
         "--strict-mcp-config",
         "--mcp-config",
         '{"mcpServers":{}}',
