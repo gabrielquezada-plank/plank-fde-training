@@ -2,10 +2,14 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BadRequest, MAX_PROMPT_LENGTH } from "@/app/api/generate/types";
+import {
+  BadRequest,
+  GenerateFailed,
+  MAX_PROMPT_LENGTH,
+} from "@/app/api/generate/types";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 import { query } from "@/lib/db";
-import { createRequest } from "@/lib/requests";
+import { createRequest, requestSummary } from "@/lib/requests";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
@@ -13,6 +17,11 @@ vi.mock("@/lib/chat", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/chat")>();
   return { ...actual, chatModel: () => model.current };
 });
+
+vi.mock("@/lib/requests", async (orig) => ({
+  ...(await orig<typeof import("@/lib/requests")>()),
+  requestSummary: vi.fn(),
+}));
 
 const { POST } = await import("@/app/api/generate/route");
 
@@ -78,6 +87,32 @@ describe("POST /api/generate", () => {
   beforeEach(async () => {
     await query("delete from requests");
     model.current = patchModel();
+    vi.mocked(requestSummary).mockImplementation(
+      (await vi.importActual<typeof import("@/lib/requests")>("@/lib/requests"))
+        .requestSummary,
+    );
+  });
+
+  it("answers 502 without calling the model when the company numbers can't be read", async () => {
+    const mock = patchModel();
+    model.current = mock;
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    vi.mocked(requestSummary).mockRejectedValueOnce(new Error("db down"));
+    try {
+      const response = await post({ prompt: "An operations dashboard" });
+
+      expect(response.status).toBe(502);
+      const body = GenerateFailed.parse(await response.json());
+      expect(body.error).toBe(
+        "WorkBot couldn't read the company numbers. Try again.",
+      );
+      expect(mock.doStreamCalls).toHaveLength(0);
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("streams the model's patches through as text, the first setting /root", async () => {
