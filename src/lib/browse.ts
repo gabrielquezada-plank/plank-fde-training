@@ -205,7 +205,17 @@ export async function browse(
     const history = steps.length
       ? steps.map((s, i) => formatStep(s, i)).join("\n")
       : "(none yet)";
-    const screenshot = await browser.screenshot();
+    let screenshot: Uint8Array;
+    try {
+      screenshot = await browser.screenshot();
+    } catch (error) {
+      // No picture, no next action: end the run here, keeping what it did.
+      const message = error instanceof Error ? error.message : String(error);
+      return finish({
+        status: "stopped",
+        reason: `Screenshot failed: ${message}`,
+      });
+    }
     const result = await generateText({
       model,
       system: BROWSE_PROMPT,
