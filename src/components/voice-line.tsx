@@ -323,7 +323,7 @@ export function VoiceLine() {
           below.
         </p>
       )}
-      {notice && <p className="text-sm text-destructive">{notice}</p>}
+      {notice && <Notice text={notice} />}
 
       <Waveform on={microphone && voice.state !== "idle"} />
 
@@ -382,6 +382,15 @@ export function VoiceLine() {
         </Button>
       </form>
     </div>
+  );
+}
+
+/** An error notice the screen reader announces as soon as it appears. */
+export function Notice({ text }: { text: string }) {
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {text}
+    </p>
   );
 }
 
