@@ -35,3 +35,11 @@ assistant is sure enough; otherwise a person checks it first. Refunds are never
 up to the AI: it can only suggest one, rules written in code check it, and a
 person approves anything over $200. A sample of the replies is graded so the
 store can see quality and adjust. It's a plan on paper; nothing of it is built.
+
+**Plan the features and the pitch (a menu with prices).** The store's plan now
+has a build order and a price. Week 1 sorts every ticket, week 2 writes draft
+replies for the support team, and week 3 sends the first kind of answer on its
+own, but only once tests show it's good enough. Refunds come in week 5, and the
+grading dashboards in week 6. The AI costs about $96 a day for 10,000 tickets,
+within a $250 budget. There is also a two-and-a-half-minute pitch for the
+store's founder, with the questions they'll likely ask and the answers.
