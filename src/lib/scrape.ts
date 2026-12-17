@@ -34,6 +34,18 @@ const attribute = (tag: string, name: string) =>
     ?.slice(1)
     .find((v) => v !== undefined);
 
+/** An anchor's text, decoded; "" when it holds an entity that isn't a code point. */
+const linkText = (inner: string) => {
+  try {
+    return decode(inner.replace(/<[^>]+>/g, ""))
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
 const hasRelNext = (tag: string) =>
   (attribute(tag, "rel") ?? "").toLowerCase().split(/\s+/).includes("next");
 
@@ -57,10 +69,7 @@ export function nextLink(html: string, base: string): string | undefined {
     const href = attribute(tag, "href");
     if (!href) continue;
     if (hasRelNext(tag)) candidates.push(href);
-    const text = decode(inner.replace(/<[^>]+>/g, ""))
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
+    const text = linkText(inner);
     if (NEXT_TEXTS.has(text) || NEXT_TEXTS.has(text.replace(/[\s›»]+$/, "")))
       byText.push(href);
   }
