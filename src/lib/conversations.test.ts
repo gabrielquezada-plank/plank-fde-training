@@ -99,6 +99,23 @@ describe("the store", () => {
     expect(getConversations()).toEqual([]);
   });
 
+  it("keeps the valid conversations when one stored entry is bad", () => {
+    const good = upsert([], "good", [user("1", "Still here")], 1)[0];
+    localStorage.setItem(
+      "workbot.conversations",
+      JSON.stringify([good, { id: 1 }]),
+    );
+
+    expect(getConversations().map((c) => c.id)).toEqual([good.id]);
+
+    saveConversation("new", [user("2", "Fresh")]);
+
+    const ids = getConversations().map((c) => c.id);
+    expect(ids).toContain("new");
+    expect(ids).toContain(good.id);
+    expect(ids).toHaveLength(2);
+  });
+
   it("gives the server a constant empty list", () => {
     expect(getServerConversations()).toEqual([]);
     expect(getServerConversations()).toBe(getServerConversations());
