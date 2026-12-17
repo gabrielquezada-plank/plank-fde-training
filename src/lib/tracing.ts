@@ -174,11 +174,34 @@ const tracing: LanguageModelV4Middleware = {
     }
     let usage: LanguageModelV4Usage | undefined;
     let failure: unknown;
-    const watch = new TransformStream<
-      LanguageModelV4StreamPart,
-      LanguageModelV4StreamPart
-    >({
-      transform(part, controller) {
+    // Recorded once, however the stream ends: finished, errored upstream
+    // (with or without an error part), or cancelled by its reader.
+    let recorded = false;
+    const record = (error?: unknown) => {
+      if (recorded) return Promise.resolve();
+      recorded = true;
+      return recordTrace(
+        recordOf(context, model.modelId, started, usage, error),
+      );
+    };
+    const reader = result.stream.getReader();
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      async pull(controller) {
+        let next: ReadableStreamReadResult<LanguageModelV4StreamPart>;
+        try {
+          next = await reader.read();
+        } catch (error) {
+          // The provider's stream errored midway. Pass the error on.
+          await record(error);
+          controller.error(error);
+          return;
+        }
+        if (next.done) {
+          await record(failure);
+          controller.close();
+          return;
+        }
+        const part = next.value;
         if (part.type === "finish") usage = part.usage;
         // A stream can also fail midway, with an error part.
         if (part.type === "error" && failure === undefined) {
@@ -186,13 +209,12 @@ const tracing: LanguageModelV4Middleware = {
         }
         controller.enqueue(part);
       },
-      async flush() {
-        await recordTrace(
-          recordOf(context, model.modelId, started, usage, failure),
-        );
+      async cancel(reason) {
+        await record(failure ?? new Error("stream cancelled"));
+        await reader.cancel(reason);
       },
     });
-    return { ...result, stream: result.stream.pipeThrough(watch) };
+    return { ...result, stream };
   },
 };
 

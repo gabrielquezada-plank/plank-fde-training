@@ -1,6 +1,6 @@
 import { generateText, simulateReadableStream, streamText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { query } from "@/lib/db";
 import { callCost } from "@/lib/providers";
@@ -98,8 +98,9 @@ describe("traced", () => {
     );
     expect(await result.text).toBe("Hello.");
 
-    const [row] = await rows();
-    expect(row).toMatchObject({
+    const all = await rows();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({
       tenant: "api",
       name: "generate",
       input: 3000,
@@ -107,7 +108,7 @@ describe("traced", () => {
       cached: 1500,
       ok: true,
     });
-    expect(row.dollars).toBeCloseTo(DOLLARS, 12);
+    expect(all[0].dollars).toBeCloseTo(DOLLARS, 12);
   });
 
   it("records a failing call as failed, and it still throws", async () => {
@@ -153,6 +154,52 @@ describe("traced", () => {
         error: "Stream broke",
       }),
     ]);
+  });
+
+  it("records a stream that fails without an error part, and still throws", async () => {
+    const broken = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "text-start", id: "t" });
+            controller.error(new Error("socket closed"));
+          },
+        }),
+      }),
+    });
+
+    const { stream } = await traced(broken).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    const reader = stream.getReader();
+    const reading = (async () => {
+      while (!(await reader.read()).done) {
+        // Drain the stream until it errors.
+      }
+    })();
+    await expect(reading).rejects.toThrow("socket closed");
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({ ok: false, error: "socket closed" }),
+      ]);
+    });
+  });
+
+  it("records a stream its reader cancels as failed, once", async () => {
+    const { stream } = await traced(streaming()).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    const reader = stream.getReader();
+    await reader.read();
+    await reader.cancel("reader left");
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({ ok: false, error: "stream cancelled" }),
+      ]);
+    });
   });
 
   it("charges a call outside any trace to unknown", async () => {
