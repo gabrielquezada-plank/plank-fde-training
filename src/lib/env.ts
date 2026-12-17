@@ -157,8 +157,8 @@ export const CONTEXT_BUDGET = readContextBudget();
 export const RATE_LIMIT_PER_HOUR = readRateLimit();
 
 /**
- * The day's model spend, in dollars, past which the hourly watch alerts ops.
- * Optional: 5 by default.
+ * The day's model spend, in dollars, past which the hourly watch
+ * alerts the operations team. Optional: 5 by default.
  */
 export const ALERT_DAILY_DOLLARS = readAlertDollars();
 
