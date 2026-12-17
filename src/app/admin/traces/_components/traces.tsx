@@ -220,12 +220,19 @@ export async function Traces() {
                         {trace.ok ? (
                           <Badge variant="secondary">ok</Badge>
                         ) : (
-                          <Badge
-                            variant="destructive"
-                            title={trace.error ?? undefined}
-                          >
-                            error
-                          </Badge>
+                          <span className="flex flex-col gap-1">
+                            <Badge
+                              variant="destructive"
+                              title={trace.error ?? undefined}
+                            >
+                              error
+                            </Badge>
+                            {trace.error && (
+                              <span className="text-xs whitespace-normal text-muted-foreground">
+                                {trace.error}
+                              </span>
+                            )}
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>

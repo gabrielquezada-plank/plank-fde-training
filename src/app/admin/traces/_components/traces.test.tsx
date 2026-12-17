@@ -51,8 +51,40 @@ describe("Traces", () => {
     expect(html).toContain(">1892 ms<");
     expect(html).toContain(">ok<");
     expect(html).toMatch(/title="Overloaded"[^>]*>error</);
+    expect(html).toContain(
+      '<span class="text-xs whitespace-normal text-muted-foreground">Overloaded</span>',
+    );
     // An unpriced call shows no spend rather than $0.
     expect(html).toContain(">—<");
+  });
+
+  it("shows no error text under an ok call or a failed call without an error", async () => {
+    await recordTrace({
+      tenant: "api",
+      name: "chat",
+      model: "claude-haiku-5-5",
+      input: 1,
+      output: 1,
+      cached: 0,
+      ms: 100,
+      ok: true,
+    });
+    await recordTrace({
+      tenant: "api",
+      name: "intake",
+      model: "claude-haiku-5-5",
+      input: 0,
+      output: 0,
+      cached: 0,
+      ms: 120,
+      ok: false,
+    });
+
+    const html = renderToStaticMarkup(await Traces());
+
+    expect(html).toContain(">ok<");
+    expect(html).toContain(">error<");
+    expect(html).not.toContain("whitespace-normal");
   });
 
   it("says there were no calls", async () => {
