@@ -73,6 +73,12 @@ trust the project in an interactive `codex` session. No config holds a secret: t
 servers read `.env.local` themselves, and every CLI is denied reading it.
 `scripts/agent-config.test.ts` fails when the 3 drift apart.
 
+**Company brain:** `brain/` holds what stays true about WorkBot: the product, the
+decisions (D1, D2 and on), the customer and our style. Read `brain/README.md`, the index,
+first; open a note by its path only when the task needs it, and cite the note you relied
+on. The brain is ours; the knowledge base in `content/knowledge/` is the customer's, and
+WorkBot's assistant reads only that.
+
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.

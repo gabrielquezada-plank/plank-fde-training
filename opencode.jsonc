@@ -2,8 +2,10 @@
 // .mcp.json and .claude/skills; scripts/agent-config.test.ts keeps this file in step.
 {
   "$schema": "https://opencode.ai/config.json",
-  // OpenCode reads the root AGENTS.md by itself, and the nested ones only from here.
+  // OpenCode reads the root AGENTS.md by itself, and the brain's index and the nested
+  // ones only from here.
   "instructions": [
+    "brain/README.md",
     "content/knowledge/AGENTS.md",
     "site/AGENTS.md",
     "src/app/api/AGENTS.md",
