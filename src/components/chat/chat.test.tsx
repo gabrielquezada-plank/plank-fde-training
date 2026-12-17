@@ -1,7 +1,31 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Chat, isAtBottom, sendsOnEnter } from "@/components/chat/chat";
+
+const chat = vi.hoisted(() => ({
+  current: {
+    messages: [],
+    status: "ready",
+    error: undefined,
+    sendMessage: vi.fn(),
+    stop: vi.fn(),
+  } as Record<string, unknown>,
+}));
+
+vi.mock("@ai-sdk/react", () => ({
+  useChat: () => chat.current,
+}));
+
+beforeEach(() => {
+  chat.current = {
+    messages: [],
+    status: "ready",
+    error: undefined,
+    sendMessage: vi.fn(),
+    stop: vi.fn(),
+  };
+});
 
 describe("Chat", () => {
   it("renders an empty conversation with a message box and Send", () => {
@@ -10,6 +34,44 @@ describe("Chat", () => {
     expect(markup).toContain('placeholder="Message WorkBot"');
     expect(markup).toContain("Send");
     expect(markup).not.toContain("Stop");
+  });
+
+  it("shows the thinking dot and a disabled Send while submitted", () => {
+    chat.current = { ...chat.current, status: "submitted" };
+
+    const markup = renderToStaticMarkup(<Chat id="test" />);
+
+    expect(markup).toContain('aria-label="WorkBot is thinking"');
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Send/);
+  });
+
+  it("swaps Send for Stop while streaming", () => {
+    chat.current = { ...chat.current, status: "streaming" };
+
+    const markup = renderToStaticMarkup(<Chat id="test" />);
+
+    expect(markup).toContain(">Stop<");
+    expect(markup).not.toContain(">Send<");
+  });
+
+  it("shows the rate-limit message in an alert", () => {
+    chat.current = { ...chat.current, error: new Error("Too many requests") };
+
+    const markup = renderToStaticMarkup(<Chat id="test" />);
+
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain(
+      "You&#x27;ve reached this hour&#x27;s limit of messages. Try again later.",
+    );
+  });
+
+  it("shows a generic error in an alert for any other error", () => {
+    chat.current = { ...chat.current, error: new Error("boom") };
+
+    const markup = renderToStaticMarkup(<Chat id="test" />);
+
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("Something went wrong. Try again.");
   });
 
   it("follows the stream only while the reader is near the bottom", () => {
