@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { investigate } from "@/lib/investigate";
+import { ingest } from "@/lib/documents";
 import {
   investigateRequest,
   setStatus,
+  submitDocument,
   submitRequest,
 } from "@/lib/request-actions";
 import { latestReport } from "@/lib/reports";
@@ -19,6 +21,12 @@ vi.mock("@/lib/investigate", () => ({ investigate: vi.fn() }));
 // No visitor cookie and no request headers outside a real request.
 vi.mock("@/lib/visitor", () => ({ visitorId: async () => "tester" }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+
+// The model reads the document; the action's own checks are what's tested here.
+vi.mock("@/lib/documents", async (original) => ({
+  ...(await original<typeof import("@/lib/documents")>()),
+  ingest: vi.fn(),
+}));
 
 // refresh() only works inside a real Server Action; record the call instead.
 vi.mock("next/cache", async (original) => ({
@@ -138,6 +146,34 @@ describe("setStatus", () => {
     const { id } = await fileOne();
     const error = await rejection(setStatus(id, undefined));
     expect(error?.message).toBe("Invalid status.");
+  });
+});
+
+describe("submitDocument", () => {
+  beforeEach(async () => {
+    await query("delete from rate_limits");
+    vi.mocked(ingest).mockReset();
+  });
+
+  it("refuses a file whose bytes don't match its media type, before the model", async () => {
+    // 16 zero bytes: not a PNG, so the name's claim is false. A zero-byte
+    // file would stop earlier at "Choose a document to file."
+    const scan = new File([new Uint8Array(16)], "scan.png", {
+      type: "image/png",
+    });
+
+    const data = new FormData();
+    data.set("document", scan);
+    expect(await submitDocument({}, data)).toEqual({
+      error: "scan.png isn't the file its name says it is.",
+    });
+    expect(ingest).not.toHaveBeenCalled();
+    expect(await query("select count(*)::int as n from requests")).toEqual([
+      { n: 0 },
+    ]);
+    expect(await query("select count(*)::int as n from rate_limits")).toEqual([
+      { n: 0 },
+    ]);
   });
 });
 

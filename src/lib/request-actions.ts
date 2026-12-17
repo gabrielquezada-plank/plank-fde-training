@@ -13,7 +13,12 @@ import { track } from "@/lib/analytics";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { chatModel } from "@/lib/chat";
 import { ingest } from "@/lib/documents";
-import { MAX_FILE_BYTES, MEDIA_TYPES, type MediaType } from "@/lib/extract";
+import {
+  looksLike,
+  MAX_FILE_BYTES,
+  MEDIA_TYPES,
+  type MediaType,
+} from "@/lib/extract";
 import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
@@ -349,12 +354,17 @@ export async function submitDocument(
   if (file.size > MAX_FILE_BYTES) {
     return { error: "Documents can be at most 10 MB." };
   }
+  // The name and type are the browser's claim; the bytes must back them up.
+  // Checked before the rate limit, so a refused file costs no hit.
+  const data = new Uint8Array(await file.arrayBuffer());
+  if (!looksLike(data, file.type as MediaType)) {
+    return { error: `${file.name} isn't the file its name says it is.` };
+  }
   if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
 
   let id: string;
   try {
     const model = chatModel("small");
-    const data = new Uint8Array(await file.arrayBuffer());
     const { request, usage } = await asVisitor("document", () =>
       ingest(
         { kind: "file", data, mediaType: file.type as MediaType },
