@@ -276,6 +276,11 @@ function decodeEntities(text: string) {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#(?:(\d+)|[xX]([0-9a-fA-F]+));/g, (whole, dec, hex) => {
+      const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+      // Past U+10FFFF there is no character: keep the entity as typed
+      // instead of letting String.fromCodePoint throw a RangeError.
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    })
     .replace(/&amp;/g, "&");
 }
