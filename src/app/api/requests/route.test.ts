@@ -78,9 +78,10 @@ describe("/api/requests", () => {
       "Enter a title.",
       "Choose a team.",
     ]);
-    expect(body.issues.map((issue) => issue.path[0])).toEqual(
-      expect.arrayContaining(["title", "team"]),
-    );
+    expect(body.issues.map((issue) => issue.path[0])).toEqual([
+      "title",
+      "team",
+    ]);
     expectBadRequestIssueKeys(body);
     const { requests } = GetResponse.parse(await (await GET()).json());
     expect(requests).toEqual([]);
