@@ -121,6 +121,7 @@ export async function updateItem(
   id: string,
   update: InboxUpdate,
 ): Promise<InboxItem | undefined> {
+  if (!isId(id)) return undefined;
   const keys = (Object.keys(update) as (keyof InboxUpdate)[]).filter(
     (key) => key in UPDATE_COLUMNS && update[key] !== undefined,
   );
