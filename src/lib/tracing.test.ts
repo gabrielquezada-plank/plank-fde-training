@@ -202,6 +202,29 @@ describe("traced", () => {
     });
   });
 
+  it("records a stream its reader cancels after the finish part as ok", async () => {
+    const { stream } = await traced(streaming()).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    const reader = stream.getReader();
+    let part = await reader.read();
+    while (!part.done && part.value.type !== "finish") {
+      part = await reader.read();
+    }
+    await reader.cancel("reader left");
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({
+          ok: true,
+          error: null,
+          input: 3000,
+          output: 200,
+        }),
+      ]);
+    });
+  });
+
   it("charges a call outside any trace to unknown", async () => {
     await generateText({ model: traced(generating()), prompt: "Hi" });
     expect(await rows()).toEqual([
