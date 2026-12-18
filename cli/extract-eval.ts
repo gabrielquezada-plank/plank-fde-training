@@ -8,22 +8,51 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-
-import { chromium } from "playwright-core";
-
-import { findBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
-import { Expected, evaluate, HEADER, row, summary } from "@/lib/extract-eval";
-import { costOf } from "@/lib/providers";
+import { parseArgs } from "node:util";
 
 const MODEL = "claude-haiku-5-5";
 const DIR = join(process.cwd(), "content/eval/documents");
+const USAGE = "Usage: pnpm extract:eval [--help]";
+const HELP = `${USAGE}
+
+Classifies and extracts the 18 labeled documents, then prints a row per
+document and the scores. It is paid: 2 Haiku calls per document on the API
+key, 36 calls in all. It takes no other options.`;
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
+  // Flags are read before anything else. An unknown flag or an extra
+  // positional is a usage error, so it exits before any browser or model.
+  let help: boolean;
+  try {
+    const { values } = parseArgs({
+      args: process.argv.slice(2),
+      allowPositionals: false,
+      options: { help: { type: "boolean" } },
+    });
+    help = values.help ?? false;
+  } catch (error) {
+    throw new Error(
+      `${error instanceof Error ? error.message : error}\n${USAGE}`,
+    );
+  }
+  if (help) {
+    console.log(HELP);
+    return;
+  }
+
+  // Loaded here, not at the top: these modules need the API key at load time,
+  // and --help and usage errors must not need it.
+  const { chromium } = await import("playwright-core");
+  const { findBrowser } = await import("@/lib/browser-agent");
+  const { chatModel } = await import("@/lib/chat");
+  const { Expected, evaluate, HEADER, row, summary } =
+    await import("@/lib/extract-eval");
+  const { costOf } = await import("@/lib/providers");
+
   const browserOptions = findBrowser();
   if (!browserOptions) {
     throw new Error(
