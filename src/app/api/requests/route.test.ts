@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { GET, POST } from "@/app/api/requests/route";
-import { GetResponse, PostResponse } from "@/app/api/requests/types";
+import {
+  BadRequest,
+  GetResponse,
+  PostResponse,
+} from "@/app/api/requests/types";
 import { query } from "@/lib/db";
 
 const url = "http://localhost/api/requests";
@@ -15,9 +18,12 @@ const post = (body: string) =>
     }),
   );
 
-const ErrorResponse = z.object({
-  issues: z.array(z.object({ message: z.string() })).nonempty(),
-});
+const expectBadRequestIssueKeys = (body: BadRequest) => {
+  expect(body.issues.length).toBeGreaterThan(0);
+  for (const issue of body.issues) {
+    expect(Object.keys(issue).sort()).toEqual(["code", "message", "path"]);
+  }
+};
 
 beforeEach(async () => {
   await query("delete from requests");
@@ -67,19 +73,33 @@ describe("/api/requests", () => {
     );
 
     expect(response.status).toBe(400);
-    const { issues } = ErrorResponse.parse(await response.json());
-    expect(issues.map((issue) => issue.message)).toEqual([
+    const body = BadRequest.parse(await response.json());
+    expect(body.issues.map((issue) => issue.message)).toEqual([
       "Enter a title.",
       "Choose a team.",
     ]);
+    expect(body.issues.map((issue) => issue.path[0])).toEqual([
+      "title",
+      "team",
+    ]);
+    expectBadRequestIssueKeys(body);
     const { requests } = GetResponse.parse(await (await GET()).json());
     expect(requests).toEqual([]);
   });
 
-  it("POST answers 400 for a body that is not JSON", async () => {
-    const response = await post("not json");
+  it("POST answers 400 with BadRequest issues for a body that is not an object", async () => {
+    const response = await post("[]");
 
     expect(response.status).toBe(400);
-    ErrorResponse.parse(await response.json());
+    const body = BadRequest.parse(await response.json());
+    expectBadRequestIssueKeys(body);
+  });
+
+  it("POST answers 400 for a body that is not JSON", async () => {
+    const response = await post("{not json");
+
+    expect(response.status).toBe(400);
+    const body = BadRequest.parse(await response.json());
+    expectBadRequestIssueKeys(body);
   });
 });
