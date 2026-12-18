@@ -180,6 +180,14 @@ const tracing: LanguageModelV4Middleware = {
     // Recorded once, however the stream ends: finished, errored upstream
     // (with or without an error part), or cancelled by its reader.
     let recorded = false;
+    // Set when the caller cancels. Cancelling the upstream reader resolves a
+    // pending read with done, so the pull can see the end before cancel() does.
+    let cancelled = false;
+    // An error part or upstream error is a failure; a cancel is one only
+    // when the finish part never arrived.
+    const outcome = () =>
+      failure ??
+      (cancelled && !finished ? new Error("stream cancelled") : undefined);
     const record = (error?: unknown) => {
       if (recorded) return Promise.resolve();
       recorded = true;
@@ -200,8 +208,9 @@ const tracing: LanguageModelV4Middleware = {
           return;
         }
         if (next.done) {
-          await record(failure);
-          controller.close();
+          await record(outcome());
+          // A cancelled stream is already closed; closing it again throws.
+          if (!cancelled) controller.close();
           return;
         }
         const part = next.value;
@@ -216,14 +225,13 @@ const tracing: LanguageModelV4Middleware = {
         controller.enqueue(part);
       },
       async cancel(reason) {
+        cancelled = true;
         // Stop the upstream first: the trace insert is a database round trip
         // the provider should not wait for.
         try {
           await reader.cancel(reason);
         } finally {
-          await record(
-            finished ? undefined : (failure ?? new Error("stream cancelled")),
-          );
+          await record(outcome());
         }
       },
     });

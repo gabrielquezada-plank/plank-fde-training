@@ -202,6 +202,34 @@ describe("traced", () => {
     });
   });
 
+  it("records a stream its reader cancels while a read is pending once, as failed", async () => {
+    const idle = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "text-start", id: "t" });
+          },
+        }),
+      }),
+    });
+
+    const { stream } = await traced(idle).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    const reader = stream.getReader();
+    await reader.read();
+    const pending = reader.read();
+    await reader.cancel("reader left");
+    expect((await pending).done).toBe(true);
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({ ok: false, error: "stream cancelled" }),
+      ]);
+    });
+  });
+
   it("records a stream its reader cancels after the finish part as ok", async () => {
     const { stream } = await traced(streaming()).doStream({
       prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
