@@ -9,6 +9,7 @@ import { chatModel } from "@/lib/chat";
 import { ingest } from "@/lib/documents";
 import {
   MAX_FILE_BYTES,
+  looksLike,
   MEDIA_TYPES,
   type MediaType,
   type Source,
@@ -57,9 +58,19 @@ export async function POST(request: Request) {
     if (file.size > MAX_FILE_BYTES) {
       return issue("too_big", ["document"], "Files can be at most 10 MB.");
     }
+    const data = new Uint8Array(await file.arrayBuffer());
+    // A browser labels a file by its name, so check the bytes too: a renamed
+    // file would otherwise cost a model call.
+    if (!looksLike(data, file.type as MediaType)) {
+      return issue(
+        "invalid_value",
+        ["document"],
+        `${file.name} isn't the file its name says it is.`,
+      );
+    }
     source = {
       kind: "file",
-      data: new Uint8Array(await file.arrayBuffer()),
+      data,
       mediaType: file.type as MediaType,
     };
     name = file.name;
