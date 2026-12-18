@@ -1,7 +1,7 @@
 import { XIcon } from "lucide-react";
 
 import { ConfirmButton } from "@/components/confirm-button";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { MEMORY_KIND_LABELS, MEMORY_KINDS, type Memory } from "@/lib/memory";
 import { forgetAllMemories, forgetMemory } from "@/lib/memory-actions";
 
@@ -43,17 +43,16 @@ export function MemoryList({
               >
                 <span>{memory.text}</span>
                 <form>
-                  <Button
-                    type="submit"
+                  <PendingButton
                     variant="ghost"
                     size="sm"
+                    icon={<XIcon aria-hidden />}
+                    label="Forget"
+                    busyLabel="Forgetting…"
                     formAction={forgetMemory.bind(null, memory.id)}
                     aria-label={`Forget: ${memory.text}`}
                     className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <XIcon aria-hidden />
-                    Forget
-                  </Button>
+                  />
                 </form>
               </li>
             ))}
