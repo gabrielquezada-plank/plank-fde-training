@@ -606,15 +606,18 @@ describe("browse_site's fallback", () => {
     expect(result.cost.knowledge).toBe(0);
   });
 
-  it("launches the browser again after it throws midway, with both attempts on the web specialist's bill", async () => {
+  it("stops at a failed screenshot without a relaunch, and falls back to the text, on the web specialist's bill", async () => {
     const analyst = scriptedModel([
       {
         calls: [{ name: "ask_web", input: { question: "Is INV-4411 paid?" } }],
       },
-      { calls: [{ name: "write_report", input: { report: "Paid." } }] },
+      {
+        calls: [{ name: "write_report", input: { report: "Not confirmed." } }],
+      },
     ]);
     // One small model for the web specialist and its browser agent, in the
-    // order they call it.
+    // order they call it. The browser agent makes one call: its screenshot
+    // dies before the second, so no model call follows the click.
     const small = scriptedModel([
       {
         calls: [
@@ -625,37 +628,42 @@ describe("browse_site's fallback", () => {
         ],
       },
       action({ action: "click", x: 400, y: 106, why: "focus the field" }),
-      action({ action: "done", result: "Paid on 2026-09-10.", why: "shown" }),
-      { text: "INV-4411 was paid on 2026-09-10." },
+      { text: "The browser stopped early; the page's text is all I have." },
     ]);
-    const first = fakeBrowser(2); // dies on its second screenshot
-    const second = fakeBrowser();
-    const browsers = [first.browser, second.browser];
+    const crashed = fakeBrowser(2); // dies on its second screenshot
     let launches = 0;
 
     const result = await investigate(
       "Is INV-4411 paid?",
       { analyst, specialist: small },
-      { braveKey: "", browser: async () => browsers[launches++], page },
+      {
+        braveKey: "",
+        browser: async () => {
+          launches++;
+          return crashed.browser;
+        },
+        page,
+      },
     );
 
-    expect(launches).toBe(2);
-    expect(first.calls).toEqual([`goto ${PORTAL}`, "click 400,106", "close"]);
-    expect(second.calls).toEqual([`goto ${PORTAL}`, "close"]);
+    expect(launches).toBe(1);
+    expect(crashed.calls).toEqual([`goto ${PORTAL}`, "click 400,106", "close"]);
     const call = result.log.find(
       (e) => e.kind === "tool" && e.name === "browse_site",
     );
     expect(call).toMatchObject({
       failed: false,
-      result: "The browser finished: Paid on 2026-09-10.",
+      result: expect.stringContaining(
+        "could not finish (stopped: Screenshot failed: Target crashed)",
+      ),
     });
-    // 4 model calls: the specialist's 2 and 1 per browser attempt.
+    // 3 model calls: the specialist's 2 and the browser agent's 1.
     const perCall = costOf("claude-haiku-5-5", {
       inputTokens: 100,
       outputTokens: 20,
     })!;
-    expect(result.cost.web).toBeCloseTo(4 * perCall, 10);
-    expect(result.tokens.web).toEqual({ inputTokens: 400, outputTokens: 80 });
+    expect(result.cost.web).toBeCloseTo(3 * perCall, 10);
+    expect(result.tokens.web).toEqual({ inputTokens: 300, outputTokens: 60 });
   });
 
   it("falls back to the text after the retry throws too, and says why", async () => {

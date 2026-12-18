@@ -231,6 +231,29 @@ describe("browse", () => {
     expect(calls).toContain("wait 5000");
   });
 
+  it("ends with a stopped result when a screenshot fails, keeping the steps and usage", async () => {
+    const { browser: base } = fakeBrowser();
+    let shots = 0;
+    const browser: Browser = {
+      ...base,
+      screenshot: async () => {
+        if (shots++ > 0) throw new Error("Target closed");
+        return PNG;
+      },
+    };
+    const model = scriptedModel(FOUR_STEPS);
+    const result = await browse("Find it", START, model, browser);
+
+    expect(result.outcome).toEqual({
+      status: "stopped",
+      reason: "Screenshot failed: Target closed",
+    });
+    expect(result.steps).toHaveLength(1);
+    expect(result.steps[0].action.action).toBe("click");
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(result.usage).toEqual({ inputTokens: 1500, outputTokens: 50 });
+  });
+
   it("refuses a step limit that isn't a whole number of 1 or more", async () => {
     const { browser } = fakeBrowser();
     for (const maxSteps of [0, -1, 2.5, Number.NaN]) {
