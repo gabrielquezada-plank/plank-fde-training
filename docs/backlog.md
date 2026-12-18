@@ -1248,3 +1248,22 @@ first smoke eval scored 0.41 and reverted an inbox change that scored 0.56 once 
 noise, so a low score now reruns once. 8 pull requests got a fix session and 5 were left for
 a person. 49 tasks reached main in PR #245, and the reverted one, dispatched again, in PR #247.
 The last day-22 check passed 881 tests with a smoke mean of 0.64.
+
+## WB-89: What the numbers say
+
+The fleet's day is measured and written down: a report command prints its throughput, reverts
+and wait times, and docs/fleet.md turns the task shapes into rules for the next 50. (PR #249)
+
+- [x] node scripts/fleet.mjs report prints merges per hour, reverts, and the median and p90 of brief to merge
+- [x] docs/fleet.md gives the fleet's numbers
+- [x] docs/fleet.md names the task shapes that worked and the ones that didn't, each with its F-number
+- [x] docs/fleet.md says what the next 50 tasks should look like
+- [x] docs/fleet.md says what the person did and how long it took
+
+The report counts a task once, at its last merge, with nearest-rank percentiles: 50 merged in
+22 hours, 2.3 an hour, 1 revert, median 1,246 minutes and p90 1,346. The window includes the
+night between the trial merges and the queue's first run; the queue itself merged 49 in 3
+hours. Lanes, who merged, second sessions and test counts are in the document, not the
+script. The person's time was about an hour. The rule against tasks that edit agent
+permissions became a rule to trial the dispatcher on 2 tasks first, since no task of ours
+edited permissions. The brain links the document and adds decision D14 for the fleet's queue.
