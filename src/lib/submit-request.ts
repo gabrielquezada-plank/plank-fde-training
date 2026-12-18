@@ -30,25 +30,13 @@ export async function submitRequest(
     };
   }
 
+  let response: Response;
   try {
-    const response = await post("/api/requests", {
+    response = await post("/api/requests", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input.data),
     });
-    if (!response.ok) {
-      return {
-        status: "error",
-        message: `The request could not be filed (HTTP ${response.status}).`,
-        errors: {},
-      };
-    }
-    const filed = PostResponse.parse(await response.json());
-    return {
-      status: "success",
-      message: `Filed "${filed.title}". It is on the requests list.`,
-      id: filed.id,
-    };
   } catch {
     return {
       status: "error",
@@ -56,4 +44,30 @@ export async function submitRequest(
       errors: {},
     };
   }
+
+  if (!response.ok) {
+    return {
+      status: "error",
+      message: `The request could not be filed (HTTP ${response.status}).`,
+      errors: {},
+    };
+  }
+
+  // The request reached the server, but a 2xx with an unexpected body (for
+  // example a proxy or login page) does not prove it was stored, so the
+  // outcome is unconfirmed and the user should check before resubmitting.
+  const filed = PostResponse.safeParse(await response.json().catch(() => null));
+  if (!filed.success) {
+    return {
+      status: "error",
+      message:
+        "WorkBot could not confirm the request was filed. Check the requests list before resubmitting.",
+      errors: {},
+    };
+  }
+  return {
+    status: "success",
+    message: `Filed "${filed.data.title}". It is on the requests list.`,
+    id: filed.data.id,
+  };
 }

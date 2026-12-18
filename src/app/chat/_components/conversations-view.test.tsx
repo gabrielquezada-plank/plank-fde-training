@@ -1,0 +1,37 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import { ConversationsView } from "@/app/chat/_components/conversations-view";
+
+const { list } = vi.hoisted(() => ({
+  list: [] as { id: string; title: string; messages: unknown[] }[],
+}));
+
+vi.mock("@/lib/conversations", () => ({
+  getServerConversations: () => list,
+  getConversations: () => list,
+  subscribe: () => () => {},
+  saveConversation: vi.fn(),
+  deleteConversation: vi.fn(),
+}));
+
+describe("ConversationsView", () => {
+  it("shows an empty state in the Conversations nav with no stored chats", () => {
+    list.length = 0;
+    const markup = renderToStaticMarkup(<ConversationsView newId="new" />);
+
+    expect(markup).toMatch(
+      /aria-label="Conversations"[\s\S]*No saved chats yet\./,
+    );
+  });
+
+  it("lists the one stored conversation and drops the empty state", () => {
+    list.length = 0;
+    list.push({ id: "c1", title: "Leave policy", messages: [] });
+    const markup = renderToStaticMarkup(<ConversationsView newId="new" />);
+
+    expect(markup).toContain("Leave policy");
+    expect(markup).toContain('aria-label="Delete conversation: Leave policy"');
+    expect(markup).not.toContain("No saved chats yet.");
+  });
+});

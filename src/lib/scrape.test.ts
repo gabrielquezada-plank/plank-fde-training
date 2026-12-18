@@ -51,6 +51,29 @@ describe("nextLink", () => {
     ).toBe("https://suppliers.example/rel");
   });
 
+  it("skips an anchor whose text holds an out-of-range entity, and finds the next link after it", () => {
+    expect(
+      nextLink(
+        '<a href="/a">&#x110000;</a><a rel="next" href="/p2">2</a>',
+        "https://ex.com/",
+      ),
+    ).toBe("https://ex.com/p2");
+  });
+
+  it("decodes valid decimal and hex entities in link text", () => {
+    expect(nextLink('<a href="/n">Next &#187;</a>', BASE)).toMatch(/\/n$/);
+    expect(nextLink('<a href="/n">Next &#xBB;</a>', BASE)).toMatch(/\/n$/);
+  });
+
+  it("skips an href holding a bad entity, like any unparseable href", () => {
+    expect(
+      nextLink(
+        '<a rel="next" href="/a&#x110000;">1</a><a rel="next" href="/p2">2</a>',
+        "https://ex.com/",
+      ),
+    ).toBe("https://ex.com/p2");
+  });
+
   it.each([
     ['<a href="/next-steps">Read our next steps guide</a>'],
     ['<a href="/about">About</a>'],

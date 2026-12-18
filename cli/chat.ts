@@ -31,6 +31,17 @@ const HELP = `Commands:
   /help                      this list
   /exit                      quit`;
 
+const USAGE = `Usage: pnpm chat [options]
+
+Options:
+  --provider <name>      claude-cli (default, subscription) or anthropic (API key)
+  --model <id>           the model to start with
+  --effort <level>       ${EFFORTS.join(", ")}
+  --temperature <n>      a number from 0 to 1
+  --max-tokens <n>       a whole number of 1 or more
+  --help                 this message
+`;
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -41,17 +52,25 @@ async function main() {
       effort: { type: "string" },
       temperature: { type: "string" },
       "max-tokens": { type: "string" },
+      help: { type: "boolean" },
     },
   });
 
-  const provider = findProvider(values.provider)?.();
-  if (!provider) fail(`Unknown provider: ${values.provider}.`);
+  if (values.help) {
+    console.log(`${USAGE}\n${HELP}`);
+    return;
+  }
+
+  // Every check runs before a provider is created or stdin is read.
   const effort = values.effort as Completion["effort"];
   if (effort && !EFFORTS.includes(effort)) {
     fail(`--effort must be one of ${EFFORTS.join(", ")}.`);
   }
-  const temperature = numberFlag("--temperature", values.temperature);
-  const maxTokens = numberFlag("--max-tokens", values["max-tokens"]);
+  const temperature = temperatureFlag(values.temperature);
+  const maxTokens = maxTokensFlag(values["max-tokens"]);
+
+  const provider = findProvider(values.provider)?.();
+  if (!provider) fail(`Unknown provider: ${values.provider}.`);
 
   const session = new Session(
     provider,
@@ -270,10 +289,22 @@ function findProvider(name: string) {
   return Object.hasOwn(providers, name) ? providers[name] : undefined;
 }
 
-function numberFlag(flag: string, value: string | undefined) {
+function temperatureFlag(value: string | undefined) {
   if (value === undefined) return undefined;
   const number = Number(value);
-  if (!Number.isFinite(number)) fail(`${flag} must be a number.`);
+  // A blank value would read as 0, so it is rejected with the rest.
+  if (value.trim() === "" || !(number >= 0 && number <= 1)) {
+    fail("--temperature must be a number from 0 to 1.");
+  }
+  return number;
+}
+
+function maxTokensFlag(value: string | undefined) {
+  if (value === undefined) return undefined;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 1) {
+    fail("--max-tokens must be a whole number of 1 or more.");
+  }
   return number;
 }
 

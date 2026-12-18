@@ -28,4 +28,11 @@ describe("PolicyTable", () => {
     expect(html).toContain(">Support<");
     expect(html).toContain('dateTime="2026-06-30"');
   });
+
+  it("shows an empty state with no table when there are no policies", () => {
+    const html = renderToStaticMarkup(<PolicyTable policies={[]} />);
+    expect(html).toContain("No policies yet.");
+    expect(html).toContain("border-dashed");
+    expect(html).not.toContain("<table");
+  });
 });

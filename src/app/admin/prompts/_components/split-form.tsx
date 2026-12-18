@@ -76,6 +76,11 @@ export function SplitForm({ versions }: { versions: PromptVersion[] }) {
         <p className="text-sm text-muted-foreground">
           The shares must add up to 100.
         </p>
+        {state.saved && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Split saved.
+          </p>
+        )}
         {state.error && (
           <p role="alert" className="text-sm text-destructive">
             {state.error}

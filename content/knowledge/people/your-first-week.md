@@ -18,7 +18,7 @@ Meet your manager every day this week, and your team at its weekly meeting. You 
 
 ## Training in your first week
 
-Read the **Code of conduct** and the **Acceptable use** policy. Support staff shadow a support agent for 3 days; warehouse staff do the safety walk-through before handling stock.
+Read the **Code of conduct** and the **Acceptable use of company systems** policy. Support staff shadow a support agent for 3 days; warehouse staff do the safety walk-through before handling stock.
 
 ## Your first-month check-in
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   customerSections,
   GREP_CHARACTERS,
+  GREP_PATTERN_LENGTH,
   knowledgeTools,
 } from "@/lib/knowledge-tools";
 import { customerTools, employeeTools, runTool } from "@/lib/tools";
@@ -169,6 +170,29 @@ describe("grep", () => {
     expect(result).toMatch(
       /\(more lines match; showing \d+\. Narrow the pattern or add a path\.\)$/,
     );
+  });
+
+  it("refuses a pattern longer than GREP_PATTERN_LENGTH and accepts one of exactly that length", async () => {
+    expect(
+      await call(employee, "grep", {
+        pattern: "a".repeat(GREP_PATTERN_LENGTH + 1),
+      }),
+    ).toMatchObject({
+      isError: true,
+      result: expect.stringMatching(/Invalid input/),
+    });
+    expect(
+      (
+        await call(employee, "grep", {
+          pattern: "a".repeat(GREP_PATTERN_LENGTH),
+        })
+      ).isError,
+    ).toBe(false);
+  });
+
+  it("tells the model the pattern's length limit in its description", () => {
+    const description = employee.find((t) => t.name === "grep")?.description;
+    expect(description).toContain(`at most ${GREP_PATTERN_LENGTH} characters`);
   });
 
   it("explains a bad pattern and an empty result", async () => {

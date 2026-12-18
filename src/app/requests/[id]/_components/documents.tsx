@@ -62,6 +62,10 @@ export function DocumentFields({ document }: { document: StoredDocument }) {
       {Object.entries(document.data).map(([field, value]) => {
         const check = document.review.includes(field);
         const score = document.confidence[field];
+        const confidence =
+          score === undefined
+            ? "WorkBot didn't score this field"
+            : `WorkBot's confidence: ${score.toFixed(2)}`;
         return (
           <div key={field} className="contents">
             <dt className="text-muted-foreground">{label(field)}</dt>
@@ -71,13 +75,10 @@ export function DocumentFields({ document }: { document: StoredDocument }) {
                 <Badge
                   variant="outline"
                   className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
-                  title={
-                    score === undefined
-                      ? "WorkBot didn't score this field"
-                      : `WorkBot's confidence: ${score.toFixed(2)}`
-                  }
+                  title={confidence}
                 >
                   Check
+                  <span className="sr-only">{confidence}</span>
                 </Badge>
               )}
             </dd>

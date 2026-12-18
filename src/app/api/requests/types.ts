@@ -13,3 +13,15 @@ export type PostRequest = z.input<typeof PostRequest>;
 /** POST /api/requests: the request as stored. */
 export const PostResponse = WorkRequest;
 export type PostResponse = z.infer<typeof PostResponse>;
+
+/** 400 for an invalid body or one that is not JSON, with one issue per problem. */
+export const BadRequest = z.object({
+  issues: z.array(
+    z.object({
+      code: z.string(),
+      path: z.array(z.union([z.string(), z.number()])),
+      message: z.string(),
+    }),
+  ),
+});
+export type BadRequest = z.infer<typeof BadRequest>;

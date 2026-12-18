@@ -30,3 +30,7 @@ export const BadRequest = z.object({
   ),
 });
 export type BadRequest = z.infer<typeof BadRequest>;
+
+/** 502 when the company numbers the page is built from can't be read. */
+export const GenerateFailed = z.object({ error: z.string() });
+export type GenerateFailed = z.infer<typeof GenerateFailed>;

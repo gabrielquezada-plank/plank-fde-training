@@ -1,9 +1,13 @@
 import {
   PostRequest,
+  type BadRequest,
   type GetResponse,
   type PostResponse,
 } from "@/app/api/requests/types";
 import { createRequest, listRequests } from "@/lib/requests";
+
+const badRequest = (issues: BadRequest["issues"]) =>
+  Response.json({ issues } satisfies BadRequest, { status: 400 });
 
 export async function GET() {
   // listRequests awaits io(), so this answers at request time, not build time.
@@ -16,23 +20,24 @@ export async function POST(request: Request) {
   try {
     input = await request.json();
   } catch {
-    return Response.json(
+    return badRequest([
       {
-        issues: [
-          {
-            code: "invalid_json",
-            path: [],
-            message: "The body must be valid JSON.",
-          },
-        ],
+        code: "invalid_json",
+        path: [],
+        message: "The body must be valid JSON.",
       },
-      { status: 400 },
-    );
+    ]);
   }
 
   const result = PostRequest.safeParse(input);
   if (!result.success) {
-    return Response.json({ issues: result.error.issues }, { status: 400 });
+    return badRequest(
+      result.error.issues.map(({ code, path, message }) => ({
+        code,
+        path: path.map((p) => (typeof p === "symbol" ? String(p) : p)),
+        message,
+      })),
+    );
   }
 
   const body: PostResponse = await createRequest(result.data);

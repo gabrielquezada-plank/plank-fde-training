@@ -34,10 +34,13 @@ export const reminders = inngest.createFunction(
       })),
     );
     for (const item of waiting) {
+      // A review that names no fields ends in a full stop, not a checklist.
+      const ask =
+        item.review.length > 0 ? `: check ${item.review.join(", ")}` : ".";
       await step.run(`remind-${item.id}`, async () => {
         await notify(
           REVIEWERS,
-          `${item.name} has waited over a day for review: check ${item.review.join(", ")}`,
+          `${item.name} has waited over a day for review${ask}`,
           "/admin/inbox",
         );
       });

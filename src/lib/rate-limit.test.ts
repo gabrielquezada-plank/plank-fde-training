@@ -116,7 +116,32 @@ describe("rateLimited", () => {
     expect(refused?.status).toBe(429);
     expect(Number(refused?.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(await refused?.json()).toEqual({
-      error: expect.stringContaining("Too many requests"),
+      error:
+        "Too many requests. You have reached this hour's limit; try again later.",
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("names the 5-minute window in the 429 of CHAT_BURST", async () => {
+    vi.resetModules();
+    vi.stubEnv("RATE_LIMIT_PER_HOUR", "1");
+    const { rateLimited, CHAT_BURST } = await import("@/lib/rate-limit");
+    const request = () =>
+      new Request("http://localhost/api/chat", {
+        headers: { "x-forwarded-for": "7.7.7.7" },
+      });
+
+    for (let i = 0; i < CHAT_BURST.limit; i++)
+      expect(await rateLimited(request(), CHAT_BURST)).toBeUndefined();
+    const refused = await rateLimited(request(), CHAT_BURST);
+    expect(refused?.status).toBe(429);
+    expect(Number(refused?.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(Number.isInteger(Number(refused?.headers.get("Retry-After")))).toBe(
+      true,
+    );
+    expect(await refused?.json()).toEqual({
+      error:
+        "Too many requests. You have reached the limit of 20 messages per 5 minutes; try again in a few minutes.",
     });
     vi.unstubAllEnvs();
   });

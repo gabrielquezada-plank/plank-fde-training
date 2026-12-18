@@ -10,7 +10,7 @@ import {
   useStateStore,
   type Spec,
 } from "@json-render/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -103,11 +103,19 @@ type Point = { label: string; value: number };
 const format = (value: number, unit?: string | null) =>
   `${value.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`;
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+/** A labeled control; `children` gets the id that links the label to it. */
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
   return (
     <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      {children}
+      <Label htmlFor={id}>{label}</Label>
+      {children(id)}
     </div>
   );
 }
@@ -463,11 +471,14 @@ export const { registry } = defineRegistry(catalog, {
       );
       return (
         <Field label={props.label}>
-          <Input
-            value={value ?? ""}
-            placeholder={props.placeholder ?? undefined}
-            onChange={(e) => setValue(e.target.value)}
-          />
+          {(id) => (
+            <Input
+              id={id}
+              value={value ?? ""}
+              placeholder={props.placeholder ?? undefined}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          )}
         </Field>
       );
     },
@@ -478,11 +489,14 @@ export const { registry } = defineRegistry(catalog, {
       );
       return (
         <Field label={props.label}>
-          <Textarea
-            value={value ?? ""}
-            placeholder={props.placeholder ?? undefined}
-            onChange={(e) => setValue(e.target.value)}
-          />
+          {(id) => (
+            <Textarea
+              id={id}
+              value={value ?? ""}
+              placeholder={props.placeholder ?? undefined}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          )}
         </Field>
       );
     },
@@ -494,20 +508,23 @@ export const { registry } = defineRegistry(catalog, {
       );
       return (
         <Field label={props.label}>
-          <NativeSelect
-            className="w-full"
-            value={value ?? ""}
-            onChange={(e) => setValue(e.target.value)}
-          >
-            <NativeSelectOption value="" disabled>
-              Choose…
-            </NativeSelectOption>
-            {options.map((o) => (
-              <NativeSelectOption key={o.value} value={o.value}>
-                {o.label}
+          {(id) => (
+            <NativeSelect
+              id={id}
+              className="w-full"
+              value={value ?? ""}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              <NativeSelectOption value="" disabled>
+                Choose…
               </NativeSelectOption>
-            ))}
-          </NativeSelect>
+              {options.map((o) => (
+                <NativeSelectOption key={o.value} value={o.value}>
+                  {o.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
         </Field>
       );
     },

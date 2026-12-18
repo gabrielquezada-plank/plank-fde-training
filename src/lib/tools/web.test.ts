@@ -167,6 +167,14 @@ describe("extractText", () => {
     const { text } = extractText(`<p>${"word ".repeat(5_000)}</p>`);
     expect(text.length).toBe(MAX_CHARS);
   });
+
+  it("leaves an invalid code point as typed instead of throwing", () => {
+    expect(extractText("<p>a &#99999999; b</p>").text).toBe("a &#99999999; b");
+  });
+
+  it("decodes hex entities, in either case of the x", () => {
+    expect(extractText("<p>it&#x27;s &#X41;</p>").text).toBe("it's A");
+  });
 });
 
 describe("isPrivateAddress", () => {

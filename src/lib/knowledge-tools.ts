@@ -32,6 +32,8 @@ export const customerSections = [
 export const FIND_LIMIT = 10;
 /** The most characters grep returns, and the longest line it shows. */
 export const GREP_CHARACTERS = 4_000;
+/** The longest pattern grep accepts: the public chat's pattern is anyone's. */
+export const GREP_PATTERN_LENGTH = 200;
 const GREP_LINE = 200;
 
 const notFound = (path: string) =>
@@ -139,10 +141,13 @@ export function knowledgeTools(
 
   const grepTool = tool({
     name: "grep",
-    description:
-      'Searches the documents\' text for a regular expression, ignoring case, and returns each matching line with its document, section and line number. Call it for an exact phrase or figure, such as \\$200 or "store credit", optionally in one section or document.',
+    description: `Searches the documents' text for a regular expression of at most ${GREP_PATTERN_LENGTH} characters, ignoring case, and returns each matching line with its document, section and line number. Call it for an exact phrase or figure, such as \\$200 or "store credit", optionally in one section or document.`,
     input: z.object({
-      pattern: z.string().min(1).describe("A regular expression"),
+      pattern: z
+        .string()
+        .min(1)
+        .max(GREP_PATTERN_LENGTH)
+        .describe("A regular expression"),
       path: z
         .string()
         .optional()

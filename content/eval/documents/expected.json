@@ -4,6 +4,7 @@
     "fields": {
       "vendor": { "name": "Acme Supplies Co." },
       "number": "INV-4471",
+      "issued": "2026-10-01",
       "due": "2026-10-31",
       "currency": "USD",
       "total": 1551.35
@@ -14,6 +15,7 @@
     "fields": {
       "vendor": { "name": "Lumen Studio" },
       "number": "2026-118",
+      "issued": "2026-10-16",
       "due": "2026-11-15",
       "currency": "EUR",
       "total": 2952
@@ -24,6 +26,7 @@
     "fields": {
       "vendor": { "name": "Brightwater Cleaning" },
       "number": "BW-0937",
+      "issued": "2026-11-03",
       "currency": "GBP",
       "subtotal": 1480,
       "total": 1776
@@ -44,6 +47,7 @@
     "fields": {
       "vendor": { "name": "Atlântico Equipamentos" },
       "number": "FT 2026/311",
+      "issued": "2026-10-20",
       "due": "2026-11-19",
       "currency": "EUR",
       "total": 1070.1

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   type RecognitionConstructor,
+  Notice,
   speakingTime,
   VoiceLine,
   webSpeechListener,
@@ -146,11 +147,22 @@ describe("webSpeechSpeaker", () => {
   });
 });
 
+describe("Notice", () => {
+  it("announces its text to screen readers as an alert", () => {
+    const html = renderToStaticMarkup(<Notice text="The microphone is off." />);
+
+    expect(html).toMatch(
+      /<p role="alert"[^>]*text-destructive[^>]*>The microphone is off\.<\/p>/,
+    );
+  });
+});
+
 describe("VoiceLine", () => {
   it("renders idle, with Start the call and the text field", () => {
     const html = renderToStaticMarkup(<VoiceLine />);
 
     expect(html).toContain('role="status"');
+    expect(html).not.toContain('role="alert"');
     expect(html).toContain("Idle");
     expect(html).toContain("Start the call");
     expect(html).toContain('placeholder="Or type what happened"');
