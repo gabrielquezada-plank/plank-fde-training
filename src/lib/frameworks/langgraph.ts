@@ -251,8 +251,8 @@ export async function checkpointer(): Promise<{
 }
 
 /**
- * Runs a topic on a thread: a thread with a node still to run continues from
- * there, and any other starts afresh.
+ * Runs a topic on a thread: a new thread starts afresh, a thread with a node
+ * still to run continues from there, and a finished thread is refused.
  */
 export async function runLangGraph({
   topic,
@@ -277,7 +277,12 @@ export async function runLangGraph({
     configurable: { thread_id: thread },
     recursionLimit: MAX_STEPS * 2 + 5,
   };
-  const resumed = (await graph.getState(config)).next.length > 0;
+  const saved = await graph.getState(config);
+  const resumed = saved.next.length > 0;
+  // A finished thread would carry its old conversation into a new run.
+  if (!resumed && saved.values.question !== undefined) {
+    throw new Error(`Thread ${thread} has already finished; use a new one.`);
+  }
   const state = await graph.invoke(
     resumed ? null : { question: topic.question },
     config,

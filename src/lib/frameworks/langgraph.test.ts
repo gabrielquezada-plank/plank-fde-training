@@ -97,10 +97,12 @@ const tools = { braveKey: "" };
 describe("the LangGraph research graph", () => {
   it("plans, researches with tools, and writes the report with write_report forced", async () => {
     const { model, seen } = scripted([searchAndSave(), stop()]);
+    const saver = new MemorySaver();
     const result = await runLangGraph({
       topic,
+      thread: "done",
       model,
-      saver: new MemorySaver(),
+      saver,
       tools,
     });
 
@@ -128,6 +130,10 @@ describe("the LangGraph research graph", () => {
     expect(research.messages.at(-1)?.text).toContain("Your plan:");
     expect(write.tools).toEqual(["write_report"]);
     expect(write.choice).toEqual({ type: "tool", name: "write_report" });
+
+    await expect(
+      runLangGraph({ topic, thread: "done", model, saver, tools }),
+    ).rejects.toThrow("Thread done has already finished; use a new one.");
   });
 
   it("continues a killed run from the last saved node without redoing its findings", async () => {
