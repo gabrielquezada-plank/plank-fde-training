@@ -140,3 +140,13 @@ gatekeeper checks the question first: one that isn't about orders, shipping,
 refunds, invoices, vendors or 15 other work subjects is turned away before any
 AI is asked, so "What is the capital of France?" costs nothing. Both kits run
 on the same Claude model as the first, so the three can be compared fairly.
+
+**The numbers and the choice (a taste test with the same recipe).** The three
+workers each answered the same 5 practice questions, 15 runs in all, and one
+command prints a table of how long each took, how many tools it used, how many
+words it read and wrote, and what it cost, saving every report to a file. They
+came out close: every run wrote a report that names its sources, for less than
+half a cent and under 22 seconds. So the choice came down to fit rather than
+price. WorkBot keeps its own simple loops for everyday work, keeps the Claude
+kit where it already helps, saves the board-game kit for the first job that
+must stop and wait for a person, and treats the third kit as ideas to borrow.

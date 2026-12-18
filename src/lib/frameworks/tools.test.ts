@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { getDocument } from "@/lib/knowledge";
-import { readTopics, resultOf } from "@/lib/frameworks/researcher";
+import {
+  comparisonTable,
+  readTopics,
+  resultOf,
+} from "@/lib/frameworks/researcher";
 import { notebook, researchTools } from "@/lib/frameworks/tools";
 import { runTool } from "@/lib/tools";
 
@@ -136,5 +140,39 @@ describe("resultOf", () => {
         startedAt: Date.now(),
       }),
     ).toThrow("The claude run wrote no report.");
+  });
+});
+
+describe("comparisonTable", () => {
+  const run = (
+    framework: "langgraph" | "claude",
+    topic: string,
+    ms: number,
+    dollars: number,
+  ) => ({
+    framework,
+    topic,
+    report: "r",
+    findings: [{ claim: "c", source: "s" }],
+    toolCalls: [{ name: "web_search", input: {} }],
+    usage: { input: 100, cacheRead: 10, cacheWrite: 0, output: 20 },
+    dollars,
+    ms,
+  });
+
+  it("prints a row per run and a totals row per framework, with averages", () => {
+    const table = comparisonTable([
+      run("langgraph", "refunds", 20_000, 0.004),
+      run("langgraph", "returns", 30_000, 0.006),
+      run("claude", "refunds", 18_000, 0.005),
+    ]).split("\n");
+    expect(table).toHaveLength(2 + 3 + 2);
+    expect(table[2]).toBe(
+      "| langgraph | refunds | 20.0 s | 1 | 100 | 10 | 0 | 20 | $0.0040 | 1 |",
+    );
+    expect(table[5]).toBe(
+      "| **langgraph total (average)** | 2 runs | 50.0 s (25.0 s) | 2 (1) | 200 (100) | 20 (10) | 0 (0) | 40 (20) | $0.0100 ($0.0050) | 2 (1) |",
+    );
+    expect(table[6]).toContain("| **claude total (average)** | 1 runs |");
   });
 });

@@ -78,3 +78,49 @@ export function resultOf(run: {
     ms: Date.now() - startedAt,
   };
 }
+
+const TABLE_HEAD = [
+  "| Framework | Topic | Time | Tool calls | Input | Cached | Cache writes | Output | Dollars | Findings |",
+  "| --- | --- | --: | --: | --: | --: | --: | --: | --: | --: |",
+];
+
+const cells = (values: (string | number)[]) => `| ${values.join(" | ")} |`;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const usd = (d: number) => `$${d.toFixed(4)}`;
+const whole = (n: number) => Math.round(n);
+
+/**
+ * The comparison as a Markdown table: a row per run, then a row per
+ * framework with its totals and, in brackets, its average per run.
+ */
+export function comparisonTable(results: ResearchResult[]): string {
+  const columns: [
+    (r: ResearchResult) => number,
+    (n: number) => string | number,
+  ][] = [
+    [(r) => r.ms, seconds],
+    [(r) => r.toolCalls.length, whole],
+    [(r) => r.usage.input, whole],
+    [(r) => r.usage.cacheRead, whole],
+    [(r) => r.usage.cacheWrite, whole],
+    [(r) => r.usage.output, whole],
+    [(r) => r.dollars, usd],
+    [(r) => r.findings.length, whole],
+  ];
+  const rows = results.map((r) =>
+    cells([r.framework, r.topic, ...columns.map(([of, show]) => show(of(r)))]),
+  );
+  const frameworks = [...new Set(results.map((r) => r.framework))];
+  const totals = frameworks.map((framework) => {
+    const runs = results.filter((r) => r.framework === framework);
+    return cells([
+      `**${framework} total (average)**`,
+      `${runs.length} runs`,
+      ...columns.map(([of, show]) => {
+        const total = runs.reduce((sum, r) => sum + of(r), 0);
+        return `${show(total)} (${show(total / runs.length)})`;
+      }),
+    ]);
+  });
+  return [...TABLE_HEAD, ...rows, ...totals].join("\n");
+}
