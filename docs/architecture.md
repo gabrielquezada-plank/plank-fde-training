@@ -119,16 +119,17 @@ request. They file at once and mark the doubtful fields on the request instead o
 
 ## The technology
 
-| Need              | Choice                         | Reason                                                                                                          |
-| ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| App and API       | Next.js on Vercel              | one codebase for pages, routes and Server Actions, previews per PR                                              |
-| Models            | Anthropic through the AI SDK   | one provider; Haiku at $0.10 and $0.50 per million tokens in and out, Sonnet at $2 and $10 (`lib/providers.ts`) |
-| Durable workflows | Inngest                        | waits of days and resumable steps without our own queue                                                         |
-| Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                               |
-| Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                           |
-| Web search        | Brave, optional                | `web_search` is left out without a key                                                                          |
-| Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                  |
-| Analytics         | PostHog, optional              | events only, by id                                                                                              |
+| Need              | Choice                         | Reason                                                                                                                                                    |
+| ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App and API       | Next.js on Vercel              | one codebase for pages, routes and Server Actions, previews per PR                                                                                        |
+| Models            | Anthropic through the AI SDK   | one provider; Haiku at $0.10 and $0.50 per million tokens in and out, Sonnet at $2 and $10 (`lib/providers.ts`)                                           |
+| Durable workflows | Inngest                        | waits of days and resumable steps without our own queue                                                                                                   |
+| Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                                                                         |
+| Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |
+| Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
+| Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
+| Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |
+| Agent frameworks  | none by default                | our own loop and the AI SDK; the Claude Agent SDK on the explainer; LangGraph.js for the first agent that pauses for a person (D15, `docs/frameworks.md`) |
 
 **Costs measured in the PRs:** a chat message on Haiku costs about $0.0002. A golden-set run
 of 2 prompt versions cost $0.0389 for 137 calls.
@@ -145,6 +146,11 @@ of 2 prompt versions cost $0.0389 for 137 calls.
   of weaker writing where Sonnet is not chosen.
 - **One Postgres over a separate vector store**, because the data is small, at the price of
   scaling both together.
+- **Our own loops over an agent framework**, because on the same agent LangGraph.js, the
+  Claude Agent SDK and the OpenAI Agents SDK all wrote sourced reports for $0.0021 to $0.0040
+  and 11 to 17 s a run, so none paid for the code it brings. LangGraph.js is kept for an
+  agent that must pause for a person and resume, since its checkpoints live in our Postgres
+  (D15, [`docs/frameworks.md`](frameworks.md)).
 - **Prompts in the database over prompts in code**, because a version changes without a
   deploy, at the price of a query per chat (`promptOf`).
 

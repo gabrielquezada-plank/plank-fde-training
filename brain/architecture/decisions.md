@@ -157,3 +157,24 @@ through one pull request a person merges.
   the 4 reviewers as required checks.
 - **Date:** 2026-12-18. [`scripts/fleet.mjs`](../../scripts/fleet.mjs),
   [`docs/fleet.md`](../../docs/fleet.md)
+
+## D15
+
+**No agent framework becomes the default; each keeps the place it earns.**
+
+- The chat keeps the AI SDK, and the analyst keeps our own tool loop.
+- The Claude Agent SDK stays on the explainer pipeline.
+- LangGraph.js is the framework for the first agent that must pause midway for a person and resume.
+- The OpenAI Agents SDK is a pattern to copy, not a dependency.
+
+- **Why:** two reasons.
+  - On the same agent, tools, model and 5 topics, all 15 runs wrote sourced reports for $0.0021 to $0.0040 and 10.8 to 16.6 s each. Topics moved the numbers as much as frameworks did, so the numbers don't decide.
+  - Fit with our stack does. LangGraph's checkpoints live in our Postgres, and its graph tests offline. The Claude Agent SDK is already in use. The OpenAI Agents SDK reaches Claude only through a beta adapter, and its tracing needs an OpenAI key.
+- **Cost:**
+  - LangGraph adds 4 packages and the most code we own: state, reducers and a tools node.
+  - The OpenAI Agents SDK stays installed only for the comparison, as an approved exception to Anthropic-only.
+- **To reverse:**
+  - Move an agent onto a framework by wrapping the shared tools in `src/lib/frameworks/tools.ts`, as the 3 runners do.
+  - Drop the comparison by deleting `src/lib/frameworks/` and `cli/frameworks.ts` and their packages.
+- **Date:** 2026-12-18. [`docs/frameworks.md`](../../docs/frameworks.md),
+  [`src/lib/frameworks/`](../../src/lib/frameworks/)
