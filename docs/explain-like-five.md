@@ -119,3 +119,13 @@ the company's own documents, and each result comes with an address the reader
 tool opens. Every fact and the final report land in a small notebook that the
 run keeps, and 5 practice questions, each answerable from the documents, are
 ready for the comparison. The frameworks themselves come next.
+
+**The agent on LangGraph (a board game with a save button).** The research
+desk now runs on its first framework, LangGraph, which draws the job as a
+board of 4 squares: plan once, research with the tools for as long as the
+model wants, then write the report. After every square it saves the game, in
+the app's own database, so a run that crashes or is stopped halfway can be
+started again with the same name and pick up where it left off, keeping the
+facts it already found instead of looking them up again. One command runs it
+on any of the 5 practice questions and prints the sourced report, how long it
+took and what it cost.
