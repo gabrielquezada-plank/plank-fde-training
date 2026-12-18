@@ -11,6 +11,7 @@ const ROOT = join(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 const readme = read("README.md");
+const readmeLines = readme.split("\n");
 const pkg = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
 };
@@ -28,13 +29,11 @@ describe("README terminal tools", () => {
   it("has a row, marked paid or free, for every CLI script", () => {
     const missing = cliScripts.filter(
       (name) =>
-        !readme
-          .split("\n")
-          .some(
-            (line) =>
-              line.startsWith(`| \`pnpm ${name}\``) &&
-              /\| (paid|free) \|$/.test(line),
-          ),
+        !readmeLines.some(
+          (line) =>
+            line.startsWith(`| \`pnpm ${name}\``) &&
+            /\| (paid|free) \|$/.test(line),
+        ),
     );
     expect(missing).toEqual([]);
   });
@@ -44,7 +43,7 @@ describe("README terminal tools", () => {
       (match) => match[1],
     );
     const unknown = [...new Set(named)].filter(
-      (word) => !(word in pkg.scripts) && !PNPM_COMMANDS.has(word),
+      (word) => !Object.hasOwn(pkg.scripts, word) && !PNPM_COMMANDS.has(word),
     );
     expect(unknown).toEqual([]);
   });
