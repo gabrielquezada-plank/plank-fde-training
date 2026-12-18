@@ -1065,3 +1065,186 @@ the chat refuses bursts, and the README documents the deploy. (PR #124)
 
 The limit uses the existing Postgres limiter with a window length, not an in-memory token
 bucket, which each instance would count apart. It is keyed by the visitor cookie or the IP.
+
+## WB-80: Document WorkBot as built
+
+docs/architecture.md describes WorkBot for the engineer who changes it next: what runs, where
+the state is, which model does what and at what cost, and why each choice won. (PR #128)
+
+- [x] docs/architecture.md, about 3 pages, with one Mermaid diagram of the clients, the Next.js app, Inngest, the database, the models and the outside services
+- [x] A table of the agents with each one's pattern, model, tools and what ends a run, and why each pattern has the fewest moving parts
+- [x] The data in 5 lines: what is stored where, and why
+- [x] The 2 flows traced step by step: a chat message and a document
+- [x] The technology as a table of need, choice and reason
+- [x] The tradeoffs, each as "X over Y, because A, at the price of B"
+- [x] Reliability as built: the limits, retries, fallbacks and guards
+- [x] Reliability as missing, as proposed items: a model fallback chain, a circuit breaker, a response cache, a shared rate limit, transcripts and sign-in
+- [x] A fresh agent given only the document answered the 4 questions: memory, a doubtful document, models and cost, and what has no fallback
+
+The models are Haiku throughout, with Sonnet only in the explain pipeline's defaults, and no
+OpenAI. Anthropic and Postgres have no fallback; Inngest is partial, and Voyage and Brave
+degrade. The proposed items stay in the document, with no new tickets.
+
+## WB-81: Design a system for a brief
+
+docs/design/brief-a.md designs Brief A, an online store's 10,000 support tickets a day, from
+WorkBot's own parts. Section 1 is the architecture. (PR #129)
+
+- [x] docs/design/brief-a.md with section 1, the architecture
+- [x] The resolve, escalate and learn loops, each a workflow
+- [x] One Mermaid diagram of a ticket's path, from the channels through intake, the resolver, the bar and the human queue, to the judge and the dotted line back to prompt and threshold changes
+- [x] A table of the triage, resolver, actor and judge agents, each with its model, tools and limits
+- [x] Actions belong to the actor behind policy rules in code, and a person approves refunds over the limit ($200)
+- [x] The data: what is stored where, and why
+- [x] The technology: WorkBot's stack, with the help desk kept as the channel
+- [x] The decision framework: task, latency, cost and human involvement, and the shape each decided
+- [x] Build or buy by utility versus strategic: keep the help desk, buy the workflow engine and models, build the data and evals
+- [x] The tradeoffs, each as "X over Y, because A, at the price of B"
+
+The diagram adds the actor between the resolver and the human queue, since a guarded action
+is the second reason a ticket reaches a person. The cost arithmetic sits in section 1's
+technology part, about $96 a day, for the pitch to cite.
+
+## WB-82: Plan the features and the pitch
+
+Sections 2 and 3 of the Brief A design turn the architecture into 5 features with their weeks,
+the cost in the founder's numbers, and a 2.5-minute pitch. (PR #130)
+
+- [x] Section 2: 5 features by impact and effort, each with its week; the first 3 are the MVP
+- [x] What to promise, and the caveats: the rate ramps up one kind at a time, the model is sometimes wrong, refunds need rules, the knowledge base needs an owner
+- [x] Section 3: the pitch in 6 parts with their seconds, opening with the problem and tying triage, drafts and the bar to outcomes
+- [x] The ask comes last, then 7 expected questions with their answers
+- [x] The numbers with their assumptions: about 7 tickets a minute with peaks 3 to 5 times that, the calls per kind, about $96 a day, budgeted at $250
+- [x] The cost per ticket shows its arithmetic from src/lib/providers.ts: $0.00105, $0.044 and about $0.0096
+- [x] The margin up to $250 is named: the judge's 10% sample, retries and cache writes
+
+The judge stays on Sonnet, as section 1 has it, so the margin prices it at $9 a day; with
+retries ($5) and cache writes ($3) the expected total is about $113. Nothing is sent
+automatically in weeks 1 and 2, and the first kind goes out in week 3 once it clears 0.9.
+
+## WB-83: One policy for 3 CLIs
+
+Claude Code, Codex and OpenCode read one policy: AGENTS.md, .claude/settings.json, .mcp.json and
+.claude/skills stay the source, each CLI gets a small file that points to it, and a test fails
+when they drift. (PR #131)
+
+- [x] The nested CLAUDE.md files are AGENTS.md, with a one-line CLAUDE.md (@AGENTS.md) beside each
+- [x] .claude/settings.json allows the checks and read-only git, and denies reading .env and .env.local and rm -rf
+- [x] .codex/config.toml sets approval_policy on-request and a workbot profile that extends :workspace, denies the env files and is the default
+- [x] .codex/config.toml has the 5 MCP servers and a [[skills.config]] entry per skill
+- [x] opencode.jsonc lists the nested AGENTS.md files as instructions and the 5 servers, local with a command array and remote with a url
+- [x] opencode.jsonc's permission allows edits, asks before bash, and denies reading the env files
+- [x] scripts/sync-commands.mjs writes .opencode/commands from the skills, and pnpm sync:commands runs it
+- [x] A section in AGENTS.md says where each CLI reads the policy, and to run pnpm sync:commands when a skill changes
+- [x] scripts/agent-config.test.ts checks the servers, the nested instructions, the Codex entries and the synced commands
+- [x] pnpm test scripts passes, and pnpm test runs it with the rest
+- [ ] Each CLI names its instruction files, servers and skills in the probe (only Claude Code's ran; Codex's and OpenCode's need the user's accounts)
+- [ ] An env file is out of reach in OpenCode and in Codex's sandbox (Codex's sandbox refused it and read .env.example; opencode run was not run)
+
+Codex's [[skills.config]] path must be absolute, so each entry names its skill and Codex finds
+the skills through .agents/skills, a link to .claude/skills. OpenCode 1.19 refused the V2 shape
+first written here, so PR #136 moved opencode.jsonc to V1's permission and mcp keys, denying
+exactly .env and .env.local. The knowledge base skips AGENTS.md, as it does CLAUDE.md.
+
+## WB-84: The brain
+
+brain/ holds what stays true about WorkBot for the agents and engineers who build it: the
+product, 13 numbered decisions, the customer and our style. An agent reads the index first and
+opens a note only when its task needs it. (PR #132)
+
+- [x] brain/README.md indexes every note with a Reviewed date
+- [x] The retention rule: a note moves to brain/archive/ after 90 days without a review, and decisions are never archived
+- [x] How to add a note
+- [x] brain/product/workbot.md: the surfaces, who uses each, and what WorkBot does not do
+- [x] brain/architecture/decisions.md: D1 to D13, each with what, why, the cost, how to reverse it and the date
+- [x] brain/customers/fieldstone-supply.md: the teams, the documents, and what was asked for and promised
+- [x] brain/style/writing.md and brain/style/code.md
+- [x] A claim taken from code links the file
+- [x] A Company brain section in AGENTS.md: read the index first, cite the note, and the knowledge base is the customer's
+
+Each decision's date comes from the commit that made it, and nothing about the customer is
+invented. brain/archive/ is created when the first note moves there. OpenCode lists the index
+as an instruction, and the config test expects it.
+
+## WB-85: Briefs and a task per CLI
+
+Every task now starts from a written brief: an issue form, a pull request template, and 3 tasks
+shipped one per CLI, with a one-page guide on where each was faster or clearer. (PR #136)
+
+- [x] .github/ISSUE_TEMPLATE/task.yml with Goal and Acceptance criteria required, plus Constraints, Related code and docs and Session link
+- [x] .github/ISSUE_TEMPLATE/config.yml turns blank issues off
+- [x] .github/pull_request_template.md has Brief (Closes #), Plan, Session and Checks
+- [x] The 3 tasks filed as GitHub issues #133, #134 and #135 with the form's fields
+- [x] Codex wrote the templates non-interactively, and they were checked against their criteria
+- [ ] OpenCode writes the configuration test (changed: it wrote scripts/brain.test.ts, since the configuration test had shipped in PR #131; a person reran vitest and eslint)
+- [ ] The policy and the brain are done in Claude Code starting in plan mode (shipped through /pr-loop in PRs #131 and #132, not in plan mode)
+- [ ] Each task's commit body records the CLI, version, model, time, brief and Closes #n (the Codex and OpenCode commits do; the Claude Code task's commits don't)
+- [x] The pull request carries the brief, the plan and a session for each CLI
+- [x] docs/agentic-development.md, one page: the policy and the brain, the workflow, the 3 tasks, where each CLI was faster or clearer, the probes and the layout
+
+Codex 0.174 wrote the templates in 28 seconds on the user's ChatGPT login. OpenCode 1.19.6 wrote
+the brain test on Haiku in 35 seconds for $0.01, and a temporary bad note failed it as it
+should. Running OpenCode showed it refused the V2 config shape, so opencode.jsonc moved to V1's
+keys here.
+
+## WB-86: Fifty tasks that fit an agent
+
+docs/fleet-tasks.md holds 50 tasks, each one session's work, naming the test to write first
+and changing files no other task changes. scripts/fleet.mjs files them as GitHub issues
+labeled fleet. (PR #137)
+
+- [x] docs/fleet-tasks.md has 50 sections with Goal, Acceptance criteria, Constraints, Related code and docs and Test
+- [x] 3 survey agents proposed 25 candidates each, with a file, a gap and a test
+- [x] The 50 kept change no file in common, and 4 slots went to earlier findings
+- [x] A second model reviewed the specifications for overlaps, wrong claims, uncheckable criteria and size
+- [x] The review's fixes are applied
+- [x] node scripts/fleet.mjs file docs/fleet-tasks.md files one issue per task, labeled fleet
+- [x] 50 issues exist (#138 to #187), each naming the test to write first
+
+Codex gave 1 finding in a light pass, so 2 Sonnet reviewers followed and found 32 problems,
+mostly vague criteria, all fixed. The script refuses a backlog with a missing field or a shared
+file, and skips a title already filed. The issues were filed after merge, with the user's go.
+
+## WB-87: Dispatch to worktrees and the cloud
+
+scripts/fleet.mjs dispatch gives each fleet issue an agent, in a local worktree or a cloud
+session, and status prints a board of every task. (PRs #188, #189, #191)
+
+- [x] dispatch --local 6 --cloud 12 fills the local slots first, then the cloud ones
+- [x] A failed start is logged and retried in the next round
+- [x] The state lives in the GitHub issues and pull requests, plus a git-ignored .fleet.json
+- [x] .fleet.json has an entry per task with its process id or cloud link, and later the reviewed head
+- [x] Each brief gives the issue and branch, the test first, the checks and one commit with Closes #n
+- [x] A local agent's brief asks for the pull request body in the template's shape, with its session id
+- [x] The dispatcher opens a cloud agent's pull request, with the session's claude.ai link
+- [x] status prints a row per task: queued, local or cloud with minutes, a pull request with its CI, merged or failed
+- [x] The status ends with a count per state
+
+The agents run on Haiku, not Sonnet, by the user's choice, on the subscription. Previews are
+off for the agents' branches, so only the day-22 pull request deploys. The trial with 1 local
+and 1 cloud agent found 2 bugs, fixed in PRs #189 and #191; the full dispatch then brought the
+fleet to 50 pull requests into day-22, 21 local and 29 cloud.
+
+## WB-88: Review and merge in batches
+
+Each fleet pull request meets CI, 4 reviewers and a queue that merges the approved ones into
+day-22 in batches, then checks the branch and reverts until it passes. (PRs #241, #242, #243)
+
+- [x] .claude/agents/brief-reviewer.md marks each criterion met and tested, met but untested, or not met
+- [x] /pr-review runs all 4 reviewers and still ends with the verdict line
+- [x] merge --batch 6 picks open pull requests with passing CI and an unreviewed head, and records that head
+- [x] The queue posts each review as a comment on its pull request
+- [x] The queue squash-merges the approved ones one at a time with the commit's subject and body
+- [x] After each batch the queue runs pnpm check and the smoke eval on day-22, and keeps every log
+- [x] A failing check reverts the last merge and checks again, and the reverted issue is reopened with the failing lines
+- [x] A request for changes or a failing check gets one fix session; a second verdict against it goes to a person
+- [x] run repeats dispatch, merge and status every 2 minutes, then prints the report
+
+The queue merges into day-22 only, with the user's yes, and the reviews run on Haiku. GitHub
+ignores Closes #n off the default branch, so the queue closes the issue itself. The brief
+reviewer's read of the issue was denied at first, so 10 pull requests were approved by 3
+reviewers; it now uses gh issue view, and their brief reviews were posted after merge. The
+first smoke eval scored 0.41 and reverted an inbox change that scored 0.56 once out, likely
+noise, so a low score now reruns once. 8 pull requests got a fix session and 5 were left for
+a person. 49 tasks reached main in PR #245, and the reverted one, dispatched again, in PR #247.
+The last day-22 check passed 881 tests with a smoke mean of 0.64.
