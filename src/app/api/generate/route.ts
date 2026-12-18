@@ -1,6 +1,10 @@
 import { createTextStreamResponse, streamText, toTextStream } from "ai";
 
-import { PostRequest, type BadRequest } from "@/app/api/generate/types";
+import {
+  PostRequest,
+  type BadRequest,
+  type GenerateFailed,
+} from "@/app/api/generate/types";
 import { chatModel } from "@/lib/chat";
 import { generateInstructions } from "@/lib/generate";
 import { rateLimited } from "@/lib/rate-limit";
@@ -43,10 +47,21 @@ export async function POST(request: Request) {
   const limited = await rateLimited(request);
   if (limited) return limited;
 
-  const system = generateInstructions(
-    await requestSummary(),
-    body.data.currentSpec,
-  );
+  let summary: Awaited<ReturnType<typeof requestSummary>>;
+  try {
+    summary = await requestSummary();
+  } catch (error) {
+    // Answered before the model call, so the page is never written from no numbers.
+    console.error("generate: could not read the company numbers", error);
+    return Response.json(
+      {
+        error: "WorkBot couldn't read the company numbers. Try again.",
+      } satisfies GenerateFailed,
+      { status: 502 },
+    );
+  }
+
+  const system = generateInstructions(summary, body.data.currentSpec);
   // The stream's calls start inside the trace and keep it to the end.
   const result = withTrace({ tenant: "api", name: "generate" }, () =>
     streamText({ model: chatModel(), system, prompt: body.data.prompt }),
