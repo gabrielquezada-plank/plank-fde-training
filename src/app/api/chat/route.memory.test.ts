@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { query } from "@/lib/db";
+import * as memory from "@/lib/memory";
 import { listMemories } from "@/lib/memory";
 
 const visitor = vi.hoisted(() => ({ id: "visitor-1" as string | undefined }));
@@ -165,5 +166,41 @@ describe("POST /api/chat with memory", () => {
 
     expect(response.status).toBe(200);
     expect(await listMemories("visitor-1")).toEqual([]);
+  });
+  it("still answers when the memories can't be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const list = vi
+      .spyOn(memory, "listMemories")
+      .mockRejectedValue(new Error("db down"));
+    const reply = replyModel("Still here.");
+    models.reply = reply;
+    models.small = smallModel([]);
+
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          messages: [
+            {
+              id: "m1",
+              role: "user",
+              parts: [{ type: "text", text: "What's our refund policy?" }],
+            },
+          ],
+        }),
+      }),
+    );
+    const body = await response.text();
+    await Promise.all(pending.splice(0));
+
+    expect(response.status).toBe(200);
+    expect(body).toContain("Still here.");
+    expect(list).toHaveBeenCalled();
+    expect(systemOf(reply, 0)).not.toContain("What you remember");
+    expect(error).toHaveBeenCalled();
+    list.mockRestore();
+    error.mockRestore();
   });
 });

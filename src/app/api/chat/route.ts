@@ -119,7 +119,15 @@ export async function POST(request: Request) {
   // The calls are charged to the visitor, or to the caller's key without one.
   const tenant = visitor ?? callerKey(request);
   // The most recent memories only, so the prompt stays small.
-  const known = visitor ? recentMemories(await listMemories(visitor)) : [];
+  // Memory must never break the chat: when it can't be read, answer without it.
+  let known: Awaited<ReturnType<typeof listMemories>> = [];
+  if (visitor) {
+    try {
+      known = recentMemories(await listMemories(visitor));
+    } catch (error) {
+      console.error("Could not read the memories", error);
+    }
+  }
   const note = memoryNote(known);
 
   // Over the budget, send the first message and the newest that fit, and
