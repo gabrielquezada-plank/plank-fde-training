@@ -129,3 +129,14 @@ started again with the same name and pick up where it left off, keeping the
 facts it already found instead of looking them up again. One command runs it
 on any of the 5 practice questions and prints the sourced report, how long it
 took and what it cost.
+
+**The Claude and OpenAI agent kits (two more workers, same toolbox).** The
+research desk now also runs on two ready-made agent kits. The first is the
+engine inside Claude Code, given only the desk's 4 tools and none of its own
+file or shell tools, with a counter that notes every tool it uses. The second
+splits the job between two agents: a researcher who searches, reads and saves
+facts, then passes the conversation to a writer who only writes the report. A
+gatekeeper checks the question first: one that isn't about orders, shipping,
+refunds, invoices, vendors or 15 other work subjects is turned away before any
+AI is asked, so "What is the capital of France?" costs nothing. Both kits run
+on the same Claude model as the first, so the three can be compared fairly.
