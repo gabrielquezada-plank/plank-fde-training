@@ -39,6 +39,27 @@ describe("DocumentFields", () => {
     expect(html.match(/>Check</g)).toHaveLength(2);
     expect(html).toContain("WorkBot&#x27;s confidence: 0.50");
   });
+
+  it("says each Check badge's confidence for screen readers, or that there was none", () => {
+    const html = renderToStaticMarkup(
+      <DocumentFields
+        document={{
+          ...DOCUMENT,
+          data: { ...DOCUMENT.data, issued: "2026-10-01" },
+          review: ["number", "issued"],
+          confidence: { number: 0.42 },
+        }}
+      />,
+    );
+    expect(html).toContain(
+      '<span class="sr-only">WorkBot&#x27;s confidence: 0.42</span>',
+    );
+    expect(html).toContain(
+      '<span class="sr-only">WorkBot didn&#x27;t score this field</span>',
+    );
+    expect(html.match(/>Check/g)).toHaveLength(2);
+    expect(html.match(/class="sr-only"/g)).toHaveLength(2);
+  });
 });
 
 describe("Documents", () => {
