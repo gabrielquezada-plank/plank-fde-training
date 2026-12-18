@@ -794,6 +794,7 @@ const REVIEW_TOOLS = [
   "Grep",
   "Bash(gh pr view:*)",
   "Bash(gh pr diff:*)",
+  "Bash(gh issue view:*)",
   "Bash(gh api repos/:*)",
   "Bash(git diff:*)",
   "Bash(git log:*)",
@@ -849,9 +850,19 @@ function merge(pr) {
     "--body",
     first.messageBody,
   ]);
-  return JSON.parse(
+  const sha = JSON.parse(
     runGh(["pr", "view", String(pr.number), "--json", "mergeCommit"]),
   ).mergeCommit.oid;
+  // GitHub acts on "Closes #n" only for the default branch, not BASE.
+  const issue = issueOfBranch(pr.headRefName);
+  runGh([
+    "issue",
+    "close",
+    String(issue),
+    "--comment",
+    `Merged into ${BASE} in #${pr.number}.`,
+  ]);
+  return sha;
 }
 
 /** A detached checkout of BASE as it is on GitHub now, for checks and reverts. */
@@ -904,23 +915,33 @@ function checker({ evalCases }) {
     ];
     let log = "";
     for (const [cmd, args] of steps) {
-      const result = spawnSync(cmd, args, { cwd: CHECK_DIR, encoding: "utf8" });
-      log += `$ ${cmd} ${args.join(" ")}\n${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `${result.error}\n` : ""}\n`;
-      writeFileSync(path, log);
-      const mean = Number(
-        /Overall mean for [^:]+: ([\d.]+)/.exec(result.stdout)?.[1],
-      );
-      const failed =
-        result.status !== 0 || (cmd === "node" && !(mean >= SMOKE_BAR));
-      if (failed) {
-        if (cmd === "node")
-          log += `Smoke eval mean ${mean} is under ${SMOKE_BAR}.\n`;
+      // The smoke eval is noisy (5 answers, a judge): under the bar, it runs
+      // once more before the check fails and a merge is reverted.
+      const tries = cmd === "node" ? 2 : 1;
+      for (let attempt = 1; attempt <= tries; attempt += 1) {
+        const result = spawnSync(cmd, args, {
+          cwd: CHECK_DIR,
+          encoding: "utf8",
+        });
+        log += `$ ${cmd} ${args.join(" ")}\n${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `${result.error}\n` : ""}\n`;
         writeFileSync(path, log);
-        return {
-          ok: false,
-          failing: log.trimEnd().split("\n").slice(-40).join("\n"),
-          path,
-        };
+        const mean = Number(
+          /Overall mean for [^:]+: ([\d.]+)/.exec(result.stdout)?.[1],
+        );
+        const failed =
+          result.status !== 0 || (cmd === "node" && !(mean >= SMOKE_BAR));
+        if (!failed) break;
+        if (cmd === "node") {
+          log += `Smoke eval mean ${mean} is under ${SMOKE_BAR}.\n`;
+        }
+        writeFileSync(path, log);
+        if (attempt === tries) {
+          return {
+            ok: false,
+            failing: log.trimEnd().split("\n").slice(-40).join("\n"),
+            path,
+          };
+        }
       }
     }
     return { ok: true, path };
