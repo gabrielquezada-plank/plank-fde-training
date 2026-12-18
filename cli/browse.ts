@@ -11,6 +11,17 @@ import { chatModel } from "@/lib/chat";
 const MODEL = "claude-haiku-5-5";
 const USAGE = 'Usage: pnpm browse --start <url> "<task>" [--steps n]';
 
+// Checked before any browser is looked for, so a bad URL fails here rather
+// than as "No browser found" or a bare "Invalid URL".
+function isWebUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
   const { values, positionals } = parseArgs({
@@ -18,10 +29,18 @@ async function main() {
     options: {
       start: { type: "string" },
       steps: { type: "string" },
+      help: { type: "boolean" },
     },
   });
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
   const goal = positionals.join(" ").trim();
   if (!values.start || !goal) throw new Error(USAGE);
+  if (!isWebUrl(values.start)) {
+    throw new Error("--start must be an http or https URL.");
+  }
   const maxSteps =
     values.steps === undefined ? MAX_STEPS : Number(values.steps);
   if (!Number.isInteger(maxSteps) || maxSteps < 1) {
