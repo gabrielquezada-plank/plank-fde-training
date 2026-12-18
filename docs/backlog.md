@@ -1267,3 +1267,75 @@ hours. Lanes, who merged, second sessions and test counts are in the document, n
 script. The person's time was about an hour. The rule against tasks that edit agent
 permissions became a rule to trial the dispatcher on 2 tasks first, since no task of ours
 edited permissions. The brain links the document and adds decision D14 for the fleet's queue.
+
+## WB-91: One tool set, three loops
+
+The research desk's tools and prompt are written once, as plain functions, so each agent
+framework only wraps them. (PR #251)
+
+- [x] src/lib/frameworks/tools.ts builds the 4 tools with tool(), plus a Notebook that holds the findings and the report
+- [x] A knowledge document's address is knowledge://section/slug, and read_url reads it as well as a web URL
+- [x] read_url returns a document with its title as the heading, so the model cites that title as the source
+- [x] src/lib/frameworks/researcher.ts holds the instructions, the step limit, and the result shape every framework returns
+- [x] One function prices every framework's usage, so the dollars column compares like with like
+- [x] content/eval/topics.json holds 5 questions, all of which the knowledge base can answer
+- [x] With no key, a test searches, gets a knowledge:// address, reads it, and saves a finding and a report to the notebook
+
+The one pricing function is callCost, not costOf: costOf ignores the prompt cache, which the
+Claude Agent SDK leans on. The search covers every section, since the research desk is
+internal, and each topic lists the documents that answer it, which a test checks.
+
+## WB-92: The agent on LangGraph.js
+
+The research agent runs as a LangGraph.js graph that saves its state after every node, so a
+run killed midway continues where it stopped. (PR #252)
+
+- [x] src/lib/frameworks/langgraph.ts has the state and its reducers, the 4 nodes, the conditional edge, and compile({ checkpointer })
+- [x] It uses PostgresSaver when DATABASE_URL is a Postgres address, and MemorySaver otherwise
+- [x] The tools node runs the shared tools against a notebook of its own, and returns what they saved as state
+- [x] A test scripts the model; the second research call throws, getState shows the saved findings, and invoke(null) finishes without redoing them
+- [x] pnpm frameworks --only langgraph --topic refunds writes a sourced report
+- [x] A run killed midway and restarted with the same --topic and --thread continues from the last saved node, without redoing the findings
+
+The plan folds into the question's message, which ends the conversation on the user's turn.
+A finished thread is refused rather than appended to, after the review. Live, the refunds run
+took 16.7 s for $0.0042, and a returns run stopped at 8 s with 6 findings saved resumed with
+all 6, for $0.0043 in total. The first run created LangGraph's checkpoint tables in Postgres.
+
+## WB-93: The Claude and OpenAI SDKs
+
+The research agent also runs on the Claude Agent SDK and on the OpenAI Agents SDK, both on
+Claude Haiku. (PR #253)
+
+- [x] src/lib/frameworks/claude.ts serves the 4 tools with createSdkMcpServer and calls query() with the instructions, tools: [], allowedTools and maxTurns: 20
+- [x] A PreToolUse hook logs every call and counts it, in a closure the run returns
+- [x] src/lib/frameworks/openai.ts has a Researcher agent that hands off to a Writer agent with write_report
+- [x] An input guardrail holds the remit of 20 subjects as code, and an off-remit topic throws before any model call
+- [x] A test checks that the guardrail refuses the capital of France with no model call
+- [x] pnpm frameworks --only claude writes a sourced report
+- [x] pnpm frameworks --only openai writes a sourced report
+- [x] The live tests run each framework on one topic
+
+The OpenAI Agents SDK is an approved exception to Anthropic-only: it runs on Haiku through its
+AI SDK adapter, with no OpenAI key and tracing off. The Claude Agent SDK runs on the Claude Code
+login, as the explainer does, and its usage is priced at API prices. Its own total came out
+higher ($0.0050 against $0.0038) because Claude Code writes its cache for an hour, at twice
+the input price. The OpenAI run cost $0.0022.
+
+## WB-94: The numbers and the choice
+
+The three frameworks ran on the same 5 topics, and the choice is written down with the 2
+reasons that decided it. (PR #254)
+
+- [x] pnpm frameworks runs each framework on the 5 topics, and prints a row per run and the totals per framework
+- [x] It saves the reports under .data/frameworks/
+- [x] docs/frameworks.md has the 15-row table, what each framework made easier and harder, and which one WorkBot uses
+- [x] The comparison names the 2 reasons for the choice
+- [x] The decision is recorded in brain/architecture/decisions.md and in docs/architecture.md
+
+All 15 runs wrote sourced reports, averaging 16.6 s and $0.0040 on LangGraph.js, 12.6 s and
+$0.0030 on the Claude Agent SDK, and 10.8 s and $0.0021 on the OpenAI Agents SDK; the API key
+spent $0.0306. Decision D15: no framework becomes the default. The Claude Agent SDK stays on the
+explainer, LangGraph.js is for the first agent that must pause for a person, and the OpenAI
+Agents SDK is a pattern to copy. The reasons: the numbers don't separate them, and fit with
+the stack does. The PR also fixed the README row for pnpm frameworks.
