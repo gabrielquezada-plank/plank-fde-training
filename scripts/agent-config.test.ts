@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 
 import { parse as parseJsonc } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
@@ -86,6 +86,35 @@ describe("the agent configuration", () => {
       "*.env": "deny",
       "*.env.local": "deny",
     });
+  });
+
+  it("keeps .env.example readable in all 3", () => {
+    // The template has no secrets, and agents read it to learn the variables.
+    const example = ".env.example";
+    expect(existsSync(join(ROOT, example))).toBe(true);
+
+    const claude = JSON.parse(read(".claude/settings.json"));
+    for (const rule of claude.permissions.deny as string[]) {
+      if (!rule.startsWith("Read(")) continue;
+      const glob = rule.slice("Read(".length, -1).replace(/^\.\//, "");
+      expect(matchesGlob(example, glob), `Claude denies ${rule}`).toBe(false);
+    }
+
+    const codexFilesystem = parseToml(read(".codex/config.toml")) as {
+      permissions: { workbot: { filesystem: Record<string, unknown> } };
+    };
+    const codexRules = codexFilesystem.permissions.workbot.filesystem[
+      ":workspace_roots"
+    ] as Record<string, string>;
+    for (const [glob, value] of Object.entries(codexRules)) {
+      if (value !== "deny") continue;
+      expect(matchesGlob(example, glob), `Codex denies ${glob}`).toBe(false);
+    }
+
+    for (const [glob, value] of Object.entries(openCode.permission.read)) {
+      if (value !== "deny") continue;
+      expect(matchesGlob(example, glob), `OpenCode denies ${glob}`).toBe(false);
+    }
   });
 });
 
