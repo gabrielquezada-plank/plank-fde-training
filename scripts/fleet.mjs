@@ -469,7 +469,7 @@ export function decide(verdict, entry) {
 export function fixBriefOf({ pr, issue, branch, reason }) {
   return [
     `You are fixing pull request #${pr} for GitHub issue #${issue} in this repository, alone and without asking questions. You are on its branch, ${branch}, with dependencies installed.`,
-    `Read the issue first: gh api repos/{owner}/{repo}/issues/${issue} --jq .body. Its "Changes only" line lists the only files you may change.`,
+    `Read the issue first: gh issue view ${issue} --json body --jq .body. Its "Changes only" line lists the only files you may change.`,
     "Why it came back:",
     reason,
     "1. Fix each Critical and Important item, or the failing check. Leave Minor items unless the fix is one line.",
@@ -795,7 +795,6 @@ const REVIEW_TOOLS = [
   "Bash(gh pr view:*)",
   "Bash(gh pr diff:*)",
   "Bash(gh issue view:*)",
-  "Bash(gh api repos/:*)",
   "Bash(git diff:*)",
   "Bash(git log:*)",
   "Bash(git show:*)",
