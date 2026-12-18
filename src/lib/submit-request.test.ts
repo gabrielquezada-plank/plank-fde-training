@@ -72,7 +72,7 @@ describe("submitRequest", () => {
     });
   });
 
-  it("does not blame the connection when a 2xx answer is not a request", async () => {
+  it("reports an unconfirmed outcome when a 2xx answer is not a request", async () => {
     const malformed = vi.fn<typeof fetch>(async () =>
       Response.json({ id: 1 }, { status: 201 }),
     );
@@ -80,7 +80,7 @@ describe("submitRequest", () => {
     expect(await submitRequest(form, malformed)).toEqual({
       status: "error",
       message:
-        "The request was filed, but WorkBot could not read the server's answer.",
+        "WorkBot could not confirm the request was filed. Check the requests list before resubmitting.",
       errors: {},
     });
   });

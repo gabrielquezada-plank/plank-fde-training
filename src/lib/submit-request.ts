@@ -53,14 +53,15 @@ export async function submitRequest(
     };
   }
 
-  // The request reached the server, so a bad answer is the server's
-  // fault, not the connection's.
+  // The request reached the server, but a 2xx with an unexpected body (for
+  // example a proxy or login page) does not prove it was stored, so the
+  // outcome is unconfirmed and the user should check before resubmitting.
   const filed = PostResponse.safeParse(await response.json().catch(() => null));
   if (!filed.success) {
     return {
       status: "error",
       message:
-        "The request was filed, but WorkBot could not read the server's answer.",
+        "WorkBot could not confirm the request was filed. Check the requests list before resubmitting.",
       errors: {},
     };
   }
