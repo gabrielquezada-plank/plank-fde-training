@@ -8,6 +8,8 @@
 // reverts until it passes.
 // node scripts/fleet.mjs run: dispatch, merge and status every 2 minutes
 // until every task is merged or left for a person, then a report.
+// node scripts/fleet.mjs report: once the fleet has run, merges per hour,
+// reverts, and the median and p90 of the time from brief to merge.
 //
 // A task is a "## F-NN <title>" section with the 5 fields of the Task issue
 // form. Its Constraints open with "- Changes only `a` and `b`.", the files it
@@ -588,6 +590,49 @@ export function report(rows, totals) {
   ].join("\n");
 }
 
+/**
+ * The fleet's numbers once it has run. A task counts once, at its last
+ * merged pull request (a reverted task merges twice). Brief to merge runs
+ * from the issue's creation; percentiles are nearest-rank: the smallest
+ * value with at least p% of the values at or below it.
+ */
+export function numbers({ issues, prs, reverts }) {
+  const created = new Map(
+    issues.map((issue) => [issue.number, Date.parse(issue.createdAt)]),
+  );
+  const merged = new Map();
+  for (const pr of prs) {
+    const issue = issueOfBranch(pr.headRefName);
+    if (!pr.mergedAt || !created.has(issue)) continue;
+    const at = Date.parse(pr.mergedAt);
+    if (!(merged.get(issue) >= at)) merged.set(issue, at);
+  }
+  const times = [...merged.values()].sort((a, b) => a - b);
+  const hours = (times.at(-1) - times[0]) / 3_600_000;
+  const minutes = [...merged]
+    .map(([issue, at]) => (at - created.get(issue)) / 60_000)
+    .sort((a, b) => a - b);
+  const rank = (p) =>
+    minutes[Math.max(0, Math.ceil((p / 100) * minutes.length) - 1)];
+  return {
+    merged: merged.size,
+    hours,
+    perHour: hours > 0 ? merged.size / hours : merged.size,
+    reverts,
+    median: rank(50),
+    p90: rank(90),
+  };
+}
+
+export function numbersReport(n) {
+  const round = (x) => Math.round(x * 10) / 10;
+  return [
+    `${n.merged} tasks merged in ${round(n.hours)} hours, ${round(n.perHour)} an hour.`,
+    `${n.reverts} reverted.`,
+    `Brief to merge: median ${Math.round(n.median)} minutes, p90 ${Math.round(n.p90)} minutes.`,
+  ].join("\n");
+}
+
 // ---- the real world: gh, git, worktrees and claude ----------------------
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -1143,6 +1188,7 @@ const USAGE = [
   "Usage: node scripts/fleet.mjs file <path> [--dry-run]",
   "       node scripts/fleet.mjs dispatch --local <n> --cloud <n> [--once]",
   "       node scripts/fleet.mjs status",
+  "       node scripts/fleet.mjs report",
   "       node scripts/fleet.mjs merge --batch <n> [--no-eval]",
   "       node scripts/fleet.mjs run [--local <n>] [--cloud <n>] [--batch <n>] [--no-eval]",
 ].join("\n");
@@ -1211,6 +1257,40 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     } else if (command === "status") {
       if (rest.length > 0) throw new Error(USAGE);
       printBoard(board(snapshot()));
+    } else if (command === "report") {
+      if (rest.length > 0) throw new Error(USAGE);
+      const list = (args) => JSON.parse(runGh(args));
+      run("git", ["fetch", "-q", "origin", BASE]);
+      const subjects = run("git", ["log", "--format=%s", `origin/${BASE}`]);
+      const n = numbers({
+        issues: list([
+          "issue",
+          "list",
+          "--label",
+          LABEL,
+          "--state",
+          "all",
+          "--limit",
+          "500",
+          "--json",
+          "number,createdAt",
+        ]),
+        prs: list([
+          "pr",
+          "list",
+          "--base",
+          BASE,
+          "--state",
+          "merged",
+          "--limit",
+          "500",
+          "--json",
+          "number,headRefName,mergedAt",
+        ]),
+        reverts: subjects.split("\n").filter((s) => s.startsWith('Revert "'))
+          .length,
+      });
+      console.log(numbersReport(n));
     } else {
       throw new Error(USAGE);
     }

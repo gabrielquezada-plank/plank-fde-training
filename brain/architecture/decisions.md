@@ -141,3 +141,19 @@ written criteria, answered with tools and scored by a model.
 - **Cost:** 3 config files to keep in step, which a test checks.
 - **To reverse:** delete `.codex/`, `opencode.jsonc`, `.opencode/` and `.agents/`.
 - **Date:** 2026-12-17. [`scripts/agent-config.test.ts`](../../scripts/agent-config.test.ts)
+
+## D14
+
+**The fleet merges through its own queue into `day-22`, not GitHub's merge queue.**
+`scripts/fleet.mjs` reviews each fleet pull request with 4 reviewers, squash-merges the
+approved ones into `day-22`, and checks the branch after each batch; `day-22` reaches `main`
+through one pull request a person merges.
+
+- **Why:** GitHub's merge queue needs a repository an organization owns, and this one is
+  personal. A separate branch keeps 50 automatic merges away from `main`.
+- **Cost:** the queue is code we keep, and GitHub doesn't close issues on merges into a
+  branch that isn't the default, so the queue closes them itself.
+- **To reverse:** move the repository to an organization and turn on its merge queue, with
+  the 4 reviewers as required checks.
+- **Date:** 2026-12-18. [`scripts/fleet.mjs`](../../scripts/fleet.mjs),
+  [`docs/fleet.md`](../../docs/fleet.md)

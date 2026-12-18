@@ -100,3 +100,11 @@ the full checks and a 5-question quiz of the assistant on the shared branch. If
 that fails, it undoes the last merge until it passes, and reopens the card with
 the failing lines. A pull request the reviewers turn down gets one more agent
 session to fix it; turned down twice, it waits for a person.
+
+**What the numbers say (a report card after the big day).** Once all 50 jobs
+were merged, one command prints how the day went: how many merged an hour, how
+many were undone, and how long a job waited from its card to its merge. A short
+write-up sits beside it with the real numbers (50 of 50 merged, 1 undone by
+mistake, about an hour of a person's time) and, more usefully, which kinds of
+job card went smoothly and which got stuck. It ends with 6 rules for writing the
+next 50 cards, each learned from a card that went wrong.

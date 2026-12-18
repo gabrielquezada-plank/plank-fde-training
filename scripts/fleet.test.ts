@@ -18,6 +18,8 @@ import {
   pick,
   plan,
   problems,
+  numbers,
+  numbersReport,
   report,
   round,
   settle,
@@ -706,6 +708,51 @@ describe("report", () => {
         "Fleet report: 1 merged, 1 person.",
         "1 merged by the queue, 0 reverted, 1 sent back for a fix, 1 left for a person.",
         "1 branch checks in 42 minutes.",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("numbers", () => {
+  const issues = [1, 2, 3, 4].map((number) => ({
+    number,
+    createdAt: "2026-12-18T10:00:00Z",
+  }));
+  const merged = (n: number, issue: number, at: string) => ({
+    number: n,
+    headRefName: `fleet/${issue}`,
+    mergedAt: `2026-12-18T${at}:00Z`,
+  });
+
+  it("counts a task once, at its last merge, and gives nearest-rank percentiles", () => {
+    const n = numbers({
+      issues,
+      prs: [
+        merged(11, 1, "11:00"),
+        merged(12, 2, "11:30"),
+        // Task 3 merged, was reverted, and merged again later.
+        merged(13, 3, "11:10"),
+        merged(23, 3, "12:00"),
+        merged(14, 4, "13:00"),
+        // Not a fleet branch, and an issue that isn't a fleet task.
+        { number: 99, headRefName: "main", mergedAt: "2026-12-18T12:30:00Z" },
+        merged(98, 7, "12:30"),
+      ],
+      reverts: 1,
+    });
+    expect(n).toEqual({
+      merged: 4,
+      hours: 2,
+      perHour: 2,
+      reverts: 1,
+      median: 90,
+      p90: 180,
+    });
+    expect(numbersReport(n)).toBe(
+      [
+        "4 tasks merged in 2 hours, 2 an hour.",
+        "1 reverted.",
+        "Brief to merge: median 90 minutes, p90 180 minutes.",
       ].join("\n"),
     );
   });
