@@ -512,6 +512,25 @@ export async function mergeRound(io, { batch }) {
       startedAt: new Date(io.now()).toISOString(),
       attempts: 1,
     });
+  // A fix session that ended without pushing leaves its head as reviewed:
+  // nothing would ever pick it again, so it goes to a person.
+  for (const pr of prs) {
+    const entry = state[String(issueOfBranch(pr.headRefName))];
+    if (
+      entry?.fixPid !== undefined &&
+      !io.isAlive(entry.fixPid) &&
+      entry.reviewedSha === pr.headRefOid &&
+      !pr.labels?.some((label) => label.name === PERSON_LABEL)
+    ) {
+      delete entry.fixPid;
+      pr.labels = [...(pr.labels ?? []), { name: PERSON_LABEL }];
+      await io.label(pr);
+      io.log(
+        `#${pr.number}: its fix session ended without a push: left for a person`,
+      );
+      io.save(state);
+    }
+  }
   const { ready, failing } = pick(prs, state, batch);
   for (const { pr, issue } of failing) {
     const entry = entryOf(issue);
@@ -886,7 +905,7 @@ function checker({ evalCases }) {
     let log = "";
     for (const [cmd, args] of steps) {
       const result = spawnSync(cmd, args, { cwd: CHECK_DIR, encoding: "utf8" });
-      log += `$ ${cmd} ${args.join(" ")}\n${result.stdout}${result.stderr}\n`;
+      log += `$ ${cmd} ${args.join(" ")}\n${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `${result.error}\n` : ""}\n`;
       writeFileSync(path, log);
       const mean = Number(
         /Overall mean for [^:]+: ([\d.]+)/.exec(result.stdout)?.[1],
@@ -909,9 +928,17 @@ function checker({ evalCases }) {
 }
 
 function revert({ pr, sha }) {
-  checkout();
-  run("git", ["revert", "--no-edit", sha], { cwd: CHECK_DIR });
-  run("git", ["push", "-q", "origin", `HEAD:${BASE}`], { cwd: CHECK_DIR });
+  // If BASE moved between the fetch and the push, start again from it.
+  for (let attempt = 1; ; attempt += 1) {
+    checkout();
+    run("git", ["revert", "--no-edit", sha], { cwd: CHECK_DIR });
+    try {
+      run("git", ["push", "-q", "origin", `HEAD:${BASE}`], { cwd: CHECK_DIR });
+      break;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
   runGh([
     "pr",
     "comment",
@@ -986,6 +1013,7 @@ function queueIo({ evalCases, log }) {
       state: readState(),
     }),
     now: () => Date.now(),
+    isAlive,
     review,
     comment,
     merge,

@@ -562,6 +562,7 @@ describe("mergeRound", () => {
       io: {
         queueSnapshot: () => ({ prs, state: structuredClone(state) }),
         now: () => NOW,
+        isAlive: alive,
         review: vi.fn(async (pr: { number: number }) => reviews[pr.number]),
         comment: vi.fn(),
         merge: vi.fn(async (pr: { number: number }) => `m${pr.number}`),
@@ -616,6 +617,43 @@ describe("mergeRound", () => {
     expect(io.label.mock.calls.map(([pr]) => pr.number)).toEqual([201]);
     expect(io.merge).not.toHaveBeenCalled();
     expect(io.check).not.toHaveBeenCalled();
+  });
+
+  it("leaves a PR for a person when its fix session ended without a push", async () => {
+    const { io } = queue(
+      {},
+      {
+        "1": {
+          lane: "local",
+          startedAt: minutesAgo(9),
+          attempts: 1,
+          fixes: 1,
+          fixPid: 5000,
+          reviewedSha: "sha201",
+        },
+        "2": {
+          lane: "local",
+          startedAt: minutesAgo(9),
+          attempts: 1,
+          reviewedSha: "sha202",
+        },
+        "3": {
+          lane: "local",
+          startedAt: minutesAgo(9),
+          attempts: 1,
+          reviewedSha: "sha203",
+        },
+        "4": {
+          lane: "local",
+          startedAt: minutesAgo(9),
+          attempts: 1,
+          reviewedSha: "sha204",
+        },
+      },
+    );
+    await mergeRound(io, { batch: 6 });
+    expect(io.label.mock.calls.map(([pr]) => pr.number)).toEqual([201]);
+    expect(io.review).not.toHaveBeenCalled();
   });
 
   it("marks what the check reverted", async () => {
