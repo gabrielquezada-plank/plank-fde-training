@@ -1,18 +1,20 @@
 ---
 name: pr-review
-description: Review a pull request or the current branch with the bug-hunter, performance-reviewer and security-reviewer agents, and merge their findings into one review with a verdict. Use when the user runs /pr-review [number] or asks for a review of a pull request or branch.
-argument-hint: "[pull request number]"
+description: Review a pull request or the current branch with the bug-hunter, performance-reviewer, security-reviewer and brief-reviewer agents, and merge their findings into one review with a verdict. Use when the user runs /pr-review [number] [model] or asks for a review of a pull request or branch.
+argument-hint: "[pull request number] [haiku|sonnet]"
 ---
 
 # PR review
 
-Argument: `$ARGUMENTS` (empty means no pull request number was given).
+Arguments: `$ARGUMENTS` (empty means no pull request number was given).
 
 ## 1. Pick the diff command
 
-The argument must be empty or digits only. If it is anything else, stop and
-ask for a pull request number: it goes into a shell command that three agents
-run.
+The arguments are an optional pull request number (digits only), then an
+optional model, `haiku` or `sonnet`. If they are anything else, stop and ask
+for a pull request number: it goes into a shell command that the reviewers
+run. A model, when given, is passed as `model` on every reviewer's Agent call,
+overriding the agents' own; the fleet's queue runs `/pr-review <n> haiku`.
 
 - With a pull request number `<n>`: `gh pr diff <n> --exclude pnpm-lock.yaml`
 - Without one: `git diff main...HEAD -- . ':!pnpm-lock.yaml'`
@@ -30,7 +32,7 @@ If additions plus deletions exceed 1000 lines, say so and stop: that is more
 than one pull request's worth, and a review costs about three passes over the
 diff. If the range is empty, say there is nothing to review and stop.
 
-## 2. Run the three reviewers
+## 2. Run the reviewers
 
 Start `bug-hunter`, `performance-reviewer` and `security-reviewer` in parallel,
 in one message. Give each the same prompt:
@@ -39,12 +41,16 @@ in one message. Give each the same prompt:
 > may be from another branch, so trust the diff for what changed, and read
 > files only for context.
 
+With a pull request number, start `brief-reviewer` in the same message, with:
+
+> Review pull request #<n> against the issue it closes.
+
 Pass nothing else: no summary of the change and no opinion of your own, so
 each reviewer judges the code fresh.
 
 ## 3. Write one review
 
-Merge what the three reviewers reported, and nothing else. Do not add findings
+Merge what the reviewers reported, and nothing else. Do not add findings
 of your own, and do not drop one because you disagree; every item must trace
 back to a reviewer.
 
@@ -56,9 +62,15 @@ back to a reviewer.
 - Write each finding as one bullet: `file:line`, the problem, the one-line fix,
   and the reviewer in brackets, such as `[security]`.
 
+When the brief reviewer ran, add a **Brief** section after the findings: its
+criteria, one line each with their status, and any item it left for a person.
+
 Report findings only. If no reviewer found anything, say so in one sentence.
 
 End with one line:
 
 - `Verdict: approve` when there is nothing Critical or Important, or
 - `Verdict: request changes` otherwise.
+
+That line is the review's last, exactly as written, with nothing after it:
+the fleet's queue reads it.
