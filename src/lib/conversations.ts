@@ -16,16 +16,15 @@ export type Conversation = {
 const KEY = "workbot.conversations";
 const TITLE_LENGTH = 60;
 
-const Stored = z.array(
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    messages: z.array(
-      z.custom<UIMessage>((m) => typeof m === "object" && m !== null),
-    ),
-    updatedAt: z.number(),
-  }),
-);
+/** One stored conversation. Entries are checked one by one, so a bad one drops alone. */
+const Stored = z.object({
+  id: z.string(),
+  title: z.string(),
+  messages: z.array(
+    z.custom<UIMessage>((m) => typeof m === "object" && m !== null),
+  ),
+  updatedAt: z.number(),
+});
 
 const NONE: Conversation[] = [];
 const listeners = new Set<() => void>();
@@ -53,8 +52,13 @@ export function getConversations(): Conversation[] {
   if (raw === cache.raw) return cache.list;
   let list = NONE;
   try {
-    const parsed = Stored.safeParse(raw === null ? [] : JSON.parse(raw));
-    if (parsed.success) list = parsed.data;
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      list = parsed.flatMap((entry) => {
+        const result = Stored.safeParse(entry);
+        return result.success ? [result.data] : [];
+      });
+    }
   } catch {
     // Unreadable data reads as no conversations.
   }
