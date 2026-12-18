@@ -9,6 +9,13 @@ import { STATUSES } from "@/lib/request-model";
 // Record what each button's action is called with instead of changing data.
 vi.mock("@/lib/request-actions", () => ({ setStatus: vi.fn() }));
 
+// Let a test say whether the form is pending; useFormStatus has no form to read here.
+const form = vi.hoisted(() => ({ pending: false }));
+vi.mock("react-dom", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-dom")>()),
+  useFormStatus: () => ({ pending: form.pending }),
+}));
+
 const id = "6f1c2b8e-3a4d-4e5f-9a6b-7c8d9e0f1a2b";
 
 type ButtonProps = { formAction: (data: FormData) => unknown };
@@ -50,5 +57,22 @@ describe("StatusButtons", () => {
     );
     expect(labels).toEqual(["In Progress", "Done"]);
     expect(html.match(/<form/g)).toHaveLength(1);
+  });
+
+  it("disables every button and shows Moving… while the form is pending", () => {
+    form.pending = true;
+    try {
+      const html = renderToStaticMarkup(
+        <StatusButtons id={id} status="open" />,
+      );
+      const tags = html.match(/<button[^>]*>/g) ?? [];
+      expect(tags).toHaveLength(2);
+      for (const tag of tags) {
+        expect(tag).toContain('disabled=""');
+      }
+      expect(html.match(/Moving…/g)).toHaveLength(2);
+    } finally {
+      form.pending = false;
+    }
   });
 });
