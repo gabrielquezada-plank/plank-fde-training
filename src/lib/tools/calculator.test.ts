@@ -31,7 +31,30 @@ describe("calculate", () => {
     ["1 / 0", /not a finite number/],
     ["0 / 0", /not a finite number/],
     ["10 ^ 400", /not a finite number/],
+    ["5 % 0", /not a finite number/],
   ])("refuses %j", (expression, error) => {
     expect(() => calculate(expression)).toThrow(error);
+  });
+
+  it("accepts an expression of exactly 1,000 characters", () => {
+    expect(calculate("1+".repeat(499) + "11")).toBe(510);
+  });
+
+  it("refuses an expression over 1,000 characters", () => {
+    expect(() => calculate("1+".repeat(600) + "1")).toThrow(
+      "The expression is too long.",
+    );
+  });
+
+  it("accepts 100 levels of parentheses or unary signs", () => {
+    expect(calculate("(".repeat(100) + "1" + ")".repeat(100))).toBe(1);
+    expect(calculate("-".repeat(100) + "1")).toBe(1);
+  });
+
+  it("refuses more than 100 levels, never with a RangeError", () => {
+    expect(() => calculate("(".repeat(101) + "1" + ")".repeat(101))).toThrow(
+      /nested too deeply/,
+    );
+    expect(() => calculate("-".repeat(101) + "1")).toThrow(/nested too deeply/);
   });
 });
