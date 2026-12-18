@@ -26,13 +26,13 @@ const cliScripts = Object.entries(pkg.scripts)
 const PNPM_COMMANDS = new Set(["install", "add", "exec", "dlx", "run"]);
 
 describe("README terminal tools", () => {
-  it("has a row, marked paid or free, for every CLI script", () => {
+  it("has a row, marked paid, free or mixed, for every CLI script", () => {
     const missing = cliScripts.filter(
       (name) =>
         !readmeLines.some(
           (line) =>
             line.startsWith(`| \`pnpm ${name}\``) &&
-            /\| (paid|free) \|$/.test(line),
+            /\| (paid|free|mixed) +\|$/.test(line),
         ),
     );
     expect(missing).toEqual([]);
