@@ -86,22 +86,32 @@ describe("POST /api/intake", () => {
   });
 
   it.each([
-    ["no message", {}, ["message"]],
-    ["a message under 10 characters", { message: "  printer " }, ["message"]],
+    ["no message", {}, ["message"], expect.any(String)],
+    [
+      "a message under 10 characters",
+      { message: "  printer " },
+      ["message"],
+      "A message needs at least 10 characters.",
+    ],
     [
       "a message over the limit",
       { message: "x".repeat(MAX_MESSAGE_LENGTH + 1) },
       ["message"],
+      "A message can be at most 10,000 characters.",
     ],
-  ])("answers 400 for %s, before any model call", async (_, body, path) => {
-    const response = await post(body);
+  ])(
+    "answers 400 for %s, before any model call",
+    async (_, body, path, message) => {
+      const response = await post(body);
 
-    expect(response.status).toBe(400);
-    const { issues } = BadRequest.parse(await response.json());
-    expect(issues[0].path).toEqual(path);
-    expect(await listRequests()).toEqual([]);
-    expect(track).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      const { issues } = BadRequest.parse(await response.json());
+      expect(issues[0].path).toEqual(path);
+      expect(issues[0].message).toEqual(message);
+      expect(await listRequests()).toEqual([]);
+      expect(track).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers 400 for a body that isn't JSON", async () => {
     const response = await post("{not json");
@@ -111,12 +121,15 @@ describe("POST /api/intake", () => {
     );
   });
 
-  it("answers 502 and stores nothing when the triage is invalid", async () => {
+  it("logs the failure and answers 502 and stores nothing when the triage is invalid", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     model.current = triageModel({ title: "x", body: "y", team: "design" });
     const response = await post({ message: EMAIL });
 
     expect(response.status).toBe(502);
     TriageFailed.parse(await response.json());
+    expect(logged).toHaveBeenCalledWith("POST /api/intake:", expect.any(Error));
+    logged.mockRestore();
     expect(await listRequests()).toEqual([]);
     expect(track).not.toHaveBeenCalled();
   });

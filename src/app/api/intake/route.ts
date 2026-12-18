@@ -49,7 +49,8 @@ export async function POST(request: Request) {
     created = await withTrace({ tenant: "api", name: "intake" }, () =>
       intake(body.data.message, chatModel("small")),
     );
-  } catch {
+  } catch (error) {
+    console.error("POST /api/intake:", error);
     return Response.json(
       {
         error:
