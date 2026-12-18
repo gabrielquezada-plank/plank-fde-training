@@ -27,7 +27,7 @@ import type { Tool } from "@/lib/tool";
 export const KNOWLEDGE_SERVER = "knowledge";
 
 /** Wraps a WorkBot tool for the SDK. A tool that throws answers as an error. */
-function toSdkTool(t: Tool) {
+export function toSdkTool(t: Tool) {
   return sdkTool(t.name, t.description, t.input.shape, async (input) => {
     try {
       return { content: [{ type: "text", text: await t.run(input) }] };
