@@ -143,7 +143,9 @@ export function RequestTable({
               </TableCell>
               {sort && (
                 <TableCell className="text-muted-foreground">
-                  {dateFormat.format(new Date(request.createdAt))}
+                  <time dateTime={request.createdAt}>
+                    {dateFormat.format(new Date(request.createdAt))}
+                  </time>
                 </TableCell>
               )}
               {actions && (
