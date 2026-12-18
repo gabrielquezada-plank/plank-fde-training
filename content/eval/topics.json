@@ -1,0 +1,31 @@
+[
+  {
+    "id": "refunds",
+    "question": "What can a support agent refund without escalating, and how long does a customer wait for the money?",
+    "sources": ["policies/customer-refunds", "faq/refund-timing"]
+  },
+  {
+    "id": "returns",
+    "question": "How does a customer return an item, who pays for return shipping, and what does the warehouse do when it arrives?",
+    "sources": ["faq/returns", "manuals/processing-a-return"]
+  },
+  {
+    "id": "delivery",
+    "question": "How long does delivery take, and how are delivery appointments for large items booked?",
+    "sources": ["faq/delivery-times", "faq/delivery-appointments"]
+  },
+  {
+    "id": "vendors",
+    "question": "What does it take to onboard a new vendor, and who must approve a purchase from them?",
+    "sources": [
+      "policies/vendor-onboarding",
+      "manuals/onboarding-a-new-supplier",
+      "policies/purchasing-approvals"
+    ]
+  },
+  {
+    "id": "damaged-orders",
+    "question": "When an order arrives damaged, what does the customer do, and how does the team file a carrier claim?",
+    "sources": ["faq/damaged-item", "manuals/filing-a-carrier-claim"]
+  }
+]

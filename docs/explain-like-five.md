@@ -108,3 +108,14 @@ write-up sits beside it with the real numbers (50 of 50 merged, 1 undone by
 mistake, about an hour of a person's time) and, more usefully, which kinds of
 job card went smoothly and which got stuck. It ends with 6 rules for writing the
 next 50 cards, each learned from a card that went wrong.
+
+## Trying agent frameworks
+
+**One tool set (the same toolbox for three workers).** Before comparing three
+ready-made agent frameworks, WorkBot gets one research desk that all of them
+will share: 4 tools to search, read a document or page, save a fact with its
+source, and write the report. Without a web search key, the search looks in
+the company's own documents, and each result comes with an address the reader
+tool opens. Every fact and the final report land in a small notebook that the
+run keeps, and 5 practice questions, each answerable from the documents, are
+ready for the comparison. The frameworks themselves come next.
