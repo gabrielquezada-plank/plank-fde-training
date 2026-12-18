@@ -335,6 +335,9 @@ function dollars(
 
 export type DocumentState = { error?: string };
 
+const UNREADABLE =
+  "WorkBot couldn't read that document. Try again, or fill in the form.";
+
 /**
  * The new-request page's "File it from a document": the file arrives in
  * FormData under "document", is checked before a byte is read, and is
@@ -355,15 +358,23 @@ export async function submitDocument(
     return { error: "Documents can be at most 10 MB." };
   }
   // The name and type are the browser's claim; the bytes must back them up.
-  // Checked before the rate limit, so a refused file costs no hit.
-  const data = new Uint8Array(await file.arrayBuffer());
-  if (!looksLike(data, file.type as MediaType)) {
+  // Only the first bytes are read, before the rate limit, so a refused file
+  // costs no hit and no full read.
+  let head: Uint8Array;
+  try {
+    head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  } catch (error) {
+    console.error("submitDocument:", error);
+    return { error: UNREADABLE };
+  }
+  if (!looksLike(head, file.type as MediaType)) {
     return { error: `${file.name} isn't the file its name says it is.` };
   }
   if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
 
   let id: string;
   try {
+    const data = new Uint8Array(await file.arrayBuffer());
     const model = chatModel("small");
     const { request, usage } = await asVisitor("document", () =>
       ingest(
@@ -382,10 +393,7 @@ export async function submitDocument(
     });
   } catch (error) {
     console.error("submitDocument:", error);
-    return {
-      error:
-        "WorkBot couldn't read that document. Try again, or fill in the form.",
-    };
+    return { error: UNREADABLE };
   }
   // Outside the try: redirect() throws to navigate.
   redirect(`/requests/${id}`);

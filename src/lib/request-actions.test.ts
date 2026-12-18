@@ -175,6 +175,24 @@ describe("submitDocument", () => {
       { n: 0 },
     ]);
   });
+
+  it("answers a file that can't be read with an error, not a crash", async () => {
+    const broken = new File([new Uint8Array(16)], "scan.png", {
+      type: "image/png",
+    });
+    vi.spyOn(broken, "slice").mockImplementation(() => {
+      throw new Error("read failed");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const data = new FormData();
+    data.set("document", broken);
+    expect(await submitDocument({}, data)).toEqual({
+      error:
+        "WorkBot couldn't read that document. Try again, or fill in the form.",
+    });
+    expect(ingest).not.toHaveBeenCalled();
+  });
 });
 
 describe("investigateRequest", () => {
