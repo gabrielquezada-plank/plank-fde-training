@@ -1,9 +1,10 @@
+import { APICallError, type LanguageModelV4 } from "@ai-sdk/provider";
 import { generateText, simulateReadableStream, streamText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { chatModel, toChatTools } from "@/lib/chat";
+import { chatModel, forgetChatModels, toChatTools } from "@/lib/chat";
 import { tool } from "@/lib/tool";
 
 // The provider's models by id, read by the mocked createAnthropic.
@@ -33,13 +34,38 @@ const spies: Record<
   { generate: ReturnType<typeof vi.fn>; stream: ReturnType<typeof vi.fn> }
 > = {};
 
+/** A retryable API error, as the provider throws on an outage (503). */
+function outage(): APICallError {
+  return new APICallError({
+    message: "main down",
+    url: "https://api.anthropic.com/v1/messages",
+    requestBodyValues: {},
+    statusCode: 503,
+    isRetryable: true,
+  });
+}
+
+/** A non-retryable API error, as the provider throws on a bad request (400). */
+function badRequest(): APICallError {
+  return new APICallError({
+    message: "bad request",
+    url: "https://api.anthropic.com/v1/messages",
+    requestBodyValues: {},
+    statusCode: 400,
+    isRetryable: false,
+  });
+}
+
 /**
  * A model with the given id that answers "ok" to generate and to stream, or,
- * when down, throws before any output.
+ * when given an error, throws it before any output.
  */
-function model(id: string, { down = false } = {}): MockLanguageModelV4 {
+function model(
+  id: string,
+  { fail }: { fail?: () => Error } = {},
+): MockLanguageModelV4 {
   const generate = vi.fn(async () => {
-    if (down) throw new Error("main down");
+    if (fail) throw fail();
     return {
       content: [{ type: "text" as const, text: "ok" }],
       finishReason: finish,
@@ -48,7 +74,7 @@ function model(id: string, { down = false } = {}): MockLanguageModelV4 {
     };
   });
   const stream = vi.fn(async () => {
-    if (down) throw new Error("main down");
+    if (fail) throw fail();
     return {
       stream: simulateReadableStream({
         chunks: [
@@ -69,6 +95,7 @@ function model(id: string, { down = false } = {}): MockLanguageModelV4 {
 }
 
 beforeEach(() => {
+  forgetChatModels();
   for (const key of Object.keys(models)) delete models[key];
   for (const key of Object.keys(spies)) delete spies[key];
   models[MAIN] = model(MAIN);
@@ -77,30 +104,71 @@ beforeEach(() => {
 
 describe("chatModel fallback", () => {
   it("answers with the small model when the main doGenerate throws", async () => {
-    models[MAIN] = model(MAIN, { down: true });
+    models[MAIN] = model(MAIN, { fail: outage });
 
     const result = await generateText({ model: chatModel(MAIN), prompt: "hi" });
 
     expect(result.text).toBe("ok");
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
     expect(spies[SMALL].generate.mock.calls).toHaveLength(1);
   });
 
   it("streams from the small model when the main doStream throws before it returns", async () => {
-    models[MAIN] = model(MAIN, { down: true });
+    models[MAIN] = model(MAIN, { fail: outage });
 
     const result = streamText({ model: chatModel(MAIN), prompt: "hi" });
 
     expect(await result.text).toBe("ok");
+    expect(spies[MAIN].stream.mock.calls).toHaveLength(1);
     expect(spies[SMALL].stream.mock.calls).toHaveLength(1);
+  });
+
+  it("does not fall back on a non-retryable error such as a bad request", async () => {
+    models[MAIN] = model(MAIN, { fail: badRequest });
+
+    await expect(
+      generateText({ model: chatModel(MAIN), prompt: "hi" }),
+    ).rejects.toThrow("bad request");
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
+    expect(spies[SMALL].generate.mock.calls).toEqual([]);
+  });
+
+  it("does not fall back once the caller has aborted", async () => {
+    models[MAIN] = model(MAIN, { fail: outage });
+    const controller = new AbortController();
+    controller.abort();
+    const main = chatModel(MAIN) as LanguageModelV4;
+
+    await expect(
+      main.doGenerate({
+        prompt: [],
+        abortSignal: controller.signal,
+      } as Parameters<LanguageModelV4["doGenerate"]>[0]),
+    ).rejects.toThrow("main down");
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
+    expect(spies[SMALL].generate.mock.calls).toEqual([]);
+  });
+
+  it("skips a main model that just failed, for a while", async () => {
+    models[MAIN] = model(MAIN, { fail: outage });
+    const chat = chatModel(MAIN);
+
+    await generateText({ model: chat, prompt: "hi" });
+    const result = await generateText({ model: chat, prompt: "again" });
+
+    expect(result.text).toBe("ok");
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
+    expect(spies[SMALL].generate.mock.calls).toHaveLength(2);
   });
 
   it.each([["small"], [SMALL]])(
     "has no fallback for %s: a rejecting call rejects once, with its own error",
     async (id) => {
-      models[SMALL] = model(SMALL, { down: true });
+      models[SMALL] = model(SMALL, { fail: outage });
 
+      // maxRetries: 0 so the SDK's own retries don't count as extra calls.
       await expect(
-        generateText({ model: chatModel(id), prompt: "hi" }),
+        generateText({ model: chatModel(id), prompt: "hi", maxRetries: 0 }),
       ).rejects.toThrow("main down");
       expect(spies[SMALL].generate.mock.calls).toHaveLength(1);
     },
@@ -110,6 +178,7 @@ describe("chatModel fallback", () => {
     const result = await generateText({ model: chatModel(MAIN), prompt: "hi" });
 
     expect(result.text).toBe("ok");
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
     expect(spies[SMALL].generate.mock.calls).toEqual([]);
   });
 });
