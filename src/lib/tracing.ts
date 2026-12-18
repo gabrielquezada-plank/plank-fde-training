@@ -174,25 +174,75 @@ const tracing: LanguageModelV4Middleware = {
     }
     let usage: LanguageModelV4Usage | undefined;
     let failure: unknown;
-    const watch = new TransformStream<
-      LanguageModelV4StreamPart,
-      LanguageModelV4StreamPart
-    >({
-      transform(part, controller) {
-        if (part.type === "finish") usage = part.usage;
+    // The call completed once its finish part arrived, even if the reader
+    // cancels after that.
+    let finished = false;
+    // Recorded once, however the stream ends: finished, errored upstream
+    // (with or without an error part), or cancelled by its reader.
+    let recorded = false;
+    // Set when the caller cancels. Cancelling the upstream reader resolves a
+    // pending read with done, so the pull sees the end before cancel() can
+    // record; the pull leaves the record to cancel().
+    let cancelled = false;
+    // An error part or upstream error is a failure; a cancel is one only
+    // when the finish part never arrived.
+    const outcome = () =>
+      failure ??
+      (cancelled && !finished ? new Error("stream cancelled") : undefined);
+    const record = (error?: unknown) => {
+      if (recorded) return Promise.resolve();
+      recorded = true;
+      return recordTrace(
+        recordOf(context, model.modelId, started, usage, error),
+      );
+    };
+    const reader = result.stream.getReader();
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      async pull(controller) {
+        let next: ReadableStreamReadResult<LanguageModelV4StreamPart>;
+        try {
+          next = await reader.read();
+        } catch (error) {
+          // The provider's stream errored midway. Pass the error on. An
+          // error with no reason is still a failure, not a success.
+          await record(failure ?? error ?? new Error("stream error"));
+          controller.error(error);
+          return;
+        }
+        if (next.done) {
+          // A cancelled stream is already closed, and cancel() records it
+          // once the upstream has settled.
+          if (cancelled) return;
+          await record(outcome());
+          controller.close();
+          return;
+        }
+        const part = next.value;
+        if (part.type === "finish") {
+          usage = part.usage;
+          finished = true;
+        }
         // A stream can also fail midway, with an error part.
         if (part.type === "error" && failure === undefined) {
           failure = part.error ?? "stream error";
         }
         controller.enqueue(part);
       },
-      async flush() {
-        await recordTrace(
-          recordOf(context, model.modelId, started, usage, failure),
-        );
+      async cancel(reason) {
+        cancelled = true;
+        // Stop the upstream first: the trace insert is a database round trip
+        // the provider should not wait for.
+        try {
+          await reader.cancel(reason);
+        } catch (error) {
+          // The upstream failed to cancel: that error is the call's outcome.
+          await record(failure ?? error ?? new Error("stream error"));
+          throw error;
+        }
+        await record(outcome());
       },
     });
-    return { ...result, stream: result.stream.pipeThrough(watch) };
+    return { ...result, stream };
   },
 };
 
