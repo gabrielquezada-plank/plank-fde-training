@@ -284,9 +284,12 @@ describe("the documents table", () => {
 });
 
 describe("submitDocument", () => {
+  // A PDF starts with %PDF-, or submitDocument refuses it as mislabeled.
   const form = (type: string, bytes = 8, name = "acme.pdf") => {
+    const content = new Uint8Array(bytes);
+    content.set(new TextEncoder().encode("%PDF-").subarray(0, bytes));
     const data = new FormData();
-    data.set("document", new File([new Uint8Array(bytes)], name, { type }));
+    data.set("document", new File([content], name, { type }));
     return data;
   };
 
