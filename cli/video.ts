@@ -3,7 +3,7 @@
 // descriptions are Haiku calls with images on the API key, so it is paid:
 // 1 call per 8 frames, 1 for the timeline and 1 for the answer.
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -27,15 +27,26 @@ const USAGE = 'Usage: pnpm video <file> [--every n] [--ask "<question>"]';
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { every: { type: "string" }, ask: { type: "string" } },
+    options: {
+      every: { type: "string" },
+      ask: { type: "string" },
+      help: { type: "boolean" },
+    },
   });
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
   const [given] = positionals;
   if (!given || positionals.length > 1) throw new Error(USAGE);
   // pnpm runs scripts from the repository; INIT_CWD is where you ran it.
   const file = resolve(process.env.INIT_CWD ?? process.cwd(), given);
   if (!existsSync(file)) throw new Error(`No file at ${given}.`);
+  if (!statSync(file).isFile()) throw new Error(`${given} isn't a file.`);
   const every = values.every === undefined ? EVERY : Number(values.every);
-  if (!(every > 0)) throw new Error("--every must be a number of seconds.");
+  if (!(Number.isFinite(every) && every > 0)) {
+    throw new Error("--every must be a number of seconds.");
+  }
 
   const model = chatModel(MODEL);
   const seconds = await duration(file);
