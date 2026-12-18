@@ -89,3 +89,14 @@ make the change, run the checks, and make one commit that closes the card. A
 second command prints a board with a row per card (waiting, running and for how
 long, in review with its checks, merged or failed) and a count of each. The
 agents' branches don't make website previews, so only the final change gets one.
+
+**Review and merge in batches (an inspector at the end of the line).** When the
+agents' job cards come back as pull requests, a queue checks them before they
+join the shared branch. Every 2 minutes it takes up to 6 that passed their
+tests, and 4 reviewers read each one: for bugs, for slowness, for safety, and
+against the job card's own checklist. Each review is posted on its pull request
+and ends with a plain verdict. The queue merges the approved ones, then runs
+the full checks and a 5-question quiz of the assistant on the shared branch. If
+that fails, it undoes the last merge until it passes, and reopens the card with
+the failing lines. A pull request the reviewers turn down gets one more agent
+session to fix it; turned down twice, it waits for a person.

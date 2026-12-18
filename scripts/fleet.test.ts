@@ -7,14 +7,21 @@ import {
   board,
   briefOf,
   counts,
+  decide,
   file,
   FleetState,
+  fixBriefOf,
   issueOf,
   MAX_ATTEMPTS,
+  mergeRound,
   parseTasks,
+  pick,
   plan,
   problems,
+  report,
   round,
+  settle,
+  verdictOf,
 } from "./fleet.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -403,6 +410,265 @@ describe("round", () => {
     );
     expect(io.openPr.mock.calls[0][2]).toContain(
       "Claude Code cloud, haiku: https://claude.ai/code/session_y",
+    );
+  });
+});
+
+describe("verdictOf", () => {
+  it("reads the verdict only from the last line", () => {
+    expect(verdictOf("Nothing found.\n\nVerdict: approve\n")).toBe("approve");
+    expect(verdictOf("- a bug\nVerdict: request changes")).toBe(
+      "request changes",
+    );
+    expect(verdictOf("Verdict: approve\nBut one more thing.")).toBeUndefined();
+    expect(verdictOf("Verdict: approved")).toBeUndefined();
+    expect(verdictOf("")).toBeUndefined();
+  });
+});
+
+const passing = [{ conclusion: "SUCCESS" }];
+const fleetPr = (
+  number: number,
+  issue: number,
+  extra: Record<string, unknown> = {},
+) => ({
+  number,
+  headRefName: `fleet/${issue}`,
+  headRefOid: `sha${number}`,
+  baseRefName: "day-22",
+  state: "OPEN",
+  statusCheckRollup: passing,
+  labels: [] as { name: string }[],
+  ...extra,
+});
+
+type Picked = { pr: { number: number }; issue: number };
+
+describe("pick", () => {
+  it("picks open fleet PRs into day-22 with passing CI and an unreviewed head, up to the batch", () => {
+    const prs = [
+      fleetPr(203, 3),
+      fleetPr(201, 1),
+      fleetPr(202, 2, { headRefOid: "seen" }),
+      fleetPr(204, 4, { statusCheckRollup: [{ status: "IN_PROGRESS" }] }),
+      fleetPr(205, 5, { statusCheckRollup: [{ conclusion: "FAILURE" }] }),
+      fleetPr(206, 6, { labels: [{ name: "needs-person" }] }),
+      fleetPr(207, 7, { baseRefName: "main" }),
+      fleetPr(208, 8, { headRefName: "someone-else" }),
+      fleetPr(209, 9, { headRefName: "claude/fleet-9" }),
+    ];
+    const state = {
+      "2": {
+        lane: "local",
+        startedAt: minutesAgo(1),
+        attempts: 1,
+        reviewedSha: "seen",
+      },
+    };
+    const { ready, failing } = pick(prs, state, 2);
+    expect(ready.map((r: Picked) => [r.pr.number, r.issue])).toEqual([
+      [201, 1],
+      [203, 3],
+    ]);
+    expect(failing.map((r: Picked) => r.pr.number)).toEqual([205]);
+    expect(pick(prs, state, 6).ready.map((r: Picked) => r.pr.number)).toEqual([
+      201, 203, 209,
+    ]);
+  });
+
+  it("makes a PR ready again when its head moves", () => {
+    const state = {
+      "1": {
+        lane: "local",
+        startedAt: minutesAgo(1),
+        attempts: 1,
+        reviewedSha: "old",
+      },
+    };
+    expect(
+      pick([fleetPr(201, 1, { headRefOid: "new" })], state, 6).ready,
+    ).toHaveLength(1);
+  });
+});
+
+describe("decide", () => {
+  it("merges an approval, fixes a first request for changes, and leaves a second for a person", () => {
+    expect(decide("approve", { fixes: 1 })).toBe("merge");
+    expect(decide("request changes", undefined)).toBe("fix");
+    expect(decide("request changes", { fixes: 1 })).toBe("person");
+    expect(decide(undefined, undefined)).toBe("person");
+  });
+});
+
+describe("fixBriefOf", () => {
+  it("gives the review as the brief, on the PR's own branch", () => {
+    const brief = fixBriefOf({
+      pr: 200,
+      issue: 147,
+      branch: "claude/fleet-147",
+      reason: "- src/a.ts:1 wrong\nVerdict: request changes",
+    });
+    expect(brief).toContain("pull request #200 for GitHub issue #147");
+    expect(brief).toContain("- src/a.ts:1 wrong");
+    expect(brief).toContain("git push origin claude/fleet-147");
+    expect(brief).toContain("Don't open a pull request");
+  });
+});
+
+describe("settle", () => {
+  const merged = [1, 2, 3].map((issue) => ({ issue, sha: `m${issue}` }));
+
+  it("reverts from the last merge back until the check passes, reopening each", async () => {
+    const results = [false, false, true];
+    const io = {
+      check: vi.fn(async () => ({ ok: results.shift(), failing: "× a test" })),
+      revert: vi.fn(),
+      reopen: vi.fn(),
+    };
+    const result = await settle(merged, io);
+    expect(result.ok).toBe(true);
+    expect(io.revert.mock.calls.map(([m]) => m.issue)).toEqual([3, 2]);
+    expect(io.reopen).toHaveBeenCalledWith(merged[2], "× a test");
+    expect(io.check).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops for a person after reverting the whole batch", async () => {
+    const io = {
+      check: vi.fn(async () => ({ ok: false, failing: "x" })),
+      revert: vi.fn(),
+      reopen: vi.fn(),
+    };
+    const result = await settle(merged, io);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.reverted).toHaveLength(3);
+    expect(io.check).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("mergeRound", () => {
+  function queue(
+    reviews: Record<number, string>,
+    state: Record<string, unknown> = {},
+  ) {
+    const prs = [
+      fleetPr(201, 1),
+      fleetPr(202, 2),
+      fleetPr(203, 3),
+      fleetPr(204, 4, { statusCheckRollup: [{ conclusion: "FAILURE" }] }),
+    ];
+    const saved: Record<string, unknown>[] = [];
+    return {
+      saved,
+      io: {
+        queueSnapshot: () => ({ prs, state: structuredClone(state) }),
+        now: () => NOW,
+        review: vi.fn(async (pr: { number: number }) => reviews[pr.number]),
+        comment: vi.fn(),
+        merge: vi.fn(async (pr: { number: number }) => `m${pr.number}`),
+        fix: vi.fn<
+          (
+            pr: { number: number },
+            issue: number,
+            reason: string,
+          ) => Promise<number>
+        >(async () => 4242),
+        label: vi.fn(),
+        revert: vi.fn(),
+        reopen: vi.fn(),
+        check: vi.fn(async () => ({ ok: true })),
+        save: (next: Record<string, unknown>) =>
+          saved.push(structuredClone(next)),
+        log: vi.fn(),
+      },
+    };
+  }
+
+  it("comments every review, merges the approved, fixes the rest, and records each head", async () => {
+    const { io, saved } = queue({
+      201: "Nothing found.\nVerdict: approve",
+      202: "- bug\nVerdict: request changes",
+      203: "Nothing found.\nVerdict: approve",
+    });
+    const result = await mergeRound(io, { batch: 6 });
+    expect(result).toMatchObject({ reviewed: 3, merged: 2, ok: true });
+    expect(io.comment).toHaveBeenCalledTimes(3);
+    expect(io.merge.mock.calls.map(([pr]) => pr.number)).toEqual([201, 203]);
+    expect(
+      io.fix.mock.calls.map(([pr, , reason]) => [pr.number, reason]),
+    ).toEqual([
+      [204, "CI fails on this pull request."],
+      [202, "- bug\nVerdict: request changes"],
+    ]);
+    expect(io.check).toHaveBeenCalledTimes(1);
+    const state = FleetState.parse(saved.at(-1));
+    expect(state["1"].reviewedSha).toBe("sha201");
+    expect(state["2"]).toMatchObject({ fixes: 1, fixPid: 4242 });
+  });
+
+  it("leaves a second verdict against a PR for a person, and checks nothing when nothing merged", async () => {
+    const { io } = queue(
+      { 201: "Verdict: request changes" },
+      {
+        "1": { lane: "local", startedAt: minutesAgo(9), attempts: 1, fixes: 1 },
+      },
+    );
+    await mergeRound(io, { batch: 1 });
+    expect(io.label.mock.calls.map(([pr]) => pr.number)).toEqual([201]);
+    expect(io.merge).not.toHaveBeenCalled();
+    expect(io.check).not.toHaveBeenCalled();
+  });
+
+  it("marks what the check reverted", async () => {
+    const { io, saved } = queue({
+      201: "Verdict: approve",
+      202: "Verdict: approve",
+      203: "Verdict: approve",
+    });
+    const results = [false, true];
+    io.check = vi.fn(async () => ({
+      ok: results.shift() as boolean,
+      failing: "× x",
+    }));
+    const result = await mergeRound(io, { batch: 6 });
+    expect(result.reverted.map((m: { issue: number }) => m.issue)).toEqual([3]);
+    expect(FleetState.parse(saved.at(-1))["3"].reverted).toBe(true);
+  });
+});
+
+describe("report", () => {
+  it("prints the board's counts and the run's totals", () => {
+    const rows = board({
+      issues: [issue(1), issue(2)],
+      prs: [
+        fleetPr(201, 1, { state: "MERGED" }),
+        fleetPr(202, 2, { labels: [{ name: "needs-person" }] }),
+      ],
+      branches: [],
+      state: {
+        "2": {
+          lane: "cloud",
+          startedAt: minutesAgo(30),
+          attempts: 1,
+          fixes: 1,
+        },
+      },
+      now: NOW,
+      isAlive: alive,
+    });
+    expect(
+      report(rows, {
+        state: { "2": { fixes: 1 } },
+        merged: 1,
+        reverted: 0,
+        checks: 1,
+        minutes: 42,
+      }),
+    ).toBe(
+      [
+        "Fleet report: 1 merged, 1 person.",
+        "1 merged by the queue, 0 reverted, 1 sent back for a fix, 1 left for a person.",
+        "1 branch checks in 42 minutes.",
+      ].join("\n"),
     );
   });
 });

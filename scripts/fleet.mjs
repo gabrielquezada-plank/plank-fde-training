@@ -3,12 +3,17 @@
 // node scripts/fleet.mjs dispatch --local <n> --cloud <n> [--once]: gives each
 // queued issue an agent, local slots first, refilling them every 45 seconds.
 // node scripts/fleet.mjs status: one row per task, and a count per state.
+// node scripts/fleet.mjs merge --batch <n> [--no-eval]: reviews the ready
+// pull requests into day-22, merges the approved ones, checks the branch and
+// reverts until it passes.
+// node scripts/fleet.mjs run: dispatch, merge and status every 2 minutes
+// until every task is merged or left for a person, then a report.
 //
 // A task is a "## F-NN <title>" section with the 5 fields of the Task issue
 // form. Its Constraints open with "- Changes only `a` and `b`.", the files it
 // changes. Filing refuses a backlog where a field is missing, an id repeats, or
 // 2 tasks change the same file, and skips a task already filed under its title.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -192,6 +197,9 @@ const MODEL = "haiku";
 const STATE_FILE = ".fleet.json";
 export const MAX_ATTEMPTS = 3;
 const CLOUD_TIMEOUT_MINUTES = 120;
+const PERSON_LABEL = "needs-person";
+/** The smoke eval's bar: it catches an assistant that stopped answering. */
+const SMOKE_BAR = 0.5;
 
 /** What a local agent may run: its own branch's work and nothing else. */
 const LOCAL_TOOLS = [
@@ -224,6 +232,9 @@ const Entry = z.object({
   cloudUrl: z.url().optional(),
   error: z.string().optional(),
   reviewedSha: z.string().optional(),
+  fixes: z.number().int().min(0).optional(),
+  fixPid: z.number().int().optional(),
+  reverted: z.boolean().optional(),
 });
 export const FleetState = z.record(z.string().regex(/^\d+$/), Entry);
 
@@ -279,9 +290,20 @@ function ciOf(pr) {
 function rowOf(task, { pr, branch, entry, now, isAlive }) {
   const head = `#${task.number} ${task.title}`;
   const row = (state, detail = state) => ({ task, head, state, detail });
-  if (pr?.state === "MERGED") return row("merged");
-  if (pr?.state === "OPEN")
+  if (pr?.state === "MERGED") {
+    return entry?.reverted
+      ? row("reverted", `pr #${pr.number} merged, then reverted`)
+      : row("merged");
+  }
+  if (pr?.state === "OPEN") {
+    if (pr.labels?.some((label) => label.name === PERSON_LABEL)) {
+      return row("person", `pr #${pr.number}, left for a person`);
+    }
+    if (entry?.fixPid !== undefined && isAlive(entry.fixPid)) {
+      return row("fixing", `pr #${pr.number}, fixing`);
+    }
     return row("pr", `pr #${pr.number}, CI ${ciOf(pr)}`);
+  }
   if (pr) return row("failed", `pr #${pr.number} closed`);
   if (!entry) return row("queued");
   const started = entry.pid !== undefined || entry.cloudUrl !== undefined;
@@ -342,7 +364,17 @@ export function board({ issues, prs, branches, state, now, isAlive }) {
 
 /** The board's last line: a count per state, in a fixed order. */
 export function counts(rows) {
-  return ["merged", "pr", "local", "cloud", "queued", "failed"]
+  return [
+    "merged",
+    "reverted",
+    "person",
+    "fixing",
+    "pr",
+    "local",
+    "cloud",
+    "queued",
+    "failed",
+  ]
     .map((s) => [rows.filter((r) => r.state === s).length, s])
     .filter(([n]) => n > 0)
     .map(([n, s]) => `${n} ${s}`)
@@ -388,6 +420,153 @@ export async function round(io, slots) {
   io.save(state);
   rows = board({ ...snapshot, state });
   return rows;
+}
+
+// ---- the review and merge queue -----------------------------------------
+
+/** The verdict a review ends with, or undefined when its last line isn't one. */
+export function verdictOf(review) {
+  const last = review.trimEnd().split("\n").at(-1)?.trim();
+  if (last === "Verdict: approve") return "approve";
+  if (last === "Verdict: request changes") return "request changes";
+  return undefined;
+}
+
+const issueOfBranch = (name) =>
+  Number(/^(?:fleet\/|claude\/fleet-)(\d+)$/.exec(name)?.[1]) || undefined;
+
+/**
+ * The fleet pull requests the queue acts on this round, oldest first: open
+ * into BASE, not left for a person, and with a head it hasn't handled. Ready
+ * ones passed CI (up to `batch`); failing ones get a fix session.
+ */
+export function pick(prs, state, batch) {
+  const fresh = prs
+    .filter(
+      (pr) =>
+        pr.state === "OPEN" &&
+        pr.baseRefName === BASE &&
+        issueOfBranch(pr.headRefName) !== undefined &&
+        !pr.labels?.some((label) => label.name === PERSON_LABEL),
+    )
+    .map((pr) => ({ pr, issue: issueOfBranch(pr.headRefName) }))
+    .filter(({ pr, issue }) => state[issue]?.reviewedSha !== pr.headRefOid)
+    .sort((a, b) => a.pr.number - b.pr.number);
+  return {
+    ready: fresh.filter(({ pr }) => ciOf(pr) === "passing").slice(0, batch),
+    failing: fresh.filter(({ pr }) => ciOf(pr) === "failing"),
+  };
+}
+
+/** What follows a verdict: merge, one fix session, or a person. */
+export function decide(verdict, entry) {
+  if (verdict === "approve") return "merge";
+  if (verdict === "request changes" && (entry?.fixes ?? 0) === 0) return "fix";
+  return "person";
+}
+
+/** The brief of a session that fixes a pull request after a review or CI. */
+export function fixBriefOf({ pr, issue, branch, reason }) {
+  return [
+    `You are fixing pull request #${pr} for GitHub issue #${issue} in this repository, alone and without asking questions. You are on its branch, ${branch}, with dependencies installed.`,
+    `Read the issue first: gh api repos/{owner}/{repo}/issues/${issue} --jq .body. Its "Changes only" line lists the only files you may change.`,
+    "Why it came back:",
+    reason,
+    "1. Fix each Critical and Important item, or the failing check. Leave Minor items unless the fix is one line.",
+    "2. Run the checks and fix until all pass: pnpm test <the test file>, pnpm lint, pnpm typecheck.",
+    `3. Make one commit that says what it fixed and why, and push it: git push origin ${branch}. Don't open a pull request: it exists.`,
+    "Rules: change no file outside the issue's list, add no dependency, never read .env or .env.local, and never merge, rebase or push any other branch.",
+  ].join("\n");
+}
+
+/**
+ * Checks the branch after a batch. While it fails, reverts the batch's
+ * merges from the last one back, reopening each reverted issue with the
+ * failing lines, and checks again. Returns whether it passed in the end and
+ * what was reverted.
+ */
+export async function settle(merged, io) {
+  const reverted = [];
+  let result = await io.check();
+  while (!result.ok && reverted.length < merged.length) {
+    const last = merged[merged.length - 1 - reverted.length];
+    await io.revert(last);
+    await io.reopen(last, result.failing);
+    reverted.push(last);
+    result = await io.check();
+  }
+  return { ok: result.ok, reverted };
+}
+
+/**
+ * One pass of the merge queue: fix sessions for failing CI, then the ready
+ * batch reviewed in parallel, each review commented, the approved merged one
+ * at a time, and the branch settled. A second verdict against a pull request,
+ * or a review without a verdict, leaves it for a person.
+ */
+export async function mergeRound(io, { batch }) {
+  const { prs, state } = io.queueSnapshot();
+  const entryOf = (issue) =>
+    (state[String(issue)] ??= {
+      lane: "local",
+      startedAt: new Date(io.now()).toISOString(),
+      attempts: 1,
+    });
+  const { ready, failing } = pick(prs, state, batch);
+  for (const { pr, issue } of failing) {
+    const entry = entryOf(issue);
+    entry.reviewedSha = pr.headRefOid;
+    if ((entry.fixes ?? 0) > 0) {
+      await io.label(pr);
+      io.log(`#${pr.number} fails CI after a fix: left for a person`);
+    } else {
+      entry.fixes = 1;
+      entry.fixPid = await io.fix(pr, issue, "CI fails on this pull request.");
+      io.log(`#${pr.number} fails CI: started a fix session`);
+    }
+    io.save(state);
+  }
+  const reviews = await Promise.all(ready.map(({ pr }) => io.review(pr)));
+  const merged = [];
+  for (const [i, { pr, issue }] of ready.entries()) {
+    const entry = entryOf(issue);
+    entry.reviewedSha = pr.headRefOid;
+    await io.comment(pr, reviews[i]);
+    const action = decide(verdictOf(reviews[i]), entry);
+    if (action === "merge") {
+      try {
+        merged.push({ pr, issue, sha: await io.merge(pr) });
+        io.log(`Merged #${pr.number}`);
+      } catch (error) {
+        delete entry.reviewedSha;
+        io.log(`Couldn't merge #${pr.number}, retrying next round: ${error}`);
+      }
+    } else if (action === "fix") {
+      entry.fixes = 1;
+      entry.fixPid = await io.fix(pr, issue, reviews[i]);
+      io.log(`#${pr.number}: changes requested, started a fix session`);
+    } else {
+      await io.label(pr);
+      io.log(`#${pr.number}: left for a person`);
+    }
+    io.save(state);
+  }
+  const settled = merged.length
+    ? await settle(merged, io)
+    : { ok: true, reverted: [] };
+  for (const { issue } of settled.reverted) entryOf(issue).reverted = true;
+  io.save(state);
+  return { reviewed: ready.length, merged: merged.length, ...settled };
+}
+
+/** The report at the end of a run: the board's counts and the run's totals. */
+export function report(rows, totals) {
+  const fixed = Object.values(totals.state).filter((e) => e.fixes).length;
+  return [
+    `Fleet report: ${counts(rows)}.`,
+    `${totals.merged} merged by the queue, ${totals.reverted} reverted, ${fixed} sent back for a fix, ${rows.filter((r) => r.state === "person").length} left for a person.`,
+    `${totals.checks} branch checks in ${totals.minutes} minutes.`,
+  ].join("\n");
 }
 
 // ---- the real world: gh, git, worktrees and claude ----------------------
@@ -445,7 +624,7 @@ function snapshot() {
       "--limit",
       "500",
       "--json",
-      "number,headRefName,state,statusCheckRollup",
+      "number,headRefName,headRefOid,baseRefName,state,statusCheckRollup,labels",
     ]),
   );
   const branches = run("git", ["ls-remote", "--heads", "origin"])
@@ -470,48 +649,57 @@ function ensureBase(log) {
   log(`Created ${BASE} from main`);
 }
 
+/** A worktree for `branch` from `from`, with its own dependencies. */
+function worktree(issue, branch, from) {
+  const dir = join(FLEET_DIR, String(issue));
+  mkdirSync(join(FLEET_DIR, "logs"), { recursive: true });
+  if (existsSync(dir)) run("git", ["worktree", "remove", "--force", dir]);
+  run("git", ["fetch", "-q", "origin", from]);
+  run("git", ["worktree", "add", "-q", "-B", branch, dir, `origin/${from}`]);
+  run("pnpm", ["install", "--frozen-lockfile", "--silent"], { cwd: dir });
+  return dir;
+}
+
+/**
+ * A detached `claude -p` session in `dir` on Haiku, which may push `branch`
+ * and no other. Its output goes to ../workbot-fleet/logs/<issue>.log.
+ */
+function spawnAgent({ dir, issue, branch, prompt, sessionId = randomUUID() }) {
+  const out = openSync(join(FLEET_DIR, "logs", `${issue}.log`), "a");
+  const child = spawn(
+    "claude",
+    [
+      "-p",
+      prompt,
+      "--model",
+      MODEL,
+      "--session-id",
+      sessionId,
+      "--permission-mode",
+      "acceptEdits",
+      "--allowedTools",
+      ...LOCAL_TOOLS,
+      // Exact, so the agent can push its own branch and no other.
+      `Bash(git push -u origin ${branch})`,
+      `Bash(git push origin ${branch})`,
+      "--strict-mcp-config",
+      "--mcp-config",
+      '{"mcpServers":{}}',
+    ],
+    { cwd: dir, detached: true, stdio: ["ignore", out, out] },
+  );
+  child.unref();
+  if (!child.pid) throw new Error("claude didn't start");
+  return { pid: child.pid, sessionId };
+}
+
 function startLocal(version) {
   return async (task) => {
-    const dir = join(FLEET_DIR, String(task.number));
-    mkdirSync(join(FLEET_DIR, "logs"), { recursive: true });
-    if (existsSync(dir)) run("git", ["worktree", "remove", "--force", dir]);
-    run("git", ["fetch", "-q", "origin", BASE]);
-    run("git", [
-      "worktree",
-      "add",
-      "-q",
-      "-B",
-      `fleet/${task.number}`,
-      dir,
-      `origin/${BASE}`,
-    ]);
-    run("pnpm", ["install", "--frozen-lockfile", "--silent"], { cwd: dir });
+    const branch = `fleet/${task.number}`;
+    const dir = worktree(task.number, branch, BASE);
     const sessionId = randomUUID();
-    const out = openSync(join(FLEET_DIR, "logs", `${task.number}.log`), "a");
-    const child = spawn(
-      "claude",
-      [
-        "-p",
-        briefOf(task, { lane: "local", sessionId, version }),
-        "--model",
-        MODEL,
-        "--session-id",
-        sessionId,
-        "--permission-mode",
-        "acceptEdits",
-        "--allowedTools",
-        ...LOCAL_TOOLS,
-        // Exact, so the agent can push its own branch and no other.
-        `Bash(git push -u origin fleet/${task.number})`,
-        "--strict-mcp-config",
-        "--mcp-config",
-        '{"mcpServers":{}}',
-      ],
-      { cwd: dir, detached: true, stdio: ["ignore", out, out] },
-    );
-    child.unref();
-    if (!child.pid) throw new Error("claude didn't start");
-    return { pid: child.pid, sessionId };
+    const prompt = briefOf(task, { lane: "local", sessionId, version });
+    return spawnAgent({ dir, issue: task.number, branch, prompt, sessionId });
   };
 }
 
@@ -576,6 +764,248 @@ function openPr(task, branch, body) {
   ]);
 }
 
+const CHECK_DIR = join(FLEET_DIR, BASE);
+const CHECK_LOGS = join(ROOT, ".fleet", "checks");
+
+/** The tools a review session may use: read the code, the PR and its issue. */
+const REVIEW_TOOLS = [
+  "Agent",
+  "Read",
+  "Glob",
+  "Grep",
+  "Bash(gh pr view:*)",
+  "Bash(gh pr diff:*)",
+  "Bash(gh api repos/:*)",
+  "Bash(git diff:*)",
+  "Bash(git log:*)",
+  "Bash(git show:*)",
+];
+
+/** Runs `/pr-review <n> haiku` in a fresh session and returns its review. */
+function review(pr) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "claude",
+      [
+        "-p",
+        `/pr-review ${pr.number} ${MODEL}`,
+        "--model",
+        MODEL,
+        "--allowedTools",
+        ...REVIEW_TOOLS,
+        "--strict-mcp-config",
+        "--mcp-config",
+        '{"mcpServers":{}}',
+      ],
+      { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    const timer = setTimeout(() => child.kill(), 20 * 60_000);
+    child.on("exit", () => {
+      clearTimeout(timer);
+      resolve(output.trim() || "The review session printed nothing.");
+    });
+  });
+}
+
+/** Squash-merges a fleet PR into BASE with its agent's first commit message. */
+function merge(pr) {
+  const view = JSON.parse(
+    runGh(["pr", "view", String(pr.number), "--json", "baseRefName,commits"]),
+  );
+  if (view.baseRefName !== BASE) {
+    throw new Error(`#${pr.number} targets ${view.baseRefName}, not ${BASE}`);
+  }
+  const [first] = view.commits;
+  runGh([
+    "pr",
+    "merge",
+    String(pr.number),
+    "--squash",
+    "--match-head-commit",
+    pr.headRefOid,
+    "--subject",
+    first.messageHeadline,
+    "--body",
+    first.messageBody,
+  ]);
+  return JSON.parse(
+    runGh(["pr", "view", String(pr.number), "--json", "mergeCommit"]),
+  ).mergeCommit.oid;
+}
+
+/** A detached checkout of BASE as it is on GitHub now, for checks and reverts. */
+function checkout() {
+  run("git", ["fetch", "-q", "origin", BASE]);
+  if (!existsSync(CHECK_DIR)) {
+    run("git", [
+      "worktree",
+      "add",
+      "-q",
+      "--detach",
+      CHECK_DIR,
+      `origin/${BASE}`,
+    ]);
+  }
+  run("git", ["checkout", "-q", "--detach", `origin/${BASE}`], {
+    cwd: CHECK_DIR,
+  });
+}
+
+/** The branch check: pnpm check, then the smoke eval unless skipped. */
+function checker({ evalCases }) {
+  let n = 0;
+  return () => {
+    n += 1;
+    checkout();
+    mkdirSync(CHECK_LOGS, { recursive: true });
+    const path = join(
+      CHECK_LOGS,
+      `${new Date().toISOString().replaceAll(":", "-")}-${n}.log`,
+    );
+    const steps = [
+      ["pnpm", ["install", "--frozen-lockfile", "--silent"]],
+      ["pnpm", ["check"]],
+      ...(evalCases
+        ? [
+            [
+              "node",
+              [
+                `--env-file-if-exists=${join(ROOT, ".env.local")}`,
+                "--import",
+                "tsx",
+                "cli/eval.ts",
+                "--only",
+                "knowledge",
+              ],
+            ],
+          ]
+        : []),
+    ];
+    let log = "";
+    for (const [cmd, args] of steps) {
+      const result = spawnSync(cmd, args, { cwd: CHECK_DIR, encoding: "utf8" });
+      log += `$ ${cmd} ${args.join(" ")}\n${result.stdout}${result.stderr}\n`;
+      writeFileSync(path, log);
+      const mean = Number(
+        /Overall mean for [^:]+: ([\d.]+)/.exec(result.stdout)?.[1],
+      );
+      const failed =
+        result.status !== 0 || (cmd === "node" && !(mean >= SMOKE_BAR));
+      if (failed) {
+        if (cmd === "node")
+          log += `Smoke eval mean ${mean} is under ${SMOKE_BAR}.\n`;
+        writeFileSync(path, log);
+        return {
+          ok: false,
+          failing: log.trimEnd().split("\n").slice(-40).join("\n"),
+          path,
+        };
+      }
+    }
+    return { ok: true, path };
+  };
+}
+
+function revert({ pr, sha }) {
+  checkout();
+  run("git", ["revert", "--no-edit", sha], { cwd: CHECK_DIR });
+  run("git", ["push", "-q", "origin", `HEAD:${BASE}`], { cwd: CHECK_DIR });
+  runGh([
+    "pr",
+    "comment",
+    String(pr.number),
+    "--body",
+    `Reverted from ${BASE}: the branch check failed after this batch.`,
+  ]);
+}
+
+function reopen({ issue }, failing) {
+  runGh([
+    "issue",
+    "reopen",
+    String(issue),
+    "--comment",
+    `Reverted from ${BASE}: the branch check failed after its batch.\n\n\`\`\`\n${failing}\n\`\`\``,
+  ]);
+}
+
+function label(pr) {
+  runGh([
+    "label",
+    "create",
+    PERSON_LABEL,
+    "--color",
+    "d93f0b",
+    "--description",
+    "The fleet's queue left this for a person",
+    "--force",
+  ]);
+  runGh(["pr", "edit", String(pr.number), "--add-label", PERSON_LABEL]);
+}
+
+function fix(pr, issue, reason) {
+  const branch = pr.headRefName;
+  const dir = worktree(issue, branch, branch);
+  const prompt = fixBriefOf({ pr: pr.number, issue, branch, reason });
+  return spawnAgent({ dir, issue, branch, prompt }).pid;
+}
+
+function comment(pr, body) {
+  execFileSync("gh", ["pr", "comment", String(pr.number), "--body-file", "-"], {
+    input: body,
+    cwd: ROOT,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+}
+
+function saveState(state) {
+  writeFileSync(join(ROOT, STATE_FILE), `${JSON.stringify(state, null, 2)}\n`);
+}
+
+function queueIo({ evalCases, log }) {
+  const check = checker({ evalCases });
+  let checks = 0;
+  return {
+    queueSnapshot: () => ({
+      prs: JSON.parse(
+        runGh([
+          "pr",
+          "list",
+          "--base",
+          BASE,
+          "--state",
+          "open",
+          "--limit",
+          "500",
+          "--json",
+          "number,headRefName,headRefOid,baseRefName,state,statusCheckRollup,labels",
+        ]),
+      ),
+      state: readState(),
+    }),
+    now: () => Date.now(),
+    review,
+    comment,
+    merge,
+    fix,
+    label,
+    revert,
+    reopen,
+    check: async () => {
+      checks += 1;
+      log(`Checking ${BASE} (check ${checks})`);
+      const result = check();
+      log(`${result.ok ? "Passed" : "Failed"}: ${result.path}`);
+      return result;
+    },
+    checks: () => checks,
+    save: saveState,
+    log,
+  };
+}
+
 function printBoard(rows) {
   for (const r of rows) console.log(`${r.head.padEnd(72)}  ${r.detail}`);
   console.log(counts(rows));
@@ -583,22 +1013,73 @@ function printBoard(rows) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function dispatch(slots, { once }) {
-  const log = (line) =>
-    console.log(`${new Date().toTimeString().slice(0, 8)} ${line}`);
+function dispatchIo(log) {
   ensureBase(log);
   const version = run("claude", ["--version"]).trim().split(" ")[0];
-  const io = {
+  return {
     snapshot,
     start: { local: startLocal(version), cloud: startCloud(version) },
     openPr,
-    save: (state) =>
-      writeFileSync(
-        join(ROOT, STATE_FILE),
-        `${JSON.stringify(state, null, 2)}\n`,
-      ),
+    save: saveState,
     log,
   };
+}
+
+const stamp = (line) =>
+  console.log(`${new Date().toTimeString().slice(0, 8)} ${line}`);
+
+async function mergeOnce(batch, { evalCases }) {
+  const io = queueIo({ evalCases, log: stamp });
+  const result = await mergeRound(io, { batch });
+  stamp(
+    `Reviewed ${result.reviewed}, merged ${result.merged}, reverted ${result.reverted.length}`,
+  );
+  if (!result.ok)
+    throw new Error(
+      `${BASE} still fails after reverting the batch: a person decides.`,
+    );
+}
+
+async function runAll(slots, { batch, evalCases }) {
+  const started = Date.now();
+  const dio = dispatchIo(stamp);
+  const qio = queueIo({ evalCases, log: stamp });
+  let merged = 0;
+  let reverted = 0;
+  for (;;) {
+    await round(dio, slots);
+    const result = await mergeRound(qio, { batch });
+    merged += result.merged;
+    reverted += result.reverted.length;
+    if (!result.ok) {
+      stamp(
+        `${BASE} still fails after reverting the batch: stopping for a person.`,
+      );
+      break;
+    }
+    const rows = board(snapshot());
+    stamp(counts(rows));
+    const open = ["queued", "local", "cloud", "fixing", "pr"];
+    if (!rows.some((r) => open.includes(r.state))) {
+      printBoard(rows);
+      console.log(
+        report(rows, {
+          state: readState(),
+          merged,
+          reverted,
+          checks: qio.checks(),
+          minutes: Math.round((Date.now() - started) / 60_000),
+        }),
+      );
+      return;
+    }
+    await sleep(120_000);
+  }
+}
+
+async function dispatch(slots, { once }) {
+  const log = stamp;
+  const io = dispatchIo(log);
   for (;;) {
     const rows = await round(io, slots);
     log(counts(rows));
@@ -614,6 +1095,8 @@ const USAGE = [
   "Usage: node scripts/fleet.mjs file <path> [--dry-run]",
   "       node scripts/fleet.mjs dispatch --local <n> --cloud <n> [--once]",
   "       node scripts/fleet.mjs status",
+  "       node scripts/fleet.mjs merge --batch <n> [--no-eval]",
+  "       node scripts/fleet.mjs run [--local <n>] [--cloud <n>] [--batch <n>] [--no-eval]",
 ].join("\n");
 
 function slotsOf(values) {
@@ -654,6 +1137,29 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         },
       });
       await dispatch(slotsOf(values), { once: values.once === true });
+    } else if (command === "merge" || command === "run") {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          batch: { type: "string" },
+          "no-eval": { type: "boolean" },
+          ...(command === "run"
+            ? { local: { type: "string" }, cloud: { type: "string" } }
+            : {}),
+        },
+      });
+      const batch = Number(values.batch ?? 6);
+      if (!Number.isInteger(batch) || batch < 1) {
+        throw new Error("--batch must be a whole number of 1 or more.");
+      }
+      const options = { batch, evalCases: values["no-eval"] !== true };
+      if (command === "merge") await mergeOnce(batch, options);
+      else {
+        await runAll(
+          slotsOf({ local: values.local ?? "6", cloud: values.cloud ?? "12" }),
+          options,
+        );
+      }
     } else if (command === "status") {
       if (rest.length > 0) throw new Error(USAGE);
       printBoard(board(snapshot()));
