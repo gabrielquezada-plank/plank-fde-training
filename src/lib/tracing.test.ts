@@ -187,6 +187,59 @@ describe("traced", () => {
     });
   });
 
+  it("records a stream that errors with no reason as failed", async () => {
+    const broken = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.error();
+          },
+        }),
+      }),
+    });
+
+    const { stream } = await traced(broken).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    await expect(stream.getReader().read()).rejects.toBeUndefined();
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({ ok: false, error: "stream error" }),
+      ]);
+    });
+  });
+
+  it("records the upstream's error when cancelling it fails", async () => {
+    const stuck = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "text-start", id: "t" });
+          },
+          cancel() {
+            throw new Error("socket stuck");
+          },
+        }),
+      }),
+    });
+
+    const { stream } = await traced(stuck).doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+    });
+    const reader = stream.getReader();
+    await reader.read();
+    await expect(reader.cancel("reader left")).rejects.toThrow("socket stuck");
+
+    await vi.waitFor(async () => {
+      expect(await rows()).toEqual([
+        expect.objectContaining({ ok: false, error: "socket stuck" }),
+      ]);
+    });
+  });
+
   it("records a stream its reader cancels as failed, once", async () => {
     const { stream } = await traced(streaming()).doStream({
       prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],

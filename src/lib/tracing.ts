@@ -181,7 +181,8 @@ const tracing: LanguageModelV4Middleware = {
     // (with or without an error part), or cancelled by its reader.
     let recorded = false;
     // Set when the caller cancels. Cancelling the upstream reader resolves a
-    // pending read with done, so the pull can see the end before cancel() does.
+    // pending read with done, so the pull sees the end before cancel() can
+    // record; the pull leaves the record to cancel().
     let cancelled = false;
     // An error part or upstream error is a failure; a cancel is one only
     // when the finish part never arrived.
@@ -202,15 +203,18 @@ const tracing: LanguageModelV4Middleware = {
         try {
           next = await reader.read();
         } catch (error) {
-          // The provider's stream errored midway. Pass the error on.
-          await record(failure ?? error);
+          // The provider's stream errored midway. Pass the error on. An
+          // error with no reason is still a failure, not a success.
+          await record(failure ?? error ?? new Error("stream error"));
           controller.error(error);
           return;
         }
         if (next.done) {
+          // A cancelled stream is already closed, and cancel() records it
+          // once the upstream has settled.
+          if (cancelled) return;
           await record(outcome());
-          // A cancelled stream is already closed; closing it again throws.
-          if (!cancelled) controller.close();
+          controller.close();
           return;
         }
         const part = next.value;
@@ -230,9 +234,12 @@ const tracing: LanguageModelV4Middleware = {
         // the provider should not wait for.
         try {
           await reader.cancel(reason);
-        } finally {
-          await record(outcome());
+        } catch (error) {
+          // The upstream failed to cancel: that error is the call's outcome.
+          await record(failure ?? error ?? new Error("stream error"));
+          throw error;
         }
+        await record(outcome());
       },
     });
     return { ...result, stream };
