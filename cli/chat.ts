@@ -6,11 +6,11 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 import { withTrace } from "@/lib/tracing";
-import { chatModel } from "@/lib/chat";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { formatCost, formatEntry, investigate } from "@/lib/investigate";
 import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
+import { modelFor } from "@/lib/routing";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { employeeTools } from "@/lib/tools";
@@ -233,24 +233,22 @@ async function runInvestigate(session: Session, line: string) {
     return;
   }
   // The agent runs WorkBot's tools itself through the AI SDK, which the
-  // Claude Code CLI can't stand in for, so it always uses the API key: the
-  // session's model when it's on the API already, otherwise the small one.
-  // The analyst runs on the session's model when it's on the API already,
-  // otherwise the small one; the specialists always run on the small one.
-  const api = anthropic();
-  const small = api.models[0].id;
-  const model = session.provider.name === "anthropic" ? session.model : small;
+  // Claude Code CLI can't stand in for, so it always uses the API key, on
+  // the routing table's models: research for the analyst, read for the
+  // specialists.
+  const analyst = modelFor("research");
+  const specialist = modelFor("read");
   process.stdout.write(
-    `${DIM}Investigating on anthropic: analyst ${model}, specialists ${small} (API key)…${RESET}\n`,
+    `${DIM}Investigating on anthropic: analyst ${analyst.modelId}, specialists ${specialist.modelId} (API key)…${RESET}\n`,
   );
   try {
-    // Its calls go through chatModel, which traces each one as it runs.
+    // Its calls go through the routed models, which trace each one as it runs.
     const result = await withTrace(
       { tenant: "terminal", name: "investigate" },
       () =>
         investigate(
           question,
-          { analyst: chatModel(model), specialist: chatModel(small) },
+          { analyst, specialist },
           {
             browser: findBrowser()
               ? (start) => chromeBrowser(start)
@@ -268,9 +266,14 @@ async function runInvestigate(session: Session, line: string) {
     );
     // /cost counts the run's tokens, priced by the API's model list; the
     // traces have them already.
-    session.record(model, result.tokens.analyst, api, { trace: false });
+    const api = anthropic();
+    session.record(analyst.modelId, result.tokens.analyst, api, {
+      trace: false,
+    });
     for (const agent of ["knowledge", "web"] as const) {
-      session.record(small, result.tokens[agent], api, { trace: false });
+      session.record(specialist.modelId, result.tokens[agent], api, {
+        trace: false,
+      });
     }
     process.stdout.write(`\n${result.report}\n`);
     process.stdout.write(

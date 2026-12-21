@@ -16,9 +16,9 @@ import { listNotifications } from "@/lib/notify";
 import { createRequest, getRequest } from "@/lib/requests";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
-vi.mock("@/lib/chat", async (original) => ({
-  ...(await original<typeof import("@/lib/chat")>()),
-  chatModel: () => model.current,
+vi.mock("@/lib/routing", async (original) => ({
+  ...(await original<typeof import("@/lib/routing")>()),
+  modelFor: () => model.current,
 }));
 
 const INVOICE: Invoice = {

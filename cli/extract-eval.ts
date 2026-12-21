@@ -10,7 +10,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-const MODEL = "claude-haiku-5-5";
 const DIR = join(process.cwd(), "content/eval/documents");
 const USAGE = "Usage: pnpm extract:eval [--help]";
 const HELP = `${USAGE}
@@ -48,7 +47,7 @@ async function main() {
   // and --help and usage errors must not need it.
   const { chromium } = await import("playwright-core");
   const { findBrowser } = await import("@/lib/browser-agent");
-  const { chatModel } = await import("@/lib/chat");
+  const { modelFor } = await import("@/lib/routing");
   const { Expected, evaluate, HEADER, row, summary } =
     await import("@/lib/extract-eval");
   const { costOf } = await import("@/lib/providers");
@@ -62,7 +61,7 @@ async function main() {
   const expected = Expected.parse(
     JSON.parse(await readFile(join(DIR, "expected.json"), "utf8")),
   );
-  const model = chatModel(MODEL);
+  const model = modelFor("extract");
   const browser = await chromium.launch({ ...browserOptions, headless: true });
   const rows = [];
   try {
@@ -115,9 +114,9 @@ async function main() {
     }),
     { inputTokens: 0, outputTokens: 0 },
   );
-  const cost = costOf(MODEL, usage);
+  const cost = costOf(model.modelId, usage);
   console.error(
-    `\n${rows.length * 2} calls on ${MODEL}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${cost === undefined ? "price unknown" : `$${cost.toFixed(4)}`}.`,
+    `\n${rows.length * 2} calls on ${model.modelId}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${cost === undefined ? "price unknown" : `$${cost.toFixed(4)}`}.`,
   );
 }
 

@@ -4,10 +4,10 @@
 
 import { parseArgs } from "node:util";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { scrape, Supplier } from "@/lib/scrape";
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = modelFor("read").modelId;
 const USAGE = "Usage: pnpm scrape <url> [--pages n] [--limit n]";
 const HELP = `${USAGE}
 
@@ -55,7 +55,7 @@ async function main() {
   if (!url || positionals.length > 1) throw new Error(USAGE);
   checkUrl(url);
 
-  const result = await scrape(url, Supplier, chatModel(MODEL), {
+  const result = await scrape(url, Supplier, modelFor("read"), {
     pages: count(values.pages, "pages"),
     limit: count(values.limit, "limit"),
   });

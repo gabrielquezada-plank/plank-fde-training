@@ -7,8 +7,8 @@ import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { chatModel } from "@/lib/chat";
 import { costOf, type Usage } from "@/lib/providers";
+import { modelFor } from "@/lib/routing";
 import {
   askRecording,
   BATCH,
@@ -20,7 +20,7 @@ import {
   summarize,
 } from "@/lib/video";
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = modelFor("read").modelId;
 const USAGE = 'Usage: pnpm video <file> [--every n] [--ask "<question>"]';
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
@@ -48,7 +48,7 @@ async function main() {
     throw new Error("--every must be a number of seconds.");
   }
 
-  const model = chatModel(MODEL);
+  const model = modelFor("read");
   const seconds = await duration(file);
   const frames = await extractFrames(file, { every });
   const calls = Math.ceil(frames.length / BATCH);

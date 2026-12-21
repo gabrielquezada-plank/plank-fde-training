@@ -2,7 +2,6 @@ import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
 import { documentReceived, documentReviewed } from "@/inngest/events";
-import { chatModel } from "@/lib/chat";
 import { schemas, type Kind } from "@/lib/document-model";
 import {
   classify,
@@ -16,6 +15,7 @@ import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { RequestInput } from "@/lib/request-model";
 import { createRequest } from "@/lib/requests";
+import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
 /** How long a doubtful document waits for a reviewer before it expires. */
@@ -116,7 +116,7 @@ export const documentApproval = inngest.createFunction(
       const source = await sourceOf(id);
       const { kind } = await withTrace(
         { tenant: "workflow", name: "classify" },
-        () => classify(source, chatModel("small")),
+        () => classify(source, modelFor("triage")),
       );
       await updateItem(id, { kind });
       return kind;
@@ -130,7 +130,7 @@ export const documentApproval = inngest.createFunction(
       // one that started the run.
       const { data, confidence, review } = await withTrace(
         { tenant: "workflow", name: "extract" },
-        () => extract(source, schemas[kind], chatModel("small")),
+        () => extract(source, schemas[kind], modelFor("extract")),
       );
       await updateItem(id, {
         status: "extracted",

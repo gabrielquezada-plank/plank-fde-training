@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { scrape } from "@/lib/scrape";
 
@@ -35,7 +35,7 @@ describe("scrape live", () => {
       const result = await scrape(
         "https://news.ycombinator.com/",
         Story,
-        chatModel("claude-haiku-5-5"),
+        modelFor("read"),
         // Hacker News's robots.txt asks for a 30-second crawl delay.
         { pages: 2, delay: 30_000 },
       );

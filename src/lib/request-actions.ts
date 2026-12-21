@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { track } from "@/lib/analytics";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
 import { ingest } from "@/lib/documents";
 import {
   looksLike,
@@ -24,6 +23,7 @@ import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { getRecording, saveRecording } from "@/lib/recordings";
 import { saveReport } from "@/lib/reports";
+import { modelFor } from "@/lib/routing";
 import { RequestInput, RequestStatus } from "@/lib/request-model";
 import {
   createRequest,
@@ -157,7 +157,7 @@ export async function investigateRequest(id: unknown): Promise<void> {
   const result = await asVisitor("investigate", () =>
     investigate(
       `${request.title}\n\n${request.details}`,
-      { analyst: chatModel(), specialist: chatModel("small") },
+      { analyst: modelFor("research"), specialist: modelFor("read") },
       { browser: findBrowser() ? (start) => chromeBrowser(start) : undefined },
     ),
   );
@@ -234,7 +234,7 @@ export async function attachRecording(
   }
   if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
 
-  const model = chatModel("small");
+  const model = modelFor("read");
   let dir: string | undefined;
   try {
     dir = await mkdtemp(join(tmpdir(), "workbot-recording-"));
@@ -308,7 +308,7 @@ export async function askAboutRecording(
 
   try {
     const { answer } = await asVisitor("recording-question", () =>
-      askRecording(recording.scenes, question, chatModel("small")),
+      askRecording(recording.scenes, question, modelFor("read")),
     );
     return { question, answer };
   } catch (error) {
@@ -319,7 +319,7 @@ export async function askAboutRecording(
 
 /** What the calls cost on the model's price, or 0 without one. */
 function dollars(
-  model: ReturnType<typeof chatModel>,
+  model: ReturnType<typeof modelFor>,
   ...spent: Usage[]
 ): number {
   const modelId = typeof model === "string" ? model : model.modelId;
@@ -375,7 +375,7 @@ export async function submitDocument(
   let id: string;
   try {
     const data = new Uint8Array(await file.arrayBuffer());
-    const model = chatModel("small");
+    const model = modelFor("extract");
     const { request, usage } = await asVisitor("document", () =>
       ingest(
         { kind: "file", data, mediaType: file.type as MediaType },

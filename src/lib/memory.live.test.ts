@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { extractMemories } from "@/lib/memory";
 
@@ -11,7 +11,7 @@ describe("extractMemories live", () => {
     "returns at least one fact about the person on the small model",
     async () => {
       const facts = await extractMemories(
-        chatModel("small"),
+        modelFor("extract"),
         {
           user: "I run the support team, and please keep your answers short.",
           assistant: "Understood. I'll keep my answers short.",

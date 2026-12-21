@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { summarize } from "@/lib/context";
 import { LIVE_PROVIDER } from "@/lib/env";
 
@@ -21,7 +21,7 @@ describe("summarize live", () => {
   it.runIf(LIVE_PROVIDER === "anthropic")(
     "summarizes 3 real messages on the small model, under 150 words",
     async () => {
-      const summary = await summarize(chatModel("small"), [
+      const summary = await summarize(modelFor("summarize"), [
         message(
           "u1",
           "user",

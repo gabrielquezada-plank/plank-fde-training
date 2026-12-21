@@ -12,9 +12,9 @@ import { traced } from "@/lib/tracing";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
-vi.mock("@/lib/chat", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/chat")>();
-  return { ...actual, chatModel: () => model.current };
+vi.mock("@/lib/routing", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/routing")>();
+  return { ...actual, modelFor: () => model.current };
 });
 
 // Outside a request there is no cookie jar: these tests run as a caller

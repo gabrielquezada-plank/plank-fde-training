@@ -6,9 +6,9 @@ import { parseArgs } from "node:util";
 
 import { browse, formatStep, MAX_STEPS } from "@/lib/browse";
 import { chromeBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = modelFor("read").modelId;
 const USAGE = 'Usage: pnpm browse --start <url> "<task>" [--steps n]';
 
 // Checked before any browser is looked for, so a bad URL fails here rather
@@ -51,7 +51,7 @@ async function main() {
     onBlocked: (url) => console.error(`  (blocked ${url})`),
   });
   try {
-    const result = await browse(goal, values.start, chatModel(MODEL), browser, {
+    const result = await browse(goal, values.start, modelFor("read"), browser, {
       maxSteps,
       on: { step: (step, i) => console.log(formatStep(step, i)) },
     });

@@ -14,9 +14,9 @@ import { listRequests } from "@/lib/requests";
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
-vi.mock("@/lib/chat", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/chat")>();
-  return { ...actual, chatModel: () => model.current };
+vi.mock("@/lib/routing", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/routing")>();
+  return { ...actual, modelFor: () => model.current };
 });
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 

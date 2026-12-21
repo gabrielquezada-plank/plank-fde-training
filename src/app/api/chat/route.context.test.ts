@@ -16,9 +16,9 @@ vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
   CONTEXT_BUDGET: 60,
 }));
-vi.mock("@/lib/chat", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/chat")>()),
-  chatModel: (id?: string) => (id === "small" ? models.small : models.reply),
+vi.mock("@/lib/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/routing")>()),
+  modelFor: (task: string) => (task === "chat" ? models.reply : models.small),
 }));
 
 const { POST } = await import("@/app/api/chat/route");

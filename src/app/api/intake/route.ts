@@ -5,10 +5,10 @@ import {
   type TriageFailed,
 } from "@/app/api/intake/types";
 import { track } from "@/lib/analytics";
-import { chatModel } from "@/lib/chat";
 import { intake } from "@/lib/intake";
 import { rateLimited } from "@/lib/rate-limit";
 import type { WorkRequest } from "@/lib/request-model";
+import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
 const badRequest = (issues: BadRequest["issues"]) =>
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   let created: WorkRequest;
   try {
     created = await withTrace({ tenant: "api", name: "intake" }, () =>
-      intake(body.data.message, chatModel("small")),
+      intake(body.data.message, modelFor("triage")),
     );
   } catch (error) {
     console.error("POST /api/intake:", error);
