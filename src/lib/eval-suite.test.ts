@@ -56,7 +56,11 @@ describe("action cases", () => {
         { text: "About 330.", tools: ["find"] },
         replying({ reason: "x", score: 1 }),
       ),
-    ).toEqual({ score: 0, reason: "Didn't call calculator; called find." });
+    ).toEqual({
+      score: 0,
+      reason: "Didn't call calculator; called find.",
+      hard: true,
+    });
   });
 
   it("must name mustCall, and only action cases may", () => {
@@ -173,6 +177,50 @@ describe("the suites", () => {
       role: "system",
       content: "You are WorkBot.",
     });
+  });
+});
+
+describe("the extraction suite's hard failures", () => {
+  const runEmail = async (json: object) => {
+    const suite = await extractSuite();
+    const email = suite.cases.filter((c) => c.id === "email-1.txt");
+    const out = [];
+    for await (const result of suite.run(email, replying(json), {
+      tenant: "test",
+      name: "extract",
+    })) {
+      out.push(result.verdict);
+    }
+    return out;
+  };
+
+  it("marks a document read as the wrong kind as a hard failure", async () => {
+    // One reply for both calls: the classifier reads kind, and the
+    // extraction reads data and confidence.
+    const [verdict] = await runEmail({
+      kind: "invoice",
+      data: {
+        from: "Priya Shah",
+        to: ["orders@acme-supplies.example"],
+        subject: "Order 5521 arrived damaged",
+        intent: "complaint",
+        actions: [],
+        urgency: "high",
+      },
+      confidence: [],
+    });
+    expect(verdict).toEqual({
+      score: 0,
+      reason: "Classified as invoice.",
+      hard: true,
+    });
+  });
+
+  it("marks a record that never fits its schema as a hard failure, and goes on", async () => {
+    const [verdict] = await runEmail({ kind: "email" });
+    expect(verdict.score).toBe(0);
+    expect(verdict.hard).toBe(true);
+    expect(verdict.reason).toMatch(/^Failed: No record fit the schema/);
   });
 });
 

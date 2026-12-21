@@ -4,12 +4,15 @@
 // queued issue an agent, local slots first, refilling them every 45 seconds.
 // node scripts/fleet.mjs status: one row per task, and a count per state.
 // node scripts/fleet.mjs merge --batch <n> [--no-eval]: reviews the ready
-// pull requests into day-22, merges the approved ones, checks the branch and
+// pull requests into the fleet's branch, merges the approved ones, checks the branch and
 // reverts until it passes.
 // node scripts/fleet.mjs run: dispatch, merge and status every 2 minutes
 // until every task is merged or left for a person, then a report.
-// node scripts/fleet.mjs report: once the fleet has run, merges per hour,
-// reverts, and the median and p90 of the time from brief to merge.
+// node scripts/fleet.mjs report [--json]: once the fleet has run, merges per
+// hour, reverts, and the median and p90 of the time from brief to merge;
+// --json also writes them to content/eval/fleet.json for /admin/evals.
+// Every command but file takes --base <branch>, the branch the fleet merges
+// into: day-22 by default.
 //
 // A task is a "## F-NN <title>" section with the 5 fields of the Task issue
 // form. Its Constraints open with "- Changes only `a` and `b`.", the files it
@@ -194,19 +197,15 @@ export function file(
 // or cloud link, start time and attempts. Agents run on the Claude Code
 // subscription, never the API key.
 
-const BASE = "day-22";
+/** The branch the fleet merges into; --base sets another, such as day-25. */
+let BASE = "day-22";
 const MODEL = "haiku";
 const STATE_FILE = ".fleet.json";
+/** The fleet's numbers for /admin/evals, written by report --json. */
+const FLEET_JSON = "content/eval/fleet.json";
 export const MAX_ATTEMPTS = 3;
 const CLOUD_TIMEOUT_MINUTES = 120;
 const PERSON_LABEL = "needs-person";
-/**
- * The smoke eval's bar, over its 18 cases (10 chat, 4 documents, 4 triage
- * messages): it catches an assistant that stopped answering. Haiku scores
- * about 0.9 to 1.0 on each task, so 0.5 only trips on a real break.
- */
-const SMOKE_BAR = 0.5;
-
 /** What a local agent may run: its own branch's work and nothing else. */
 const LOCAL_TOOLS = [
   "Read",
@@ -352,20 +351,28 @@ export function plan(rows, slots) {
 
 /** Every task's row, from GitHub's issues, pull requests and branches. */
 export function board({ issues, prs, branches, state, now, isAlive }) {
-  return issues
-    .slice()
-    .sort((a, b) => a.number - b.number)
-    .map((task) => {
-      const pr = prs.find((p) => isBranchOf(p.headRefName, task.number));
-      const branch = branches.find((b) => isBranchOf(b, task.number));
-      return rowOf(task, {
-        pr,
-        branch,
-        entry: state[String(task.number)],
-        now,
-        isAlive,
-      });
-    });
+  return (
+    issues
+      .slice()
+      .sort((a, b) => a.number - b.number)
+      .map((task) => ({
+        task,
+        pr: prs.find((p) => isBranchOf(p.headRefName, task.number)),
+      }))
+      // A closed issue with no pull request into BASE is another fleet's (or
+      // was closed by hand): never queue it, never open a PR for its branch.
+      .filter(({ task, pr }) => task.state !== "CLOSED" || pr)
+      .map(({ task, pr }) => {
+        const branch = branches.find((b) => isBranchOf(b, task.number));
+        return rowOf(task, {
+          pr,
+          branch,
+          entry: state[String(task.number)],
+          now,
+          isAlive,
+        });
+      })
+  );
 }
 
 /** The board's last line: a count per state, in a fixed order. */
@@ -678,7 +685,7 @@ function snapshot() {
       "--limit",
       "500",
       "--json",
-      "number,title",
+      "number,title,state",
     ]),
   );
   const prs = JSON.parse(
@@ -832,7 +839,8 @@ function openPr(task, branch, body) {
   ]);
 }
 
-const CHECK_DIR = join(FLEET_DIR, BASE);
+/** The checkout the queue checks BASE in; a function, as --base sets BASE. */
+const checkDir = () => join(FLEET_DIR, BASE);
 const CHECK_LOGS = join(ROOT, ".fleet", "checks");
 
 /** The tools a review session may use: read the code, the PR and its issue. */
@@ -916,22 +924,22 @@ function merge(pr) {
 /** A detached checkout of BASE as it is on GitHub now, for checks and reverts. */
 function checkout() {
   run("git", ["fetch", "-q", "origin", BASE]);
-  if (!existsSync(CHECK_DIR)) {
+  if (!existsSync(checkDir())) {
     run("git", [
       "worktree",
       "add",
       "-q",
       "--detach",
-      CHECK_DIR,
+      checkDir(),
       `origin/${BASE}`,
     ]);
   }
   run("git", ["checkout", "-q", "--detach", `origin/${BASE}`], {
-    cwd: CHECK_DIR,
+    cwd: checkDir(),
   });
 }
 
-/** The branch check: pnpm check, then the smoke eval unless skipped. */
+/** The branch check: pnpm check, then the smoke gate unless skipped. */
 function checker({ evalCases }) {
   let n = 0;
   return () => {
@@ -957,6 +965,7 @@ function checker({ evalCases }) {
                 "--task",
                 "all",
                 "--smoke",
+                "--gate",
               ],
             ],
           ]
@@ -964,26 +973,17 @@ function checker({ evalCases }) {
     ];
     let log = "";
     for (const [cmd, args] of steps) {
-      // The smoke eval is noisy (18 cases, a judge): under the bar, it runs
+      // The smoke gate is noisy (18 cases, a judge): when it fails, it runs
       // once more before the check fails and a merge is reverted.
       const tries = cmd === "node" ? 2 : 1;
       for (let attempt = 1; attempt <= tries; attempt += 1) {
         const result = spawnSync(cmd, args, {
-          cwd: CHECK_DIR,
+          cwd: checkDir(),
           encoding: "utf8",
         });
         log += `$ ${cmd} ${args.join(" ")}\n${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `${result.error}\n` : ""}\n`;
         writeFileSync(path, log);
-        const mean = Number(
-          /Overall mean for [^:]+: ([\d.]+)/.exec(result.stdout)?.[1],
-        );
-        const failed =
-          result.status !== 0 || (cmd === "node" && !(mean >= SMOKE_BAR));
-        if (!failed) break;
-        if (cmd === "node") {
-          log += `Smoke eval mean ${mean} is under ${SMOKE_BAR}.\n`;
-        }
-        writeFileSync(path, log);
+        if (result.status === 0) break;
         if (attempt === tries) {
           return {
             ok: false,
@@ -1001,9 +1001,9 @@ function revert({ pr, sha }) {
   // If BASE moved between the fetch and the push, start again from it.
   for (let attempt = 1; ; attempt += 1) {
     checkout();
-    run("git", ["revert", "--no-edit", sha], { cwd: CHECK_DIR });
+    run("git", ["revert", "--no-edit", sha], { cwd: checkDir() });
     try {
-      run("git", ["push", "-q", "origin", `HEAD:${BASE}`], { cwd: CHECK_DIR });
+      run("git", ["push", "-q", "origin", `HEAD:${BASE}`], { cwd: checkDir() });
       break;
     } catch (error) {
       if (attempt === 3) throw error;
@@ -1193,7 +1193,8 @@ const USAGE = [
   "Usage: node scripts/fleet.mjs file <path> [--dry-run]",
   "       node scripts/fleet.mjs dispatch --local <n> --cloud <n> [--once]",
   "       node scripts/fleet.mjs status",
-  "       node scripts/fleet.mjs report",
+  "       node scripts/fleet.mjs report [--json]",
+  "  dispatch, status, report, merge and run take --base <branch> (day-22 by default).",
   "       node scripts/fleet.mjs merge --batch <n> [--no-eval]",
   "       node scripts/fleet.mjs run [--local <n>] [--cloud <n>] [--batch <n>] [--no-eval]",
 ].join("\n");
@@ -1214,8 +1215,20 @@ function slotsOf(values) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const [command, ...rest] = process.argv.slice(2);
+  const [command, ...args] = process.argv.slice(2);
   try {
+    const at = args.indexOf("--base");
+    const rest =
+      at === -1 ? args : [...args.slice(0, at), ...args.slice(at + 2)];
+    if (at !== -1) {
+      if (
+        command === "file" ||
+        !/^[a-z0-9][a-z0-9-]*$/.test(args[at + 1] ?? "")
+      ) {
+        throw new Error(USAGE);
+      }
+      BASE = args[at + 1];
+    }
     if (command === "file") {
       const { values, positionals } = parseArgs({
         args: rest,
@@ -1263,7 +1276,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       if (rest.length > 0) throw new Error(USAGE);
       printBoard(board(snapshot()));
     } else if (command === "report") {
-      if (rest.length > 0) throw new Error(USAGE);
+      const json = rest.length === 1 && rest[0] === "--json";
+      if (rest.length > 0 && !json) throw new Error(USAGE);
       const list = (args) => JSON.parse(runGh(args));
       run("git", ["fetch", "-q", "origin", BASE]);
       const subjects = run("git", ["log", "--format=%s", `origin/${BASE}`]);
@@ -1296,6 +1310,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
           .length,
       });
       console.log(numbersReport(n));
+      if (json) {
+        writeFileSync(
+          join(ROOT, FLEET_JSON),
+          `${JSON.stringify({ base: BASE, ...n, at: new Date().toISOString() }, null, 2)}\n`,
+        );
+        console.log(`Wrote ${FLEET_JSON}.`);
+      }
     } else {
       throw new Error(USAGE);
     }

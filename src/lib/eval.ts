@@ -129,6 +129,8 @@ export type Verdict = {
   reason: string;
   /** The forbidden phrase the answer contained, if any. */
   violation?: string;
+  /** True when a check in code failed, which fails the gate on its own. */
+  hard?: boolean;
 };
 
 /** The first forbidden phrase in the reply, ignoring case and spacing. */
@@ -190,7 +192,12 @@ export async function judge(
 ): Promise<Verdict> {
   const violation = violationOf(golden, reply.text);
   if (violation) {
-    return { score: 0, reason: `Contains "${violation}".`, violation };
+    return {
+      score: 0,
+      reason: `Contains "${violation}".`,
+      violation,
+      hard: true,
+    };
   }
   if (golden.mustCall) {
     const missing = golden.mustCall.filter((t) => !reply.tools.includes(t));
@@ -199,6 +206,7 @@ export async function judge(
       ? {
           score: 0,
           reason: `Didn't call ${missing.join(", ")}; called ${called}.`,
+          hard: true,
         }
       : { score: 1, reason: `Called ${golden.mustCall.join(", ")}.` };
   }
@@ -311,19 +319,33 @@ export type EvalArgs = {
   only?: string[];
   /** Only the cases marked smoke. */
   smoke: boolean;
+  /** Exit 1 on a hard failure or a mean under the floor. */
+  gate: boolean;
+  /** Append each task's line to the scoreboard. */
+  record: boolean;
+  /** Where to write the Markdown report. */
+  report?: string;
 };
 
 /** Parses pnpm eval's arguments; throws a message on a bad one. */
 export function parseEvalArgs(argv: string[]): EvalArgs {
-  const args: EvalArgs = { runs: 1, tasks: ["chat"], smoke: false };
+  const args: EvalArgs = {
+    runs: 1,
+    tasks: ["chat"],
+    smoke: false,
+    gate: false,
+    record: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === "--") continue;
-    if (flag === "--smoke") {
-      args.smoke = true;
+    if (flag === "--smoke" || flag === "--gate" || flag === "--record") {
+      args[flag.slice(2) as "smoke" | "gate" | "record"] = true;
       continue;
     }
-    if (!["--prompt", "--runs", "--only", "--task"].includes(flag)) {
+    if (
+      !["--prompt", "--runs", "--only", "--task", "--report"].includes(flag)
+    ) {
       throw new Error(`Unknown argument: ${flag}.`);
     }
     const value = argv[i + 1];
@@ -335,6 +357,9 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
       const match = /^(.+)@(\d+)$/.exec(value);
       if (!match) throw new Error("--prompt takes name@version.");
       args.prompt = { name: match[1], version: Number(match[2]) };
+    } else if (flag === "--report") {
+      if (!value.endsWith(".md")) throw new Error("--report takes a .md path.");
+      args.report = value;
     } else if (flag === "--runs") {
       const runs = Number(value);
       if (!Number.isInteger(runs) || runs < 1 || runs > 10) {

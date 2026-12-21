@@ -50,6 +50,8 @@ export type Suite = {
   ): AsyncGenerator<{ case: Case; verdict: Verdict }>;
 };
 
+const NO_FIT = "No record fit the schema";
+
 const read = async (file: string) =>
   JSON.parse(await readFile(join(process.cwd(), file), "utf8"));
 
@@ -98,18 +100,37 @@ export async function extractSuite(): Promise<Suite> {
       for await (const { file, labels, source } of documents([
         ...byId.keys(),
       ])) {
+        const c = byId.get(file)!;
+        // A record that never fits its schema throws after its retries:
+        // that is a hard failure of the case. Anything else stops the run.
         const row = await withTrace(trace, () =>
           evaluate(file, source, labels, model),
-        );
-        const reason =
-          row.classified !== row.expected
-            ? `Classified as ${row.classified}.`
-            : row.wrong.length
-              ? `Wrong: ${row.wrong.join(", ")}.`
-              : `${row.right}/${row.scored} fields right.`;
+        ).catch((error: unknown) => {
+          if (error instanceof Error && error.message.startsWith(NO_FIT)) {
+            return error;
+          }
+          throw error;
+        });
+        if (row instanceof Error) {
+          yield {
+            case: c,
+            verdict: { score: 0, reason: `Failed: ${row.message}`, hard: true },
+          };
+          continue;
+        }
+        const wrongKind = row.classified !== row.expected;
+        const reason = wrongKind
+          ? `Classified as ${row.classified}.`
+          : row.wrong.length
+            ? `Wrong: ${row.wrong.join(", ")}.`
+            : `${row.right}/${row.scored} fields right.`;
         yield {
-          case: byId.get(file)!,
-          verdict: { score: documentScore(row), reason },
+          case: c,
+          verdict: {
+            score: documentScore(row),
+            reason,
+            ...(wrongKind && { hard: true }),
+          },
         };
       }
     },

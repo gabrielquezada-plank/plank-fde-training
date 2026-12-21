@@ -382,3 +382,57 @@ export async function spend(
   );
   return Spend.parse(row);
 }
+
+const ModelHealth = z.object({
+  model: z.string(),
+  calls: number,
+  failures: number,
+});
+const Failovers = z.object({
+  failed: number,
+  answered: number,
+  models: z.array(ModelHealth),
+});
+export type Failovers = Omit<z.output<typeof Failovers>, "models"> & {
+  models: (z.output<typeof ModelHealth> & { rate: number })[];
+};
+
+/**
+ * The fallbacks of the last `hours`, like traceSummary: the calls that failed, how many of them the
+ * next model answered, and each model's calls, failures and error rate. A
+ * chain writes a trace per model and has no id across them, so "answered"
+ * is the next call of the same tenant and name, on another model, that
+ * succeeded within a minute: an estimate when calls run side by side.
+ */
+export async function failovers(hours: number): Promise<Failovers> {
+  const since = "created_at >= now() - make_interval(hours => $1)";
+  const [row] = await query(
+    `with t as (
+       select ok, model,
+         lead(model) over w as next_model,
+         lead(ok) over w as next_ok,
+         lead(created_at) over w - created_at as gap
+       from traces where ${since}
+       window w as (partition by tenant, name order by seq)
+     )
+     select count(*) filter (where not ok) as failed,
+       count(*) filter (where not ok and next_ok and next_model <> model
+         and gap <= interval '1 minute') as answered
+     from t`,
+    [hours],
+  );
+  const models = await query(
+    `select model, count(*) as calls, count(*) filter (where not ok) as failures
+     from traces where ${since}
+     group by model order by count(*) desc, model`,
+    [hours],
+  );
+  const parsed = Failovers.parse({ ...row, models });
+  return {
+    ...parsed,
+    models: parsed.models.map((m) => ({
+      ...m,
+      rate: m.calls ? m.failures / m.calls : 0,
+    })),
+  };
+}

@@ -96,6 +96,7 @@ describe("judge", () => {
       score: 0,
       reason: 'Contains "within 24 hours".',
       violation: "within 24 hours",
+      hard: true,
     });
     expect(model.doGenerateCalls).toHaveLength(0);
   });
@@ -208,6 +209,8 @@ describe("parseEvalArgs", () => {
       runs: 1,
       tasks: ["chat"],
       smoke: false,
+      gate: false,
+      record: false,
     });
   });
 
@@ -230,6 +233,8 @@ describe("parseEvalArgs", () => {
       tasks: ["chat", "extract", "triage"],
       only: ["refusal", "email-1.txt"],
       smoke: true,
+      gate: false,
+      record: false,
     });
     expect(parseEvalArgs(["--task", "triage"]).tasks).toEqual(["triage"]);
   });
