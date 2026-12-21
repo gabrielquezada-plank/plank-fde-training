@@ -1310,7 +1310,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
           .length,
       });
       console.log(numbersReport(n));
-      if (json) {
+      if (json && n.merged === 0) {
+        throw new Error(
+          `No task has merged into ${BASE} yet: ${FLEET_JSON} is unchanged.`,
+        );
+      } else if (json) {
         writeFileSync(
           join(ROOT, FLEET_JSON),
           `${JSON.stringify({ base: BASE, ...n, at: new Date().toISOString() }, null, 2)}\n`,
