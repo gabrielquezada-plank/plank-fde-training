@@ -129,7 +129,7 @@ that the small model holds up.
 | `extract`   | `anthropic/small` | measured 1.00 on 18 documents, and on 30                              |
 | `triage`    | `anthropic/small` | measured 0.96 on 12 messages, 0.95 on 30                              |
 | `read`      | `anthropic/small` | no eval; follows `extract`, reading a page or a frame into text       |
-| `judge`     | `anthropic/small` | the user's choice; calibrating it against a person is a later ticket  |
+| `judge`     | `anthropic/small` | the user's choice (D17); it agreed with a person on 20 of 20 replies  |
 
 **Another provider or a bigger model** would be one more entry in `providers.ts` and one
 more route. These evals are how to judge it: run them on it, and move a task only where its
@@ -138,6 +138,45 @@ score beats the current route's by more than the noise, at a price worth paying.
 **Not routed, on purpose:** the explain pipeline (Claude Agent SDK, on the Claude Code
 sign-in), the framework comparison (`pnpm frameworks`, one model on purpose), and the
 terminal chat and its research chain, which use the raw `Provider` interface.
+
+## How far to trust the judge
+
+Checks in code score first, with no model: a forbidden phrase, a missing tool call
+(`mustCall`), a record that fails its schema, or a document read as the wrong kind scores 0.
+That is the one kind of failure that should block a merge on its own. The judge scores the
+rest against the case's criteria, from 0 to 1 with a reason.
+
+**The judge runs on Haiku, like the chat it grades** (decision D17). A model grading its own
+kind of answer can lean kind: in the course's check, a judge one size up scored the same
+answers 0.08 apart. We keep Haiku to keep paid calls on Haiku, and measure the risk instead:
+
+- `pnpm eval:calibrate --collect 20` writes 20 chat replies to `content/eval/labels.json`,
+  taking the judged kinds in turn (action cases are scored in code). A person scores each
+  from 0 to 1, with a note where it isn't 1. The judge never sees those scores.
+- `pnpm eval:calibrate` has the judge score the same replies, and prints each pair, then
+  "Agreement k of n" (within 0.25) and the judge's average offset (judge minus person).
+
+**Our calibration, 2026-12-21:** agreement **20 of 20**, average offset **−0.02**, so the
+Haiku judge is, if anything, slightly stricter than the person. Read it narrowly: the person
+gave full marks to 15 of 20, so only 5 partial or zero scores were tested, and both zeros
+were replies that asked a question back instead of answering. The person first scored those
+2 as 1 (asking back is sensible for an internal assistant), which gave 18 of 20 and −0.12;
+the person then re-scored them against the criteria alone. The next calibration should take
+the lowest-scoring replies of a full run, where the partial scores are, about 10 a week.
+
+**Noise.** Every `pnpm eval` summary ends with the detectable change, `1.96 · sd · √(2/n)`,
+with n the scored answers (cases × runs): "a change under 0.0x is noise at this size". It is a
+rule of thumb, since it treats repeated runs of a case as independent.
+
+| Run                                        | n   | sd   | detectable |
+| ------------------------------------------ | --- | ---- | ---------- |
+| chat, 34 cases × 2 runs (2026-12-21), 0.89 | 68  | 0.21 | 0.07       |
+| chat smoke, 10 cases × 1 run (WB-98), 0.88 | 10  | 0.30 | 0.26       |
+| extraction, 30 × 1 (WB-98), 1.00           | 30  | 0.00 | 0.00       |
+
+So a 5-point change on the chat is noise, a 10-point change is a result, and the smoke
+subset only catches a break. A 3-point change would need about 380 scored answers at sd
+0.21. Block on hard failures; warn on soft regressions.
 
 ## Overriding
 

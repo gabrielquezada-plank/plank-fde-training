@@ -177,11 +177,15 @@ describe("answer", () => {
 
 describe("stats", () => {
   it("gives the mean and the population standard deviation", () => {
-    expect(stats([1, 0.5])).toEqual({ mean: 0.75, sd: 0.25 });
+    expect(stats([1, 0.5])).toEqual({
+      mean: 0.75,
+      sd: 0.25,
+      se: 0.25 / Math.sqrt(2),
+    });
     const same = stats([0.8, 0.8, 0.8]);
     expect(same.mean).toBeCloseTo(0.8, 12);
     expect(same.sd).toBeCloseTo(0, 12);
-    expect(stats([])).toEqual({ mean: 0, sd: 0 });
+    expect(stats([])).toEqual({ mean: 0, sd: 0, se: 0 });
   });
 });
 

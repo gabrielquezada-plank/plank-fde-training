@@ -16,6 +16,8 @@ import {
 import { documents, DOCUMENTS_DIR, documentScore } from "@/lib/eval-documents";
 import { evaluate, Expected } from "@/lib/extract-eval";
 import { triage } from "@/lib/intake";
+import { promptOf, versions } from "@/lib/prompts";
+import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { type TraceContext, withTrace } from "@/lib/tracing";
 
 /**
@@ -142,4 +144,20 @@ export async function triageSuite(): Promise<Suite> {
       }
     },
   };
+}
+
+/** The version asked for, or the live version with the most traffic. */
+export async function promptVersion(asked?: { name: string; version: number }) {
+  const name = asked?.name ?? PROMPT_NAME;
+  if (name === PROMPT_NAME) await promptOf(PROMPT_NAME, "eval", SYSTEM_PROMPT);
+  const all = await versions(name);
+  const chosen = asked
+    ? all.find((v) => v.version === asked.version)
+    : [...all].sort((a, b) => b.share - a.share || a.version - b.version)[0];
+  if (!chosen) {
+    throw new Error(
+      `No prompt ${name}@${asked?.version}. Versions: ${all.map((v) => v.version).join(", ") || "none"}.`,
+    );
+  }
+  return { label: `${name}@${chosen.version}`, text: chosen.text };
 }

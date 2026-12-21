@@ -189,3 +189,12 @@ the bad ones. New questions check that WorkBot uses the right tool, like the
 calculator, and that it refuses tricks such as a fake invoice or an approval
 hidden in a customer's email. Eighteen of the questions form a quick quiz that
 costs about a cent and runs before changes are merged.
+
+**How far to trust the judge (checking the referee against a person).** The
+AI that grades WorkBot's answers is itself an AI, so it was checked against a
+person: WorkBot answered 20 exam questions, a person graded the answers by
+hand, and then the AI grader graded the same answers without seeing the
+person's marks. It landed within a quarter point of the person on all 20, and
+was if anything a touch stricter. Every exam report now also says how big a
+change has to be before it means anything: on the chat's 68 graded answers,
+anything under 0.07 is just noise.

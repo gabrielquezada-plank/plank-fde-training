@@ -202,3 +202,25 @@ through one pull request a person merges.
   `pnpm routes --task <task> --size large` shows the gap.
 - **Date:** 2026-12-21. [`docs/routing.md`](../../docs/routing.md),
   [`src/lib/routing.ts`](../../src/lib/routing.ts)
+
+## D17
+
+**Evals are the development loop, and their judge stays on Haiku, measured against a person.**
+
+- Every task has 30 or more cases; checks in code score first, and the Haiku judge scores
+  the rest against written criteria. Every summary ends with the detectable change.
+- The judge's route stays `anthropic/small`, the same model as the chat it grades.
+
+- **Why:** two reasons.
+  - Haiku keeps every paid call on Haiku, the user's rule, at about $0.0002 a judged answer.
+  - The calibration found no lean: on 20 replies a person scored, the judge agreed within
+    0.25 on all 20, with an average offset of −0.02 (`pnpm eval:calibrate`, 2026-12-21).
+- **Cost:**
+  - The self-grading risk stays: a model can favor answers like its own, which the course
+    measured at 0.08 with a judge one size up. Our calibration tested only 5 partial or zero
+    scores, so it can't rule out a lean on the hard cases.
+  - A person scores about 10 replies a week, the lowest-scoring of a full run first.
+- **To reverse:** `ROUTES=judge=anthropic/large`, or one line in `routes`, then calibrate
+  again on the same labels to compare.
+- **Date:** 2026-12-21. [`docs/routing.md`](../../docs/routing.md),
+  [`cli/eval-calibrate.ts`](../../cli/eval-calibrate.ts)
