@@ -170,3 +170,12 @@ model can answer, the chat says "WorkBot cannot reach its model right now. Try
 again in a minute." with a Retry button, and the question stays on the page. A
 switch fakes an outage on a developer's machine, so the failure can be
 practised and seen in the call log, without waiting for a real one.
+
+**Choosing the routing from evals (a test drive before buying).** One command
+now gives the three jobs that have a test, answering questions, reading
+documents and sorting messages, their exam on the small model, and prints a
+table of the score, the cost per question and how long the slowest answers
+took. On the first run Haiku scored 0.91, 1.00 and 0.96, at under a tenth of a
+cent per question, for 2 cents in all, so every job stays on the small model.
+The bigger model's rows say "not measured" until someone decides a job is
+worth trying on it.

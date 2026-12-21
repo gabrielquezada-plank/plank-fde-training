@@ -354,3 +354,31 @@ export async function traceSummary(
     latest: rows.map((row) => Trace.parse(row)),
   };
 }
+
+const Spend = z.object({
+  calls: number,
+  dollars: number,
+  p95: number.nullable(),
+});
+export type Spend = z.output<typeof Spend>;
+
+/**
+ * The calls under one trace context since a moment: how many, what they
+ * cost, and the 95th-percentile latency in milliseconds (null with no
+ * calls). A context without a prompt matches only calls without one.
+ */
+export async function spend(
+  context: TraceContext,
+  since: Date,
+): Promise<Spend> {
+  const [row] = await query(
+    `select count(*) as calls,
+       coalesce(sum(dollars), 0) as dollars,
+       percentile_cont(0.95) within group (order by ms) as p95
+     from traces
+     where tenant = $1 and name = $2 and prompt is not distinct from $3
+       and created_at >= $4`,
+    [context.tenant, context.name, context.prompt ?? null, since],
+  );
+  return Spend.parse(row);
+}

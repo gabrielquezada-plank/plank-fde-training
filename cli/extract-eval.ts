@@ -6,20 +6,14 @@
 // in the repository. 2 Haiku calls per document on the API key, so it is
 // paid; it runs the documents one after another.
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-const DIR = join(process.cwd(), "content/eval/documents");
 const USAGE = "Usage: pnpm extract:eval [--help]";
 const HELP = `${USAGE}
 
 Classifies and extracts the 18 labeled documents, then prints a row per
 document and the scores. It is paid: 2 Haiku calls per document on the API
 key, 36 calls in all. It takes no other options.`;
-
-const escape = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
@@ -45,54 +39,20 @@ async function main() {
 
   // Loaded here, not at the top: these modules need the API key at load time,
   // and --help and usage errors must not need it.
-  const { chromium } = await import("playwright-core");
-  const { findBrowser } = await import("@/lib/browser-agent");
   const { modelFor } = await import("@/lib/routing");
-  const { Expected, evaluate, HEADER, row, summary } =
-    await import("@/lib/extract-eval");
+  const { documents } = await import("@/lib/eval-documents");
+  const { evaluate, HEADER, row, summary } = await import("@/lib/extract-eval");
   const { costOf } = await import("@/lib/providers");
 
-  const browserOptions = findBrowser();
-  if (!browserOptions) {
-    throw new Error(
-      "No Chrome or Chromium found. Install Google Chrome, or run pnpm exec playwright-core install chromium.",
-    );
-  }
-  const expected = Expected.parse(
-    JSON.parse(await readFile(join(DIR, "expected.json"), "utf8")),
-  );
   const model = modelFor("extract");
-  const browser = await chromium.launch({ ...browserOptions, headless: true });
   const rows = [];
-  try {
-    const page = await browser.newPage({
-      viewport: { width: 820, height: 600 },
-    });
-    console.log(HEADER);
-    for (const [file, labels] of Object.entries(expected)) {
-      const raw = await readFile(join(DIR, file), "utf8");
-      const html = file.endsWith(".txt")
-        ? `<pre style="font:15px/1.5 Menlo,monospace;white-space:pre-wrap;margin:32px">${escape(raw)}</pre>`
-        : raw;
-      await page.setContent(html, { waitUntil: "load" });
-      const source =
-        labels.kind === "invoice"
-          ? {
-              kind: "file" as const,
-              data: new Uint8Array(await page.pdf({ format: "A4" })),
-              mediaType: "application/pdf" as const,
-            }
-          : {
-              kind: "file" as const,
-              data: new Uint8Array(await page.screenshot({ fullPage: true })),
-              mediaType: "image/png" as const,
-            };
-      const result = await evaluate(file, source, labels, model);
-      rows.push(result);
-      console.log(row(result));
-    }
-  } finally {
-    await browser.close();
+  const expected: Record<string, Record<string, unknown>> = {};
+  console.log(HEADER);
+  for await (const { file, labels, source } of documents()) {
+    expected[file] = labels.fields;
+    const result = await evaluate(file, source, labels, model);
+    rows.push(result);
+    console.log(row(result));
   }
 
   console.log(`\n${summary(rows)}`);
@@ -102,7 +62,7 @@ async function main() {
     for (const miss of misses) {
       for (const [field, value] of Object.entries(miss.got)) {
         console.log(
-          `- ${miss.file} ${field}: ${JSON.stringify(value)} (expected ${JSON.stringify(expected[miss.file].fields[field])})`,
+          `- ${miss.file} ${field}: ${JSON.stringify(value)} (expected ${JSON.stringify(expected[miss.file][field])})`,
         );
       }
     }

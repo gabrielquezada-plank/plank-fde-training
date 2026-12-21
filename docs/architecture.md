@@ -143,7 +143,9 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 - **Inngest over a queue in Postgres**, because waits and retries come built in, at the price
   of a second service that must be up.
 - **Haiku by default over Sonnet**, because most calls are short and structured, at the price
-  of weaker writing where Sonnet is not chosen.
+  of weaker writing where Sonnet is not chosen. Measured with `pnpm routes`: chat 0.91,
+  extraction 1.00, triage 0.96 on Haiku, at $0.0001 to $0.0008 a case (D16,
+  [`docs/routing.md`](routing.md)).
 - **One Postgres over a separate vector store**, because the data is small, at the price of
   scaling both together.
 - **Our own loops over an agent framework**, because on the same agent LangGraph.js, the
@@ -195,7 +197,7 @@ has a partial one; Voyage and Brave degrade:
 
 **Proposed backlog items:**
 
-- **A second model in the chain:** every task runs on Haiku alone, so a Haiku outage
+- **A second model in the chain:** every task runs on Haiku alone (D16), so a Haiku outage
   reaches the person. A second route behind it (Sonnet, or another provider) would answer
   instead, at its price.
 - **A circuit breaker:** the fallback is per call, so a turn of 3 steps pays for the failed

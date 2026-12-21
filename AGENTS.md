@@ -18,6 +18,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm test:live:api` | The same tests on the Anthropic API key (costs money)          |
 | `pnpm inngest`       | Inngest's dev server at localhost:8288, for the workflows      |
 | `pnpm eval`          | Golden set: answers and judges 12 cases (API key, costs money) |
+| `pnpm routes`        | Chat, extraction and triage evals per model size (API key)     |
 | `pnpm frameworks`    | Research agent on LangGraph, Claude or OpenAI SDK (paid)       |
 | `pnpm check`         | lint, Prettier check, typecheck, tests and build; CI runs this |
 

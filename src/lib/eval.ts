@@ -2,6 +2,7 @@ import { generateText, isStepCount, type LanguageModel, Output } from "ai";
 import { z } from "zod";
 
 import { chatTools } from "@/lib/chat";
+import { PRIORITIES, TEAMS } from "@/lib/request-model";
 
 /**
  * The golden set: the regression suite for prompt changes. Each case is a
@@ -31,6 +32,36 @@ export const Golden = z
   .refine((cases) => new Set(cases.map((c) => c.id)).size === cases.length, {
     error: "Every case needs its own id.",
   });
+
+/**
+ * The triage set: a message, and the team and priority a person would give
+ * it, by the routing rules in the triage schema (src/lib/intake.ts).
+ */
+export const IntakeCase = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  message: z.string().min(1),
+  team: z.enum(TEAMS),
+  priority: z.enum(PRIORITIES),
+});
+export type IntakeCase = z.infer<typeof IntakeCase>;
+
+export const IntakeCases = z
+  .array(IntakeCase)
+  .min(1)
+  .refine((cases) => new Set(cases.map((c) => c.id)).size === cases.length, {
+    error: "Every case needs its own id.",
+  });
+
+/** Half a point for the right team, half for the right priority. */
+export function triageScore(
+  expected: Pick<IntakeCase, "team" | "priority">,
+  got: Pick<IntakeCase, "team" | "priority">,
+): number {
+  return (
+    (expected.team === got.team ? 0.5 : 0) +
+    (expected.priority === got.priority ? 0.5 : 0)
+  );
+}
 
 /** The most rounds of the tool loop an answer gets. */
 export const ANSWER_STEPS = 6;
@@ -184,3 +215,37 @@ export function row(golden: Golden, verdicts: Verdict[]): string {
 
 export const HEADER =
   "| case | kind | mean | sd | last reason |\n| --- | --- | --- | --- | --- |";
+
+/** The tasks with an eval, which pnpm routes measures. */
+export const MEASURED = ["chat", "extract", "triage"] as const;
+export type Measured = (typeof MEASURED)[number];
+
+/** One task on one size: its scores and what the run's traces say it cost. */
+export type RouteCell = {
+  task: Measured;
+  size: "small" | "large";
+  /** Absent when the size wasn't run. */
+  measured?: {
+    scores: number[];
+    cases: number;
+    calls: number;
+    dollars: number;
+    /** Milliseconds; null with no calls. */
+    p95: number | null;
+  };
+};
+
+export const ROUTES_HEADER =
+  "| task | size | score | sd | $ per case | p95 | calls |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |";
+
+/** One row of pnpm routes' table; an unmeasured size says so. */
+export function routeRow(cell: RouteCell): string {
+  const m = cell.measured;
+  if (!m) {
+    return `| ${cell.task} | ${cell.size} | not measured | | | | |`;
+  }
+  const { mean, sd } = stats(m.scores);
+  const perCase = m.cases ? m.dollars / m.cases : 0;
+  const p95 = m.p95 === null ? "—" : `${(m.p95 / 1000).toFixed(1)} s`;
+  return `| ${cell.task} | ${cell.size} | ${mean.toFixed(2)} | ${sd.toFixed(2)} | $${perCase.toFixed(4)} | ${p95} | ${m.calls} |`;
+}
