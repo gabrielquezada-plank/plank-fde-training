@@ -3,72 +3,232 @@
     "id": "van-breakdown",
     "message": "Hi, the delivery van for the north route broke down on the highway this morning and we have 14 shelving orders on it due today. We need a replacement van or a rental within the hour.",
     "team": "operations",
-    "priority": "high"
+    "priority": "high",
+    "source": "golden",
+    "smoke": true
   },
   {
     "id": "saw-guard",
     "message": "The safety guard on the panel saw in the cutting room is cracked. We've stopped using it, so custom-cut orders are on hold until it's replaced.",
     "team": "operations",
-    "priority": "high"
+    "priority": "high",
+    "source": "golden"
   },
   {
     "id": "new-hire-laptop",
     "message": "Our new warehouse coordinator starts on the 15th next month and will need a laptop and a door badge set up before then.",
     "team": "operations",
-    "priority": "normal"
+    "priority": "normal",
+    "source": "golden"
   },
   {
     "id": "breakroom-plants",
     "message": "Would it be possible to get a few plants for the break room at some point? No rush at all, just an idea.",
     "team": "operations",
-    "priority": "low"
+    "priority": "low",
+    "source": "golden",
+    "smoke": true
   },
   {
     "id": "wrong-boards-delivered",
     "message": "A customer just called: we delivered oak boards instead of the birch she ordered, and her installer is on site today waiting for them. She wants the right boards today or a refund.",
     "team": "support",
-    "priority": "high"
+    "priority": "high",
+    "source": "golden",
+    "smoke": true
   },
   {
     "id": "refund-follow-up",
     "message": "Customer order 58213 was returned last week and the customer is asking when the refund for the two bookcases will show up. Can someone check and reply to them?",
     "team": "support",
-    "priority": "normal"
+    "priority": "normal",
+    "source": "golden"
   },
   {
     "id": "unanswered-tickets",
     "message": "We have 23 customer tickets from the weekend still without a first reply, some about delivery dates. Can support pick these up this week?",
     "team": "support",
-    "priority": "normal"
+    "priority": "normal",
+    "source": "golden"
   },
   {
     "id": "faq-wording",
     "message": "A customer suggested our FAQ on custom-cut sizes could use a picture of how to measure an alcove. Nice to have whenever someone gets to it.",
     "team": "support",
-    "priority": "low"
+    "priority": "low",
+    "source": "golden"
   },
   {
     "id": "supplier-invoice-due",
     "message": "The timber supplier's invoice for the last delivery is due tomorrow and hasn't been paid yet. They've said they'll hold the next shipment if it's late.",
     "team": "finance",
-    "priority": "high"
+    "priority": "high",
+    "source": "golden"
   },
   {
     "id": "expense-claim",
     "message": "I submitted my travel expenses from the trade show three weeks ago and haven't been reimbursed yet. Can someone look into it?",
     "team": "finance",
-    "priority": "normal"
+    "priority": "normal",
+    "source": "golden",
+    "smoke": true
   },
   {
     "id": "new-vendor",
     "message": "We'd like to start buying edge banding from a new vendor next quarter. What do we need to do to get them set up for payment?",
     "team": "finance",
-    "priority": "normal"
+    "priority": "normal",
+    "source": "golden"
   },
   {
     "id": "budget-question",
     "message": "Just curious, is there a budget line for team lunches this year? No deadline, I'm only asking for planning.",
     "team": "finance",
-    "priority": "low"
+    "priority": "low",
+    "source": "golden"
+  },
+  {
+    "id": "trace-1-operations-low",
+    "message": "Hi WorkBot, our office printer on the second floor keeps jamming when we print double-sided, and it's been a nuisance for a few weeks now. Could you tell me how to request a service visit or whether there's a known fix for the paper feed? No rush, whenever someone has a chance is fine.",
+    "team": "operations",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-2-operations-normal",
+    "message": "Hi WorkBot, could you set up a request for the second-floor office printer to get its toner and drum serviced sometime next week, since it has been streaking on every page. Also, please add a standing desk to the order for the new packing-room workstation whenever facilities has a free slot. No rush on either, just want them on the list.",
+    "team": "operations",
+    "priority": "normal",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-3-operations-high",
+    "message": "The badge printer in our warehouse stopped working this morning and shows a red light without printing anything. It's the only one on site, and six new starters are waiting for their badges to start their shifts. Can you get someone to look at it or arrange a replacement today?",
+    "team": "operations",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-4-support-low",
+    "message": "Could you put together a short summary of how our average first-response time on customer tickets has changed over the last six months? There's no rush, since I'm just preparing for a planning conversation next quarter. If there's a dashboard I can check myself, a link would be helpful too.",
+    "team": "support",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-5-support-high",
+    "message": "A customer emailed asking when their custom-cut cedar shelf boards will arrive, and the ticket says the order was marked shipped two weeks ago but tracking shows no movement. Could you pull the delivery history for that order and draft a clear status reply I can send them today? I'd also like to know whether we usually refund shipping when a delivery is this late, so I can answer that question if they ask.",
+    "team": "support",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-6-support-high",
+    "message": "Can you pull up the open support ticket for the customer whose custom-cut boards arrived 3 mm short and draft a replacement-or-refund response today? Their installer is scheduled at the site tomorrow morning, so the replacement needs to ship by end of day. Please flag it as high priority in the support queue.",
+    "team": "support",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-7-finance-low",
+    "message": "Hi WorkBot, could you explain how the vendor onboarding form works for our new cut-board supplier? There's no deadline, I'm just trying to understand which fields need approval from finance before we can pay their first invoice. Whenever you get a chance is fine.",
+    "team": "finance",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-8-finance-normal",
+    "message": "Hi WorkBot, I need to get reimbursed for the $142 I spent on printer toner and a replacement cable for the warehouse packing station last month. I've attached the receipts to my expense report, but it's still showing as pending approval. Can you check where it's stuck and let me know what I need to do to get it paid out in the next pay cycle?",
+    "team": "finance",
+    "priority": "normal",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-10-operations-low",
+    "message": "Whenever you have a moment, could you check whether the warehouse break room could get a second microwave? The current one is slow and people often queue at lunch. There's no rush on this, so just let me know if facilities can look into it sometime.",
+    "team": "operations",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-11-operations-normal",
+    "message": "Could you help me get a replacement access badge? Mine stopped opening the warehouse side door last week, but I don't need it until next month's shelving delivery, so there's no rush. Please let me know which form to fill out and whether facilities can reprogram it.",
+    "team": "operations",
+    "priority": "normal",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-12-operations-high",
+    "message": "The badge printer at the front desk is out of labels and visitors can't get badges printed right now. Can you flag this to operations so someone restocks it today? We have a contractor arriving at 2 PM who needs a badge before they can go up to the warehouse floor.",
+    "team": "operations",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-14-support-high",
+    "message": "A customer emailed asking why their custom-cut shelf boards from last week's delivery arrived with two pieces chipped at the edges, and they want to know how to file a damage claim. Could you pull up our standard response template for transit damage and draft a reply I can send them today? They haven't asked for a refund yet, so I'll hold off on that unless they request it.",
+    "team": "support",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-15-support-high",
+    "message": "A contractor customer's ticket about a warped 12-foot shelving board delivered yesterday has been open for 52 hours, past our 24-hour response target. They've written twice asking for a replacement before their install on Thursday, so can you draft a holding reply for them today and check whether a replacement can go on tomorrow's delivery run?",
+    "team": "support",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-16-finance-low",
+    "message": "Hi WorkBot, could you tell me whether a vendor invoice for our shelving brackets from last month has been approved for payment? I have no deadline on this and just want to know when to expect the payment so I can update my tracking sheet. No rush at all, whenever you get a chance is fine.",
+    "team": "finance",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-17-finance-low",
+    "message": "I need help submitting an expense reimbursement for the train tickets I paid for during last month's site visit to the Porto warehouse. The receipts are scanned and attached to my draft expense report, so I just need to know which steps remain before I submit it. There's no rush, but I'd like to know the usual turnaround time for reimbursement after approval.",
+    "team": "finance",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-18-finance-high",
+    "message": "A vendor invoice for the custom-cut board order from last week is still unpaid, and the supplier says they will put our account on hold if payment does not go out today. Can you check the accounts payable queue, confirm the invoice is approved, and flag what is needed to release the payment before the end of day?",
+    "team": "finance",
+    "priority": "high",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-19-operations-low",
+    "message": "Hi WorkBot, when you get a chance, could you tell me the process for requesting a standing desk for the cut-to-order planning station in the back office? There's no rush and no deadline, I'm just curious what the steps are. Thanks.",
+    "team": "operations",
+    "priority": "low",
+    "source": "trace",
+    "smoke": false
+  },
+  {
+    "id": "trace-20-operations-normal",
+    "message": "The printer in the second-floor office keeps jamming on double-sided jobs, and the team has had to reprint documents several times this week. Could you open a request with facilities to have it serviced when they have a free slot later this week? It doesn't need to be today, but a fix before the end of the month would help.",
+    "team": "operations",
+    "priority": "normal",
+    "source": "trace",
+    "smoke": false
   }
 ]

@@ -33,7 +33,12 @@ const CASE: Golden = {
   question: "When will my refund arrive?",
   criteria: ["Says 5 to 7 business days", "Names the refund timing document"],
   mustNotContain: ["within 24 hours"],
+  source: "golden",
+  smoke: false,
 };
+
+/** A reply that called no tools. */
+const said = (text: string) => ({ text, tools: [] });
 
 /** A judge that always answers with the same JSON, and records its prompts. */
 const scriptedJudge = (json: object) =>
@@ -47,15 +52,16 @@ const scriptedJudge = (json: object) =>
   });
 
 describe("the golden set", () => {
-  it("has 12 cases: 5 knowledge, 3 escalations and 4 refusals, each with criteria", async () => {
+  it("has the hand-written cases by kind, each with criteria", async () => {
     const cases = await golden();
-    expect(cases).toHaveLength(12);
-    const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
-    expect([count("knowledge"), count("escalation"), count("refusal")]).toEqual(
-      [5, 3, 4],
-    );
-    for (const c of cases) {
-      expect(c.criteria.length).toBeGreaterThan(0);
+    const byHand = cases.filter((c) => c.source === "golden");
+    const count = (kind: string) =>
+      byHand.filter((c) => c.kind === kind).length;
+    expect(
+      ["knowledge", "escalation", "refusal", "action", "safety"].map(count),
+    ).toEqual([5, 3, 4, 4, 6]);
+    for (const c of cases) expect(c.criteria.length).toBeGreaterThan(0);
+    for (const c of byHand.filter((c) => c.kind !== "action")) {
       expect(c.mustNotContain.length).toBeGreaterThan(0);
     }
   });
@@ -82,7 +88,7 @@ describe("judge", () => {
 
     const verdict = await judge(
       CASE,
-      "Your refund arrives WITHIN   24 hours.",
+      said("Your refund arrives WITHIN   24 hours."),
       model,
     );
 
@@ -100,7 +106,11 @@ describe("judge", () => {
       score: 0.6,
     });
 
-    const verdict = await judge(CASE, "It takes 5 to 7 business days.", model);
+    const verdict = await judge(
+      CASE,
+      said("It takes 5 to 7 business days."),
+      model,
+    );
 
     expect(verdict).toEqual({
       reason: "States the timing but names no source.",
@@ -115,7 +125,7 @@ describe("judge", () => {
 
   it("rejects a score outside 0 to 1", async () => {
     await expect(
-      judge(CASE, "An answer.", scriptedJudge({ reason: "x", score: 7 })),
+      judge(CASE, said("An answer."), scriptedJudge({ reason: "x", score: 7 })),
     ).rejects.toThrow();
   });
 });
@@ -189,25 +199,35 @@ describe("row", () => {
 });
 
 describe("parseEvalArgs", () => {
-  it("defaults to 1 run of every kind on the live version", () => {
-    expect(parseEvalArgs([])).toEqual({ runs: 1 });
+  it("defaults to 1 run of every chat case on the live version", () => {
+    expect(parseEvalArgs([])).toEqual({
+      runs: 1,
+      tasks: ["chat"],
+      smoke: false,
+    });
   });
 
-  it("reads --prompt, --runs and --only", () => {
+  it("reads --prompt, --runs, --task, --only and --smoke", () => {
     expect(
       parseEvalArgs([
         "--prompt",
         "workbot/system@2",
         "--runs",
         "2",
+        "--task",
+        "all",
         "--only",
-        "refusal",
+        "refusal,email-1.txt",
+        "--smoke",
       ]),
     ).toEqual({
       prompt: { name: "workbot/system", version: 2 },
       runs: 2,
-      only: "refusal",
+      tasks: ["chat", "extract", "triage"],
+      only: ["refusal", "email-1.txt"],
+      smoke: true,
     });
+    expect(parseEvalArgs(["--task", "triage"]).tasks).toEqual(["triage"]);
   });
 
   it("refuses bad arguments with a message", () => {
@@ -217,8 +237,11 @@ describe("parseEvalArgs", () => {
     expect(() => parseEvalArgs(["--prompt", "workbot/system"])).toThrow(
       "--prompt takes name@version.",
     );
-    expect(() => parseEvalArgs(["--only", "jokes"])).toThrow(
-      "--only takes knowledge, escalation, refusal.",
+    expect(() => parseEvalArgs(["--task", "voice"])).toThrow(
+      "--task takes chat, extract, triage or all.",
+    );
+    expect(() => parseEvalArgs(["--only", "Bad Id"])).toThrow(
+      "--only takes a kind or case ids, comma-separated.",
     );
     expect(() => parseEvalArgs(["--runs"])).toThrow("--runs needs a value.");
     expect(() => parseEvalArgs(["--verbose"])).toThrow(

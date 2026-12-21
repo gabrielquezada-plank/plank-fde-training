@@ -20,7 +20,10 @@ const escape = (text: string) =>
  * paths with no binary files in the repository. The browser closes when the
  * loop ends, however it ends.
  */
-export async function* documents(): AsyncGenerator<{
+export async function* documents(
+  /** Only these files, when given. */
+  only?: string[],
+): AsyncGenerator<{
   file: string;
   labels: Expected[string];
   source: Source;
@@ -40,6 +43,7 @@ export async function* documents(): AsyncGenerator<{
       viewport: { width: 820, height: 600 },
     });
     for (const [file, labels] of Object.entries(expected)) {
+      if (only && !only.includes(file)) continue;
       const raw = await readFile(join(DOCUMENTS_DIR, file), "utf8");
       const html = file.endsWith(".txt")
         ? `<pre style="font:15px/1.5 Menlo,monospace;white-space:pre-wrap;margin:32px">${escape(raw)}</pre>`

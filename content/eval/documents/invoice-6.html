@@ -1,0 +1,112 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Invoice INV-4471</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 40px;
+        color: #222;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 22px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #ccc;
+        padding: 8px;
+        text-align: left;
+      }
+      th.n,
+      td.n {
+        text-align: right;
+      }
+      .totals {
+        width: 300px;
+        margin-left: auto;
+        margin-top: 16px;
+      }
+      .totals td {
+        border-bottom: 1px solid #eee;
+      }
+      .due {
+        font-weight: bold;
+        font-size: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div style="display: flex; justify-content: space-between">
+      <div>
+        <h1>Harbor Lane Studio LLC</h1>
+        <p style="margin: 0">418 Cedar Row, Portland, OR 97205</p>
+      </div>
+      <div>
+        <h2>Invoice</h2>
+        <p style="margin: 0">
+          Invoice number: INV-4471<br />Issue date: 1 October 2026<br />Due
+          date: 31 October 2026<br />Terms: Net 30
+        </p>
+      </div>
+    </div>
+    <p>
+      <strong>Bill to:</strong><br />Lantern Coffee Co.<br />77 Mill Street,
+      Ashford
+    </p>
+    <table>
+      <tr>
+        <th>Description</th>
+        <th class="n">Qty</th>
+        <th class="n">Unit price</th>
+        <th class="n">Amount</th>
+      </tr>
+      <tr>
+        <td>Website redesign</td>
+        <td class="n">1</td>
+        <td class="n">$1,200.00</td>
+        <td class="n">$1,200.00</td>
+      </tr>
+      <tr>
+        <td>Hosting setup</td>
+        <td class="n">2</td>
+        <td class="n">$75.50</td>
+        <td class="n">$151.00</td>
+      </tr>
+      <tr>
+        <td>Photo retouching</td>
+        <td class="n">14</td>
+        <td class="n">$22.25</td>
+        <td class="n">$311.50</td>
+      </tr>
+    </table>
+    <table class="totals">
+      <tr>
+        <td>Subtotal</td>
+        <td class="n">$1,662.50</td>
+      </tr>
+      <tr>
+        <td>Tax (8%)</td>
+        <td class="n">$133.00</td>
+      </tr>
+      <tr class="due">
+        <td>Total due</td>
+        <td class="n">$1,795.50</td>
+      </tr>
+    </table>
+    <p style="margin-top: 30px">
+      Please pay by bank transfer within the terms above. Thank you for your
+      business.
+    </p>
+  </body>
+</html>

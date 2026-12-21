@@ -200,7 +200,11 @@ const STATE_FILE = ".fleet.json";
 export const MAX_ATTEMPTS = 3;
 const CLOUD_TIMEOUT_MINUTES = 120;
 const PERSON_LABEL = "needs-person";
-/** The smoke eval's bar: it catches an assistant that stopped answering. */
+/**
+ * The smoke eval's bar, over its 18 cases (10 chat, 4 documents, 4 triage
+ * messages): it catches an assistant that stopped answering. Haiku scores
+ * about 0.9 to 1.0 on each task, so 0.5 only trips on a real break.
+ */
 const SMOKE_BAR = 0.5;
 
 /** What a local agent may run: its own branch's work and nothing else. */
@@ -950,8 +954,9 @@ function checker({ evalCases }) {
                 "--import",
                 "tsx",
                 "cli/eval.ts",
-                "--only",
-                "knowledge",
+                "--task",
+                "all",
+                "--smoke",
               ],
             ],
           ]
@@ -959,7 +964,7 @@ function checker({ evalCases }) {
     ];
     let log = "";
     for (const [cmd, args] of steps) {
-      // The smoke eval is noisy (5 answers, a judge): under the bar, it runs
+      // The smoke eval is noisy (18 cases, a judge): under the bar, it runs
       // once more before the check fails and a merge is reverted.
       const tries = cmd === "node" ? 2 : 1;
       for (let attempt = 1; attempt <= tries; attempt += 1) {

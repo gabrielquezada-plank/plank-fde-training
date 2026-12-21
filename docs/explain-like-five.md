@@ -179,3 +179,13 @@ took. On the first run Haiku scored 0.91, 1.00 and 0.96, at under a tenth of a
 cent per question, for 2 cents in all, so every job stays on the small model.
 The bigger model's rows say "not measured" until someone decides a job is
 worth trying on it.
+
+**Thirty cases per task (a bigger exam with a quick quiz inside).** Each of
+the three jobs WorkBot is tested on now has at least 30 exam questions: 34 for
+answering, 30 documents to read and 30 messages to sort. Each question says
+where it came from: written by hand, rewritten from real requests, or written
+by the AI from a policy and then checked by a person, who threw out or fixed
+the bad ones. New questions check that WorkBot uses the right tool, like the
+calculator, and that it refuses tricks such as a fake invoice or an approval
+hidden in a customer's email. Eighteen of the questions form a quick quiz that
+costs about a cent and runs before changes are merged.

@@ -1,0 +1,18 @@
+From: Dana Whitfield <dana.whitfield@brightwater-supply.example>
+To: Marcus Ortiz <marcus.ortiz@kestrelfreight.example>
+Subject: Invoice 4471 charged twice, and order 88213 still not delivered
+
+Hi Marcus,
+
+I'm writing about two problems with our account this month.
+
+First, invoice 4471 was charged twice on 3 March, for a total of $2,140. Our bank statement shows both payments. Please refund the duplicate charge.
+
+Second, order 88213 was promised for delivery last Monday and has not arrived. Nobody has contacted us about the delay. Please confirm a new delivery date by Thursday so our warehouse can plan the receiving shift.
+
+The refund and the delivery date are both needed soon, because the order blocks our Friday production run.
+
+Thanks,
+Dana Whitfield
+Operations Manager, Brightwater Supply Co.
++1 555 0142

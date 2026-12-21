@@ -10,17 +10,16 @@ import type { Row } from "@/lib/extract-eval";
 import { PRIORITIES, TEAMS } from "@/lib/request-model";
 
 describe("the triage set", () => {
-  it("has 12 cases, 4 per team, across every priority", async () => {
+  it("has at least 30 cases, every team at every priority", async () => {
     const cases = IntakeCases.parse(
       JSON.parse(
         await readFile(join(process.cwd(), "content/eval/intake.json"), "utf8"),
       ),
     );
 
-    expect(cases).toHaveLength(12);
+    expect(cases.length).toBeGreaterThanOrEqual(30);
     for (const team of TEAMS) {
       const mine = cases.filter((c) => c.team === team);
-      expect(mine).toHaveLength(4);
       expect(new Set(mine.map((c) => c.priority))).toEqual(new Set(PRIORITIES));
     }
   });
@@ -31,6 +30,7 @@ describe("the triage set", () => {
       message: "Printer jam",
       team: "operations",
       priority: "low",
+      source: "golden",
     };
     expect(IntakeCases.safeParse([one, one]).success).toBe(false);
     expect(IntakeCases.safeParse([{ ...one, team: "legal" }]).success).toBe(
