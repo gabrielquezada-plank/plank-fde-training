@@ -82,6 +82,11 @@ first; open a note by its path only when the task needs it, and cite the note yo
 on. The brain is ours; the knowledge base in `content/knowledge/` is the customer's, and
 WorkBot's assistant reads only that.
 
+**Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
+`extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; one table
+there picks the model, and `ROUTES` overrides it. Never put a model id in application code.
+`docs/routing.md` explains the table.
+
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.

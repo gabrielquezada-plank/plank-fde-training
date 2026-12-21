@@ -150,3 +150,14 @@ half a cent and under 22 seconds. So the choice came down to fit rather than
 price. WorkBot keeps its own simple loops for everyday work, keeps the Claude
 kit where it already helps, saves the board-game kit for the first job that
 must stop and wait for a person, and treats the third kit as ideas to borrow.
+
+## Choosing the model
+
+**One layer, routed by task (a job board that says who does each job).** Every
+place in WorkBot that asks an AI model for something now says what kind of job
+it is, such as chatting, triaging a request, reading a page or judging an
+answer, instead of picking a model itself. One table lists the 8 kinds of job
+and which model does each, so moving a job to a bigger model is a one-line
+change, or a setting, with no code to hunt through. Today every job goes to
+Haiku, the small, cheap model. A mistyped setting stops WorkBot with a message
+listing the jobs and models it accepts, instead of quietly guessing.

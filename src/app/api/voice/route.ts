@@ -5,8 +5,8 @@ import {
   type VoiceFailed,
 } from "@/app/api/voice/types";
 import { track } from "@/lib/analytics";
-import { chatModel } from "@/lib/chat";
 import { rateLimited } from "@/lib/rate-limit";
+import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 import { voiceTurn, type VoiceReply } from "@/lib/voice";
 
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   let reply: VoiceReply;
   try {
     reply = await withTrace({ tenant: "api", name: "voice" }, () =>
-      voiceTurn(body.data.turns, chatModel("small")),
+      voiceTurn(body.data.turns, modelFor("chat")),
     );
   } catch {
     return Response.json(

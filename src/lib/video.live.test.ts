@@ -7,7 +7,7 @@ import { chromium } from "playwright-core";
 import { describe, expect, it } from "vitest";
 
 import { findBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import {
   askRecording,
@@ -81,7 +81,7 @@ describe("video live", () => {
           file,
         ]);
 
-        const model = chatModel("small");
+        const model = modelFor("read");
         const frames = await extractFrames(file);
         const { scenes } = await describeFrames(frames, model);
         const { timeline } = await summarize(scenes, model);

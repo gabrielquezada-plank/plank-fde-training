@@ -16,7 +16,8 @@ import {
   type BadRequest,
 } from "@/app/api/chat/types";
 import { MAX_ROUNDS } from "@/lib/providers";
-import { chatModel, chatTools } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
+import { chatTools } from "@/lib/chat";
 import {
   extractMemories,
   listMemories,
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
   let context: Compacted;
   try {
     context = await withTrace({ tenant, name: "summary" }, () =>
-      compact(chatModel("small"), messages.data, CONTEXT_BUDGET),
+      compact(modelFor("summarize"), messages.data, CONTEXT_BUDGET),
     );
   } catch (error) {
     // A failed summary must not break the chat: answer from what fits.
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
   // Every round of the tool loop starts inside the trace and keeps it.
   const result = withTrace({ tenant, name: "chat", prompt: prompt.label }, () =>
     streamText({
-      model: chatModel(),
+      model: modelFor("chat"),
       system,
       messages: modelMessages,
       tools: chatTools,
@@ -192,7 +193,7 @@ export async function POST(request: Request) {
         after(async () => {
           try {
             const facts = await withTrace({ tenant, name: "memory" }, () =>
-              extractMemories(chatModel("small"), { user, assistant }, known),
+              extractMemories(modelFor("extract"), { user, assistant }, known),
             );
             await remember(visitor, facts);
           } catch (error) {

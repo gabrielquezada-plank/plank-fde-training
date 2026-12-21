@@ -135,10 +135,12 @@ export const INNGEST_EVENT_KEY = readOptional("INNGEST_EVENT_KEY");
 export const INNGEST_SIGNING_KEY = readOptional("INNGEST_SIGNING_KEY");
 
 /**
- * The model the web chat uses. Optional: without it, the chat uses the
- * provider's default model. The live suite sets it to the small model.
+ * Overrides of the routing table (src/lib/routing.ts), as comma-separated
+ * task=provider/size pairs such as chat=anthropic/large. Optional: empty
+ * means the table as written. A bad pair fails the first call that needs a
+ * model.
  */
-export const CHAT_MODEL = readOptional("CHAT_MODEL");
+export const ROUTES = readOptional("ROUTES");
 
 /**
  * The chat's context budget in tokens, for the message history only: the

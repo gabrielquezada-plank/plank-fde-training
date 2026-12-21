@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { triage } from "@/lib/intake";
 
@@ -12,7 +12,7 @@ describe("triage live", () => {
     async () => {
       const result = await triage(
         "Hi all, the badge printer at the front desk is out of labels again, so visitors are getting handwritten badges. Can someone order more? Thanks, Ana",
-        chatModel("small"),
+        modelFor("triage"),
       );
       console.log(result);
       expect(result.team).toBe("operations");

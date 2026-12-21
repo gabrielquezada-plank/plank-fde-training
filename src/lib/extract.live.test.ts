@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { describe, expect, it } from "vitest";
 
 import { findBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { Email, Invoice, Letter } from "@/lib/document-model";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { extract } from "@/lib/extract";
@@ -62,7 +62,7 @@ describe("extract live", () => {
       } finally {
         await browser.close();
       }
-      const model = chatModel("small");
+      const model = modelFor("extract");
 
       const invoice = await extract(
         { kind: "file", data: pdf, mediaType: "application/pdf" },

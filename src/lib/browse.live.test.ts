@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { browse, formatStep } from "@/lib/browse";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 
 // Each step sends a screenshot through the AI SDK, which the Claude Code CLI
@@ -21,7 +21,7 @@ describe.runIf(LIVE_PROVIDER === "anthropic" && findBrowser())(
         const result = await browse(
           "Find the payment status of invoice INV-4411 and report it word for word.",
           PORTAL,
-          chatModel("claude-haiku-5-5"),
+          modelFor("read"),
           browser,
           {
             maxSteps: 10,

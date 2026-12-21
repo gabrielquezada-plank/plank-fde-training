@@ -70,7 +70,7 @@ WorkBot runs on three services, and each environment gets its own set:
 
 `.env.example` lists every key, and which are optional. Set them in each
 Vercel environment, not only production: `ANTHROPIC_API_KEY` (and
-`CHAT_MODEL`), the PostHog keys, `VOYAGE_API_KEY`, `BRAVE_SEARCH_KEY`,
+`ROUTES`, only to override the routing table), the PostHog keys, `VOYAGE_API_KEY`, `BRAVE_SEARCH_KEY`,
 `RATE_LIMIT_PER_HOUR` and `ALERT_DAILY_DOLLARS`, the day's spend past which
 the watch alerts ops.
 

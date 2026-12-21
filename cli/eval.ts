@@ -1,6 +1,6 @@
 // pnpm eval [--prompt name@version] [--runs n] [--only kind]: answers the
 // golden set in content/eval/golden.json with a version of the chat's
-// prompt, has the small model judge each answer, and prints a Markdown row
+// prompt, has the judge task's model judge each answer, and prints a Markdown row
 // per case (mean, spread and the last reason), then the overall mean. It
 // runs on the API key, so it is paid: each answer is 1 to 3 chat calls plus
 // 1 judge call. The cases run one after another, to stay under rate limits.
@@ -9,7 +9,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { chatModel } from "@/lib/chat";
 import { query } from "@/lib/db";
 import {
   answer,
@@ -22,6 +21,7 @@ import {
   type Verdict,
 } from "@/lib/eval";
 import { promptOf, versions } from "@/lib/prompts";
+import { modelFor } from "@/lib/routing";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { withTrace } from "@/lib/tracing";
 
@@ -55,8 +55,8 @@ async function main() {
   const [before] = await query<{ seq: string }>(
     "select coalesce(max(seq), 0) as seq from traces",
   );
-  const model = chatModel();
-  const judgeModel = chatModel("small");
+  const model = modelFor("chat");
+  const judgeModel = modelFor("judge");
 
   console.log(
     `Evaluating ${prompt.label} on ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each.\n`,

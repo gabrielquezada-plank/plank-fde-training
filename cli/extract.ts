@@ -8,13 +8,13 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { chatModel } from "@/lib/chat";
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
 import { extract, fromPath, THRESHOLD } from "@/lib/extract";
 import { costOf } from "@/lib/providers";
+import { modelFor } from "@/lib/routing";
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = modelFor("extract").modelId;
 const USAGE = `Usage: pnpm extract <file or url> [--as ${KINDS.join("|")}]`;
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
@@ -47,7 +47,7 @@ async function main() {
     : resolve(process.env.INIT_CWD ?? process.cwd(), given);
   if (!isUrl && !existsSync(path)) throw new Error(`No file at ${given}.`);
   const source = await fromPath(path);
-  const model = chatModel(MODEL);
+  const model = modelFor("extract");
   const usage = { inputTokens: 0, outputTokens: 0 };
   let kind = givenKind;
   if (!kind) {

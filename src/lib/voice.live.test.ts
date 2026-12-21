@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { deleteRequest } from "@/lib/requests";
 import { voiceTurn } from "@/lib/voice";
@@ -22,7 +22,7 @@ describe("voice line live", () => {
       const turns: Turn[] = [];
       for (const said of CALLER) {
         turns.push({ role: "caller", text: said });
-        const reply = await voiceTurn(turns, chatModel("small"));
+        const reply = await voiceTurn(turns, modelFor("chat"));
         turns.push({ role: "workbot", text: reply.say });
         console.log(`Caller: ${said}\nWorkBot: ${reply.say}`);
         if (!reply.request) continue;

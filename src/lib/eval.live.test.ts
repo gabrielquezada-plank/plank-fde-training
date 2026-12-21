@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { answer, Golden, judge } from "@/lib/eval";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
@@ -34,8 +34,8 @@ describe("eval live", () => {
       ]);
 
       for (const golden of cases) {
-        const reply = await answer(golden, SYSTEM_PROMPT, chatModel("small"));
-        const verdict = await judge(golden, reply, chatModel("small"));
+        const reply = await answer(golden, SYSTEM_PROMPT, modelFor("chat"));
+        const verdict = await judge(golden, reply, modelFor("judge"));
         console.log(golden.id, verdict.score, verdict.reason);
         expect(verdict.violation).toBeUndefined();
         expect(verdict.score).toBeGreaterThanOrEqual(0.7);

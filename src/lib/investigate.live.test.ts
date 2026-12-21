@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatModel } from "@/lib/chat";
+import { modelFor } from "@/lib/routing";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { investigate } from "@/lib/investigate";
 
@@ -13,8 +13,8 @@ describe("investigate live", () => {
       const result = await investigate(
         "Can a support agent, a person on the support team, approve a $250 refund alone?",
         {
-          analyst: chatModel("claude-haiku-5-5"),
-          specialist: chatModel("claude-haiku-5-5"),
+          analyst: modelFor("research"),
+          specialist: modelFor("read"),
         },
         { braveKey: "", limits: { steps: 10, dollars: 0.1, seconds: 150 } },
       );

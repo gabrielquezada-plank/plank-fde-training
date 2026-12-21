@@ -5,7 +5,6 @@ import {
   type PostResponse,
 } from "@/app/api/documents/types";
 import { track } from "@/lib/analytics";
-import { chatModel } from "@/lib/chat";
 import { ingest } from "@/lib/documents";
 import {
   MAX_FILE_BYTES,
@@ -16,6 +15,7 @@ import {
 } from "@/lib/extract";
 import { rateLimited } from "@/lib/rate-limit";
 import { assertPublic, defaultLookup } from "@/lib/tools/web";
+import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
 // Classifying and extracting are 2 model calls, more on a retry.
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
   let filed;
   try {
     filed = await withTrace({ tenant: "api", name: "document" }, () =>
-      ingest(source, name, chatModel("small")),
+      ingest(source, name, modelFor("extract")),
     );
   } catch (error) {
     console.error("POST /api/documents:", error);

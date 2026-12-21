@@ -3,16 +3,16 @@
 // and prints each pair graded with its tokens, then the totals. It spends
 // money: run it once, with a go.
 
-import { chatModel } from "@/lib/chat";
 import {
   compareRetrieval,
   formatPair,
   formatSummary,
 } from "@/lib/compare-retrieval";
 import { embedder } from "@/lib/embeddings";
+import { modelFor } from "@/lib/routing";
 
 /** The same model on both sides, so the comparison measures retrieval. */
-const MODEL = "claude-haiku-5-5";
+const MODEL = modelFor("research").modelId;
 
 const USAGE = `Usage: pnpm compare:retrieval [--help]
 
@@ -39,7 +39,7 @@ async function main() {
   console.log(
     `Comparing top-5 with the analyst on ${MODEL} (API key), find by ${embedder ? "meaning" : "words (no VOYAGE_API_KEY)"}…\n`,
   );
-  const pairs = await compareRetrieval(chatModel(MODEL), {
+  const pairs = await compareRetrieval(modelFor("research"), {
     embedder,
     on: {
       pair: (pair, i) =>

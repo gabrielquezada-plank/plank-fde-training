@@ -5,10 +5,10 @@ import {
   type BadRequest,
   type GenerateFailed,
 } from "@/app/api/generate/types";
-import { chatModel } from "@/lib/chat";
 import { generateInstructions } from "@/lib/generate";
 import { rateLimited } from "@/lib/rate-limit";
 import { requestSummary } from "@/lib/requests";
+import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
 // A page can take a while to write; the same limit as the chat route.
@@ -64,7 +64,11 @@ export async function POST(request: Request) {
   const system = generateInstructions(summary, body.data.currentSpec);
   // The stream's calls start inside the trace and keep it to the end.
   const result = withTrace({ tenant: "api", name: "generate" }, () =>
-    streamText({ model: chatModel(), system, prompt: body.data.prompt }),
+    streamText({
+      model: modelFor("generate"),
+      system,
+      prompt: body.data.prompt,
+    }),
   );
   return createTextStreamResponse({
     stream: toTextStream({ stream: result.stream }),

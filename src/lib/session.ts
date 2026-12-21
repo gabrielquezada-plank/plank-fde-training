@@ -98,7 +98,7 @@ export class Session {
     }: {
       ms?: number;
       name?: string;
-      /** False for calls already traced, such as those through chatModel. */
+      /** False for calls already traced, such as those through the routed models (routing.ts). */
       trace?: boolean;
     } = {},
   ): Promise<void> {
