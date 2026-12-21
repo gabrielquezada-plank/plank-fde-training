@@ -5,8 +5,8 @@ import { LIVE_PROVIDER } from "@/lib/env";
 import { createRequest } from "@/lib/requests";
 
 // The route calls the API through the AI SDK, which the Claude Code CLI
-// cannot stand in for, so this runs only on the API key, on Haiku (the live
-// config sets CHAT_MODEL): `pnpm test:live:api`.
+// cannot stand in for, so this runs only on the API key, on the generate
+// task's route, Haiku (the live config ignores ROUTES): `pnpm test:live:api`.
 describe("POST /api/generate live", () => {
   it.runIf(LIVE_PROVIDER === "anthropic")(
     "streams a dashboard with a root, a chart or table, and a real request",
