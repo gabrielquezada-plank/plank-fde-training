@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { io } from "next/cache";
 import { z } from "zod";
 
 import {
@@ -274,6 +275,7 @@ export async function readBoard(): Promise<{
   frameworks: FrameworkTotal[];
   fleet: FleetNumbers | undefined;
 }> {
+  await io();
   const [board, frameworks, fleet] = await Promise.all([
     readOptional(FILES.scoreboard),
     readOptional(FILES.frameworks),

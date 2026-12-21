@@ -405,6 +405,7 @@ export type Failovers = Omit<z.output<typeof Failovers>, "models"> & {
  * succeeded within a minute: an estimate when calls run side by side.
  */
 export async function failovers(hours: number): Promise<Failovers> {
+  await io();
   const since = "created_at >= now() - make_interval(hours => $1)";
   const [row] = await query(
     `with t as (
