@@ -60,6 +60,7 @@ describe("Eval workflow", () => {
           .trim(),
       );
     for (const path of [
+      ".github/workflows/eval.yml",
       "src/lib/system-prompt.ts",
       "src/lib/prompts.ts",
       "src/lib/tools.ts",
@@ -157,6 +158,8 @@ describe("Eval workflow", () => {
     it("posts the report even when the gate fails, then exits with the eval's code", () => {
       expect(smoke).toMatch(/if: always\(\)/);
       expect(smoke).toMatch(/<!-- workbot-eval -->/);
+      // Only the bot's own comment is edited, never a person's.
+      expect(smoke).toContain('.user.login == "github-actions[bot]"');
       expect(smoke).toMatch(/gh api/);
       expect(smoke).toMatch(/GH_TOKEN: \$\{\{ github\.token \}\}/);
       expect(smoke).toMatch(/exit "\$\{?eval_status/);
