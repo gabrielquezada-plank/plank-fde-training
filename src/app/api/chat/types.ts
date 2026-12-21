@@ -4,6 +4,13 @@ import { z } from "zod";
  * POST /api/chat: the envelope useChat sends. The messages themselves are
  * checked by safeValidateUIMessages, which knows the shapes of the tool parts.
  */
+/**
+ * What the chat shows when no model of its route answers: the stream's error
+ * says only this, while the trace keeps the provider's message.
+ */
+export const MODEL_UNREACHABLE =
+  "WorkBot cannot reach its model right now. Try again in a minute.";
+
 /** The longest text a person may send in one chat message. */
 export const MAX_MESSAGE_LENGTH = 4_000;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
+import { MAX_MESSAGE_LENGTH, MODEL_UNREACHABLE } from "@/app/api/chat/types";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
@@ -48,7 +48,7 @@ export function Chat({
   onMessages?: (messages: UIMessage[]) => void;
   className?: string;
 }) {
-  const { messages, sendMessage, status, stop, error } = useChat({
+  const { messages, sendMessage, regenerate, status, stop, error } = useChat({
     id,
     messages: initialMessages,
     transport,
@@ -133,11 +133,27 @@ export function Chat({
           />
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error.message.includes("Too many requests")
-              ? "You've reached this hour's limit of messages. Try again later."
-              : "Something went wrong. Try again."}
-          </p>
+          <div className="flex items-center gap-3">
+            <p role="alert" className="text-sm text-destructive">
+              {error.message.includes("Too many requests")
+                ? "You've reached this hour's limit of messages. Try again later."
+                : error.message === MODEL_UNREACHABLE
+                  ? MODEL_UNREACHABLE
+                  : "Something went wrong. Try again."}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                following.current = true;
+                regenerate();
+              }}
+            >
+              Retry
+            </Button>
+          </div>
         )}
       </div>
       <form

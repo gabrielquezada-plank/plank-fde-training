@@ -166,6 +166,13 @@ of 2 prompt versions cost $0.0389 for 137 calls.
   `lib/providers.ts`). Extraction retries 3
   times with feedback. The approval workflow retries each step 3 times, then `onFailure`
   marks the row failed.
+- **Model fallback chain:** each task's routes form a chain (`chain` in `lib/routing.ts`):
+  a call that fails with a retryable error (408, 429, 5xx, an overload, a lost connection)
+  before its stream starts goes to the next model, with the same params. Today every
+  route is Haiku alone, by choice, so there is no second model yet; adding one is a line
+  in the table or `ROUTES`. When no model answers, the chat shows "WorkBot cannot reach
+  its model right now. Try again in a minute." and a Retry button. `OUTAGE` rehearses it
+  ([`docs/routing.md`](routing.md)).
 - **Fallbacks:** a failed summary falls back to the turns that fit. `browse_site` retries once,
   then reads the page as text. Search falls back to words without Voyage.
 - **Guards:** `assertPublic` refuses private addresses on every fetch and redirect
@@ -179,8 +186,8 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 **What happens when a service is down.** Anthropic and Postgres have no fallback; Inngest
 has a partial one; Voyage and Brave degrade:
 
-- **Anthropic:** every answer, extraction and agent fails. Chat returns an error, and a
-  workflow step retries, then fails.
+- **Anthropic:** every answer, extraction and agent fails. The chat shows its one sentence
+  and Retry, and a workflow step retries, then fails.
 - **Postgres:** everything fails, including the rate limit, so no request is served.
 - **Inngest:** inbox uploads are marked failed with a message to try again. A waiting review
   resumes when the engine is back.
@@ -188,9 +195,14 @@ has a partial one; Voyage and Brave degrade:
 
 **Proposed backlog items:**
 
-- **A model fallback chain:** retry a failed Sonnet call on Haiku, and say so in the trace.
-- **A circuit breaker:** stop calling a failing service for a minute instead of retrying
-  every request.
+- **A second model in the chain:** every task runs on Haiku alone, so a Haiku outage
+  reaches the person. A second route behind it (Sonnet, or another provider) would answer
+  instead, at its price.
+- **A circuit breaker:** the fallback is per call, so a turn of 3 steps pays for the failed
+  call 3 times. Remember the failure for a minute instead. (The chat once skipped a failed
+  model for 60 seconds; the chain replaced that.)
+- **Hedging and timeouts:** no call is sent to 2 models at once, and no call has its own
+  timeout (`abortSignal`).
 - **A response cache:** reuse answers to repeated customer questions.
 - **A shared rate limit beyond the visitor cookie:** a new cookie today gets a new hourly
   budget. Limit by IP and account as well.

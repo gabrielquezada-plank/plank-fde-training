@@ -12,6 +12,7 @@ import { after } from "next/server";
 
 import {
   MAX_MESSAGE_LENGTH,
+  MODEL_UNREACHABLE,
   PostRequest,
   type BadRequest,
 } from "@/app/api/chat/types";
@@ -182,6 +183,9 @@ export async function POST(request: Request) {
     stream: toUIMessageStream({
       stream: result.stream,
       tools: chatTools,
+      // By default the browser would read "An error occurred."; it gets one
+      // sentence, and the provider's message stays in the trace.
+      onError: () => MODEL_UNREACHABLE,
       onEnd: ({ responseMessage, isAborted }) => {
         const user = textOf(
           messages.data.findLast((message) => message.role === "user"),

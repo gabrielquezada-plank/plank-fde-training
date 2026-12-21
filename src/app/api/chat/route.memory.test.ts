@@ -1,7 +1,9 @@
+import { APICallError } from "@ai-sdk/provider";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MODEL_UNREACHABLE } from "@/app/api/chat/types";
 import { query } from "@/lib/db";
 import * as memory from "@/lib/memory";
 import { listMemories } from "@/lib/memory";
@@ -201,6 +203,52 @@ describe("POST /api/chat with memory", () => {
     expect(systemOf(reply, 0)).not.toContain("What you remember");
     expect(error).toHaveBeenCalled();
     list.mockRestore();
+    error.mockRestore();
+  });
+
+  it("sends one sentence, not the provider's error, when no model answers, and extracts nothing", async () => {
+    // Every model of the route is down: the stream fails before it starts.
+    models.reply = new MockLanguageModelV4({
+      doStream: async () => {
+        throw new APICallError({
+          message: "Overloaded: provider internals",
+          url: "https://api.anthropic.com/v1/messages",
+          requestBodyValues: {},
+          statusCode: 529,
+          isRetryable: false,
+        });
+      },
+    });
+    const small = smallModel([{ kind: "people", text: "Never asked." }]);
+    models.small = small;
+    const extract = vi.spyOn(memory, "extractMemories");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          messages: [
+            {
+              id: "m1",
+              role: "user",
+              parts: [{ type: "text", text: "What's our refund policy?" }],
+            },
+          ],
+        }),
+      }),
+    );
+    // The model is called as the body is read, so read it all first.
+    const body = await response.text();
+    await Promise.all(pending.splice(0));
+
+    expect(body).toContain(MODEL_UNREACHABLE);
+    expect(body).not.toContain("provider internals");
+    expect(extract).not.toHaveBeenCalled();
+    expect(small.doGenerateCalls).toHaveLength(0);
+    extract.mockRestore();
     error.mockRestore();
   });
 });

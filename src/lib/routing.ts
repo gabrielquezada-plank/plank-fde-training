@@ -2,10 +2,11 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import {
   APICallError,
   type LanguageModelV4,
-  type LanguageModelV4CallOptions,
+  type LanguageModelV4Middleware,
 } from "@ai-sdk/provider";
+import { wrapLanguageModel } from "ai";
 
-import { ANTHROPIC_API_KEY, ROUTES } from "@/lib/env";
+import { ANTHROPIC_API_KEY, OUTAGE, ROUTES } from "@/lib/env";
 import { anthropic, type Provider } from "@/lib/providers";
 import { traced } from "@/lib/tracing";
 
@@ -96,24 +97,72 @@ export function modelIdOf(route: Route): string {
   return PROVIDERS[provider]().models[SIZES[size]].id;
 }
 
+/**
+ * What OUTAGE may name: a provider, or a model id from a provider's list.
+ * An unknown value throws with the list instead of rehearsing nothing.
+ */
+export function checkOutage(raw: string | undefined): string | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  const names = (Object.keys(PROVIDERS) as ProviderName[]).flatMap(
+    (provider) => [provider, ...PROVIDERS[provider]().models.map((m) => m.id)],
+  );
+  if (!names.includes(value)) {
+    throw new Error(
+      `OUTAGE has "${value}". It names a provider or a model: ${names.join(", ")}.`,
+    );
+  }
+  return value;
+}
+
+/** The provider or model whose calls fail on purpose, checked at load. */
+const outage = checkOutage(OUTAGE);
+
+/**
+ * Fails every call with a 503 before it reaches the network, as a provider
+ * outage would, so the chain and the chat's error can be rehearsed. The
+ * tracing around it records the failure and its reason.
+ */
+function simulatedOutage(id: string): LanguageModelV4Middleware {
+  const fail = () => {
+    throw new APICallError({
+      message: `Simulated outage of ${id}`,
+      url: `outage://${id}`,
+      requestBodyValues: {},
+      statusCode: 503,
+      isRetryable: true,
+    });
+  };
+  return {
+    specificationVersion: "v4",
+    wrapGenerate: async () => fail(),
+    wrapStream: async () => fail(),
+  };
+}
+
 let sdk: ReturnType<typeof createAnthropic> | undefined;
 /** Each traced model, by provider and id, built once. */
 const models = new Map<string, LanguageModelV4>();
 /** Each task's chain, built once. */
 const chains = new Map<Task, LanguageModelV4>();
-/** When each model last failed with a retryable error, by id. */
-const failedAt = new Map<string, number>();
 
 /**
  * A provider's model through its AI SDK adapter, traced. The key is read at
- * the call, so a missing key fails there.
+ * the call, so a missing key fails there. When OUTAGE names the provider or
+ * the model, every call fails with a 503 before the network.
  */
 export function aiModel(provider: ProviderName, id: string): LanguageModelV4 {
   const key = `${provider}/${id}`;
+  const down = outage === provider || outage === id;
   let model = models.get(key);
   if (!model) {
     sdk ??= createAnthropic({ apiKey: ANTHROPIC_API_KEY });
-    model = traced(sdk(id));
+    const base = sdk(id);
+    model = traced(
+      down
+        ? wrapLanguageModel({ model: base, middleware: simulatedOutage(id) })
+        : base,
+    );
     models.set(key, model);
   }
   return model;
@@ -135,87 +184,57 @@ export function modelFor(task: Task): LanguageModelV4 {
 }
 
 /**
- * Models as one, in order: each answers a call when the one before fails with
- * a retryable error before it returns. The chain's modelId is its first
- * model's.
+ * Models as one, in order: each hands a call to the next, with the same
+ * params, when it fails with a transient error before it returns. The
+ * chain's modelId is its first model's; the model that answered is in the
+ * response, and each one writes its own trace.
  */
 export function chain(list: LanguageModelV4[]): LanguageModelV4 {
-  return list.reduceRight((next, model) => withFallback(model, next));
+  return list.reduceRight((next, model) =>
+    wrapLanguageModel({ model, middleware: fallbackTo(next) }),
+  );
 }
 
-/** Forgets the built models and the failures, so each test starts clean. */
+/** Forgets the built models, so each test starts clean. */
 export function forgetModels(): void {
   models.clear();
   chains.clear();
-  failedAt.clear();
 }
 
 /**
- * How long, after a retryable failure of a model, calls skip it and go
- * straight to the next one before it is tried again.
+ * Whether a failure is worth another model: a retryable API error (408,
+ * 429, 5xx, overloaded or a lost connection), and not when the caller
+ * aborted. A bad request or a bad key would fail anywhere.
  */
-const DOWN_MS = 60_000;
-
-/**
- * Whether an error should go to the next model: only a retryable API error
- * (429, 5xx, overloaded, or a network failure), and not when the caller has
- * aborted. A retryable failure also marks the model as down for DOWN_MS.
- */
-function shouldFallBack(
-  id: string,
-  error: unknown,
-  signal: AbortSignal | undefined,
-): boolean {
-  if (signal?.aborted) return false;
-  if (!APICallError.isInstance(error) || !error.isRetryable) return false;
-  failedAt.set(id, Date.now());
-  return true;
-}
-
-/** Whether a model failed recently enough to skip it. */
-function isDown(id: string): boolean {
-  const at = failedAt.get(id);
-  return at !== undefined && Date.now() - at < DOWN_MS;
+function isTransient(error: unknown, signal: AbortSignal | undefined) {
+  return (
+    !signal?.aborted && APICallError.isInstance(error) && error.isRetryable
+  );
 }
 
 /**
- * Answers a call with the next model when the first fails with a retryable
- * error before it returns: a generate that rejects, or a stream that rejects
- * before it starts. While the first is down, calls skip it. A stream that
- * fails midway is passed on as it is, not retried.
+ * Sends a call that failed transiently to the next model: a generate that
+ * rejects, or a stream that rejects before it starts. A stream that has
+ * started has put part of a reply on the page, so it is passed on as it is.
  */
-function withFallback(
-  first: LanguageModelV4,
-  next: LanguageModelV4,
-): LanguageModelV4 {
+function fallbackTo(next: LanguageModelV4): LanguageModelV4Middleware {
   return {
     specificationVersion: "v4",
-    provider: first.provider,
-    modelId: first.modelId,
-    supportedUrls: first.supportedUrls,
-    async doGenerate(options: LanguageModelV4CallOptions) {
-      if (!isDown(first.modelId)) {
-        try {
-          return await first.doGenerate(options);
-        } catch (error) {
-          if (!shouldFallBack(first.modelId, error, options.abortSignal)) {
-            throw error;
-          }
-        }
+    async wrapGenerate({ doGenerate, params }) {
+      try {
+        return await doGenerate();
+      } catch (error) {
+        if (!isTransient(error, params.abortSignal)) throw error;
+        return next.doGenerate(params);
       }
-      return next.doGenerate(options);
     },
-    async doStream(options: LanguageModelV4CallOptions) {
-      if (!isDown(first.modelId)) {
-        try {
-          return await first.doStream(options);
-        } catch (error) {
-          if (!shouldFallBack(first.modelId, error, options.abortSignal)) {
-            throw error;
-          }
-        }
+    async wrapStream({ doStream, params }) {
+      try {
+        return await doStream();
+      } catch (error) {
+        if (!isTransient(error, params.abortSignal)) throw error;
+        return next.doStream(params);
       }
-      return next.doStream(options);
     },
   };
 }
