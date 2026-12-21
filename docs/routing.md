@@ -214,8 +214,12 @@ the same file, and 2 branches that append to it conflict at merge. Record a
 baseline before a fleet starts, and let nothing else append until the fleet
 ends.
 
-**The baseline:** recorded before the Day 25 fleet, like CI (`DATABASE_URL=memory://`,
-no Voyage key, so search uses words), with `pnpm eval --task all --runs 2 --record`.
+**The baseline,** recorded before the Day 25 fleet like CI (`DATABASE_URL=memory://`,
+no Voyage key, so search uses words), with `pnpm eval --task all --runs 2 --record`
+at commit `67de43f`: chat **0.92** ± 0.03 (sd 0.13, 68 answers), extraction
+**1.00** (60), triage **0.95** ± 0.04 (sd 0.15, 60), no hard failure, PASS, $0.115
+for about 420 Haiku calls. The chat's lowest cases were knowledge answers that
+missed a fact (`damaged-item` 0.45, `return-window` 0.75).
 
 ## Overriding
 
