@@ -178,3 +178,27 @@ through one pull request a person merges.
   - Drop the comparison by deleting `src/lib/frameworks/` and `cli/frameworks.ts` and their packages.
 - **Date:** 2026-12-18. [`docs/frameworks.md`](../../docs/frameworks.md),
   [`src/lib/frameworks/`](../../src/lib/frameworks/)
+
+## D16
+
+**One routing table picks the model per task, and every task starts on the small model.**
+
+- Every model call names a task; `routes` in `src/lib/routing.ts` maps each task to a chain
+  of routes, and `ROUTES` overrides it without a deploy.
+- Every task routes to Haiku alone. A task moves up only when its eval, run on both sizes,
+  shows a gap larger than the score's standard error (sd / √n), and with the user's go.
+
+- **Why:** two reasons.
+  - Our measurement on Haiku: chat 0.91, extraction 1.00, triage 0.96, at $0.0001 to
+    $0.0008 a case (`pnpm routes --runs 1`, 2026-12-21). The course's run on both sizes
+    found every gap inside the noise, at a twentieth of the price.
+  - One table keeps model choice out of application code: a change of model is one line,
+    and every call is traced under its task.
+- **Cost:**
+  - No second model behind Haiku, so a Haiku outage reaches the person as one sentence and
+    a Retry button.
+  - The large rows aren't measured; filling them costs about $0.50.
+- **To reverse:** set a task's routes in the table, or `ROUTES=task=anthropic/large`, after
+  `pnpm routes --task <task> --size large` shows the gap.
+- **Date:** 2026-12-21. [`docs/routing.md`](../../docs/routing.md),
+  [`src/lib/routing.ts`](../../src/lib/routing.ts)

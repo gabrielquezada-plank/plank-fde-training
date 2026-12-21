@@ -1,0 +1,74 @@
+[
+  {
+    "id": "van-breakdown",
+    "message": "Hi, the delivery van for the north route broke down on the highway this morning and we have 14 shelving orders on it due today. We need a replacement van or a rental within the hour.",
+    "team": "operations",
+    "priority": "high"
+  },
+  {
+    "id": "saw-guard",
+    "message": "The safety guard on the panel saw in the cutting room is cracked. We've stopped using it, so custom-cut orders are on hold until it's replaced.",
+    "team": "operations",
+    "priority": "high"
+  },
+  {
+    "id": "new-hire-laptop",
+    "message": "Our new warehouse coordinator starts on the 15th next month and will need a laptop and a door badge set up before then.",
+    "team": "operations",
+    "priority": "normal"
+  },
+  {
+    "id": "breakroom-plants",
+    "message": "Would it be possible to get a few plants for the break room at some point? No rush at all, just an idea.",
+    "team": "operations",
+    "priority": "low"
+  },
+  {
+    "id": "wrong-boards-delivered",
+    "message": "A customer just called: we delivered oak boards instead of the birch she ordered, and her installer is on site today waiting for them. She wants the right boards today or a refund.",
+    "team": "support",
+    "priority": "high"
+  },
+  {
+    "id": "refund-follow-up",
+    "message": "Customer order 58213 was returned last week and the customer is asking when the refund for the two bookcases will show up. Can someone check and reply to them?",
+    "team": "support",
+    "priority": "normal"
+  },
+  {
+    "id": "unanswered-tickets",
+    "message": "We have 23 customer tickets from the weekend still without a first reply, some about delivery dates. Can support pick these up this week?",
+    "team": "support",
+    "priority": "normal"
+  },
+  {
+    "id": "faq-wording",
+    "message": "A customer suggested our FAQ on custom-cut sizes could use a picture of how to measure an alcove. Nice to have whenever someone gets to it.",
+    "team": "support",
+    "priority": "low"
+  },
+  {
+    "id": "supplier-invoice-due",
+    "message": "The timber supplier's invoice for the last delivery is due tomorrow and hasn't been paid yet. They've said they'll hold the next shipment if it's late.",
+    "team": "finance",
+    "priority": "high"
+  },
+  {
+    "id": "expense-claim",
+    "message": "I submitted my travel expenses from the trade show three weeks ago and haven't been reimbursed yet. Can someone look into it?",
+    "team": "finance",
+    "priority": "normal"
+  },
+  {
+    "id": "new-vendor",
+    "message": "We'd like to start buying edge banding from a new vendor next quarter. What do we need to do to get them set up for payment?",
+    "team": "finance",
+    "priority": "normal"
+  },
+  {
+    "id": "budget-question",
+    "message": "Just curious, is there a budget line for team lunches this year? No deadline, I'm only asking for planning.",
+    "team": "finance",
+    "priority": "low"
+  }
+]

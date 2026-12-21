@@ -8,6 +8,7 @@ import { Session } from "@/lib/session";
 import {
   currentTrace,
   recordTrace,
+  spend,
   traced,
   traceSummary,
   withTrace,
@@ -464,5 +465,60 @@ describe("traceSummary", () => {
       p95: null,
       latest: [],
     });
+  });
+});
+
+describe("spend", () => {
+  const call = (name: string, ms: number, dollars: number, prompt?: string) =>
+    recordTrace({
+      tenant: "routes",
+      name,
+      prompt,
+      model: "claude-haiku-5-5",
+      input: 100,
+      output: 10,
+      cached: 0,
+      dollars,
+      ms,
+      ok: true,
+    });
+
+  it("counts one context's calls since a moment, with their p95", async () => {
+    await call("chat:small", 50, 0.5);
+    // An earlier run: a minute back, since a Date keeps only milliseconds.
+    await query(
+      "update traces set created_at = created_at - interval '1 minute'",
+    );
+    const [{ now }] = await query<{ now: Date }>("select now() as now");
+    for (let ms = 100; ms <= 2000; ms += 100)
+      await call("chat:small", ms, 0.01);
+    await call("judge", 9000, 1);
+    await call("chat:small", 9000, 1, "workbot/system@1");
+
+    const bill = await spend(
+      { tenant: "routes", name: "chat:small" },
+      new Date(now),
+    );
+
+    // 20 calls of 100 to 2000 ms: the p95 interpolates to 1905 ms. The
+    // earlier call, the judge and the call with a prompt are left out.
+    expect(bill.calls).toBe(20);
+    expect(bill.dollars).toBeCloseTo(0.2, 6);
+    expect(bill.p95).toBeCloseTo(1905, 6);
+  });
+
+  it("matches a prompt exactly, and gives null p95 with no calls", async () => {
+    const since = new Date(0);
+    await call("chat:small", 100, 0.01, "workbot/system@1");
+
+    expect(
+      await spend(
+        { tenant: "routes", name: "chat:small", prompt: "workbot/system@1" },
+        since,
+      ),
+    ).toEqual({ calls: 1, dollars: 0.01, p95: 100 });
+    expect(
+      await spend({ tenant: "routes", name: "triage:small" }, since),
+    ).toEqual({ calls: 0, dollars: 0, p95: null });
   });
 });
