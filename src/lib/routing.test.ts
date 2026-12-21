@@ -54,6 +54,17 @@ function outage(): APICallError {
   });
 }
 
+/** A retryable API error, as the provider throws on a rate limit (429). */
+function rateLimited(): APICallError {
+  return new APICallError({
+    message: "slow down",
+    url: "https://api.anthropic.com/v1/messages",
+    requestBodyValues: {},
+    statusCode: 429,
+    isRetryable: true,
+  });
+}
+
 /** A non-retryable API error, as the provider throws on a bad request (400). */
 function badRequest(): APICallError {
   return new APICallError({
@@ -163,15 +174,33 @@ describe("chain", () => {
     expect(spies[SMALL].generate.mock.calls).toEqual([]);
   });
 
-  it("skips a main model that just failed, for a while", async () => {
+  it("falls back on a rate limit (429) too", async () => {
+    models[MAIN] = model(MAIN, { fail: rateLimited });
+
+    const result = await generateText({ model: mainThenSmall(), prompt: "hi" });
+
+    expect(result.text).toBe("ok");
+    expect(spies[SMALL].generate.mock.calls).toHaveLength(1);
+  });
+
+  it("hands the next model the same params", async () => {
+    models[MAIN] = model(MAIN, { fail: outage });
+
+    await generateText({ model: mainThenSmall(), prompt: "hi" });
+
+    expect(spies[SMALL].generate.mock.calls[0][0]).toEqual(
+      spies[MAIN].generate.mock.calls[0][0],
+    );
+  });
+
+  it("remembers no failure: the next call tries the first model again", async () => {
     models[MAIN] = model(MAIN, { fail: outage });
     const chat = mainThenSmall();
 
     await generateText({ model: chat, prompt: "hi" });
-    const result = await generateText({ model: chat, prompt: "again" });
+    await generateText({ model: chat, prompt: "again" });
 
-    expect(result.text).toBe("ok");
-    expect(spies[MAIN].generate.mock.calls).toHaveLength(1);
+    expect(spies[MAIN].generate.mock.calls).toHaveLength(2);
     expect(spies[SMALL].generate.mock.calls).toHaveLength(2);
   });
 

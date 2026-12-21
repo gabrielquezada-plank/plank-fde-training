@@ -48,3 +48,39 @@ route and keeps the rest behind it. The table is checked when `routing.ts` loads
 `next dev` is the first request that needs a model: a pair that names an unknown task or
 route, or a task twice, throws with the lists of both. Nothing falls back to a default, and
 an empty `ROUTES` is no override.
+
+## When a model fails
+
+A provider outage, a rate limit and a refusal are 3 different failures, and the person
+sees something different for each:
+
+| Failure                                                | What happens                                                        | What the person sees                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| An outage or overload (5xx, 529), or a lost connection | the chain hands the call to the next model before the stream starts | the answer, from the next model; with none left, the sentence and Retry |
+| A rate limit (429)                                     | the same                                                            | the same                                                                |
+| A refusal                                              | nothing: it is the model's answer                                   | the refusal, as the answer                                              |
+| A bad request (400) or a bad key (401)                 | no fallback: it would fail on any model                             | the sentence and Retry; the trace has the provider's message            |
+| A failure after text has streamed                      | no fallback: part of a reply is already on the page                 | what streamed, then the sentence and Retry                              |
+
+The AI SDK retries a retryable error twice with backoff before it gives up, and those
+retries wrap the whole chain. An overload that arrives inside the stream, before any text,
+counts as a failed start: the Anthropic adapter reads the first event before it returns.
+The fallback is per call, not per turn.
+
+The sentence is "WorkBot cannot reach its model right now. Try again in a minute."
+(`MODEL_UNREACHABLE`, set by the chat route's `onError`). The browser never sees the
+provider's error; `/admin/traces` keeps it.
+
+## Rehearsing an outage
+
+`OUTAGE` names a provider (`anthropic`) or a model id. Every call to it then fails with a
+503 before it reaches the network, and `/admin/traces` shows the failed call with "Simulated
+outage of <model>" as its reason. An unknown value throws at load with the list of what it
+accepts. Locally only, never in production:
+
+```sh
+OUTAGE=claude-haiku-5-5 pnpm dev   # every task is on Haiku, so the chat shows the sentence
+OUTAGE=anthropic pnpm dev          # the same, for every Anthropic model
+```
+
+With a second route behind Haiku, the first command would show the next model answering.

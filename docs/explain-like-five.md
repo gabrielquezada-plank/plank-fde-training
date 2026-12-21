@@ -161,3 +161,12 @@ and which model does each, so moving a job to a bigger model is a one-line
 change, or a setting, with no code to hunt through. Today every job goes to
 Haiku, the small, cheap model. A mistyped setting stops WorkBot with a message
 listing the jobs and models it accepts, instead of quietly guessing.
+
+**Fallbacks and a rehearsed outage (a spare tire, and a fire drill).** When
+the AI model is down or too busy, WorkBot can now pass the same question to the
+next model in line before anything reaches the screen, and it will once a
+second model is added; today every job uses only Haiku, by choice. When no
+model can answer, the chat says "WorkBot cannot reach its model right now. Try
+again in a minute." with a Retry button, and the question stays on the page. A
+switch fakes an outage on a developer's machine, so the failure can be
+practised and seen in the call log, without waiting for a real one.

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MODEL_UNREACHABLE } from "@/app/api/chat/types";
 import { Chat, isAtBottom, sendsOnEnter } from "@/components/chat/chat";
 
 const chat = vi.hoisted(() => ({
@@ -72,6 +73,28 @@ describe("Chat", () => {
 
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("Something went wrong. Try again.");
+  });
+
+  it("shows the unreachable sentence and Retry, keeping the message on the page", () => {
+    chat.current = {
+      ...chat.current,
+      messages: [
+        {
+          id: "1",
+          role: "user",
+          parts: [{ type: "text", text: "How much can I refund?" }],
+        },
+      ],
+      error: new Error(MODEL_UNREACHABLE),
+    };
+
+    const markup = renderToStaticMarkup(<Chat id="test" />);
+
+    expect(markup).toContain("How much can I refund?");
+    expect(markup).toContain(
+      "WorkBot cannot reach its model right now. Try again in a minute.",
+    );
+    expect(markup).toContain(">Retry<");
   });
 
   it("follows the stream only while the reader is near the bottom", () => {

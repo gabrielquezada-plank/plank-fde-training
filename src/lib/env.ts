@@ -143,6 +143,13 @@ export const INNGEST_SIGNING_KEY = readOptional("INNGEST_SIGNING_KEY");
 export const ROUTES = readOptional("ROUTES");
 
 /**
+ * Fault injection: a provider name (anthropic) or a model id whose every
+ * call fails with a 503 before the network, to rehearse an outage locally.
+ * Optional: empty means no outage. Never set it in production.
+ */
+export const OUTAGE = readOptional("OUTAGE");
+
+/**
  * The chat's context budget in tokens, for the message history only: the
  * system prompt, memories and summary come on top, about 1,000 to 2,000
  * tokens. A longer history is fitted to it before each reply, and the part
