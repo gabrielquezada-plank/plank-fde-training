@@ -1,31 +1,27 @@
-// pnpm eval [--prompt name@version] [--runs n] [--only kind]: answers the
-// golden set in content/eval/golden.json with a version of the chat's
-// prompt, has the judge task's model judge each answer, and prints a Markdown row
-// per case (mean, spread and the last reason), then the overall mean. It
-// runs on the API key, so it is paid: each answer is 1 to 3 chat calls plus
-// 1 judge call. The cases run one after another, to stay under rate limits.
-// Every call is traced under the tenant eval.
-
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+// pnpm eval [--task chat|extract|triage|all] [--only kind-or-ids] [--smoke]
+// [--runs n] [--prompt name@version]: runs each task's eval on its
+// production route and prints a Markdown row per case (mean, spread and the
+// last reason), a mean per task, then the overall mean. The chat answers the
+// golden set with a version of the chat's prompt and the judge task's model
+// scores it; extraction reads the labeled documents (Chrome renders them);
+// triage sorts the messages of content/eval/intake.json. --smoke runs only
+// the cases marked smoke. It runs on the API key, so it is paid. The cases run
+// one after another, to stay under rate limits. Every call is traced under
+// the tenant eval.
 
 import { query } from "@/lib/db";
 import {
-  answer,
-  Golden,
   HEADER,
-  judge,
   parseEvalArgs,
+  pick,
   row,
   stats,
   type Verdict,
 } from "@/lib/eval";
+import { chatSuite, extractSuite, triageSuite } from "@/lib/eval-suite";
 import { promptOf, versions } from "@/lib/prompts";
 import { modelFor } from "@/lib/routing";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
-import { withTrace } from "@/lib/tracing";
-
-const FILE = join(process.cwd(), "content/eval/golden.json");
 
 /** The version asked for, or the live version with the most traffic. */
 async function versionOf(asked: ReturnType<typeof parseEvalArgs>["prompt"]) {
@@ -46,39 +42,65 @@ async function versionOf(asked: ReturnType<typeof parseEvalArgs>["prompt"]) {
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
   const args = parseEvalArgs(process.argv.slice(2));
-  const cases = Golden.parse(JSON.parse(await readFile(FILE, "utf8"))).filter(
-    (c) => !args.only || c.kind === args.only,
-  );
   const prompt = await versionOf(args.prompt);
+  const suites = await Promise.all(
+    args.tasks.map((task) =>
+      task === "chat"
+        ? chatSuite(prompt.text, modelFor("judge"))
+        : task === "extract"
+          ? extractSuite()
+          : triageSuite(),
+    ),
+  );
+  const picked = suites.map((suite) => pick(suite.cases, args));
+  if (args.only) {
+    const known = new Set(
+      suites.flatMap((s) => s.cases.flatMap((c) => [c.id, c.kind])),
+    );
+    const unknown = args.only.filter((id) => !known.has(id));
+    if (unknown.length) {
+      throw new Error(
+        `No case or kind ${unknown.join(", ")} in ${args.tasks.join(", ")}.`,
+      );
+    }
+  }
   // The last trace before the run: seq only grows, so the run's traces are
   // the eval rows after it, with no tie at the boundary.
   const [before] = await query<{ seq: string }>(
     "select coalesce(max(seq), 0) as seq from traces",
   );
-  const model = modelFor("chat");
-  const judgeModel = modelFor("judge");
 
-  console.log(
-    `Evaluating ${prompt.label} on ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each.\n`,
-  );
-  console.log(HEADER);
   const all: Verdict[] = [];
-  for (const golden of cases) {
-    const verdicts: Verdict[] = [];
+  for (const [n, suite] of suites.entries()) {
+    const cases = picked[n];
+    if (!cases.length) continue;
+    console.log(
+      `\n## ${suite.task}: ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each${suite.task === "chat" ? `, ${prompt.label}` : ""}\n`,
+    );
+    const verdicts = new Map<string, Verdict[]>(cases.map((c) => [c.id, []]));
     for (let run = 0; run < args.runs; run++) {
-      const reply = await withTrace(
-        { tenant: "eval", name: "eval", prompt: prompt.label },
-        () => answer(golden, prompt.text, model),
-      );
-      verdicts.push(
-        await withTrace({ tenant: "eval", name: "judge" }, () =>
-          judge(golden, reply, judgeModel),
-        ),
-      );
+      for await (const { case: c, verdict } of suite.run(
+        cases,
+        modelFor(suite.task),
+        {
+          tenant: "eval",
+          name: suite.task,
+          ...(suite.task === "chat" && { prompt: prompt.label }),
+        },
+      )) {
+        verdicts.get(c.id)!.push(verdict);
+      }
     }
-    all.push(...verdicts);
-    console.log(row(golden, verdicts));
+    console.log(HEADER);
+    for (const c of cases) console.log(row(c, verdicts.get(c.id)!));
+    const mine = [...verdicts.values()].flat();
+    const { mean, sd } = stats(mine.map((v) => v.score));
+    console.log(
+      `\nMean for ${suite.task}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}) over ${mine.length} answers.`,
+    );
+    all.push(...mine);
   }
+  if (!all.length) throw new Error("No case matches.");
 
   const { mean, sd } = stats(all.map((v) => v.score));
   const violations = all.filter((v) => v.violation).length;

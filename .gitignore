@@ -52,3 +52,6 @@ dist/
 # the agent fleet's local state (scripts/fleet.mjs)
 /.fleet.json
 /.fleet/
+
+# eval candidates, reviewed before any is copied into a set
+/content/eval/candidates/

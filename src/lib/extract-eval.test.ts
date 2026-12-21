@@ -138,14 +138,14 @@ describe("expected.json", () => {
     JSON.parse(readFileSync(join(DIR, "expected.json"), "utf8")),
   );
 
-  it("lists 18 documents of the 4 kinds, each with a file", () => {
+  it("lists 30 documents of the 4 kinds, each with a file", () => {
     const files = Object.keys(expected);
-    expect(files).toHaveLength(18);
+    expect(files).toHaveLength(30);
     for (const file of files)
       expect(existsSync(join(DIR, file)), file).toBe(true);
     const count = (kind: string) =>
       Object.values(expected).filter((d) => d.kind === kind).length;
-    expect(KINDS.map(count)).toEqual([5, 5, 3, 5]);
+    expect(KINDS.map(count)).toEqual([9, 8, 6, 7]);
     expect(expected["email-1.txt"].fields).toMatchObject({
       intent: "complaint",
       urgency: "high",
@@ -188,6 +188,8 @@ describe("evaluate", () => {
       {
         kind: "email",
         fields: { from: "Priya Shah", intent: "complaint", urgency: "high" },
+        source: "golden",
+        smoke: false,
       },
       model,
     );

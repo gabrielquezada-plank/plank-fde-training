@@ -32,6 +32,10 @@ describe("invoice issue dates in expected.json", () => {
       "invoice-3.html": "2026-11-03",
       "invoice-4.html": "2026-10-14",
       "invoice-5.html": "2026-10-20",
+      "invoice-6.html": "2026-10-01",
+      "invoice-7.html": "2026-10-01",
+      "invoice-8.html": "2026-09-14",
+      "invoice-9.html": "2026-10-01",
     });
   });
 });

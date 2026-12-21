@@ -1,0 +1,19 @@
+From: Dana Whitfield <dana.whitfield@northgatefab.example>
+To: Marcus Ellery <m.ellery@corvinpackaging.example>
+Subject: Pallet order 7782 arrived damaged, replacement needed
+
+Hi Marcus,
+
+I am writing about order 7782, which was delivered to our Leeds warehouse on Monday. Forty of the sixty cartons arrived with crushed corners and torn seals, and the inner trays are unusable. Photos are attached to this email.
+
+Please do the following:
+1. Send a replacement for the 40 damaged cartons by 14 March.
+2. Issue a credit note for invoice INV-20931 covering the damaged stock.
+3. Confirm a collection date for the damaged cartons.
+
+We cannot restock until the replacement arrives, and two of our customers are waiting on this order, so I would be grateful for a reply today.
+
+Thanks,
+Dana Whitfield
+Senior Buyer, Northgate Fabrication
+Tel: 0113 496 0280

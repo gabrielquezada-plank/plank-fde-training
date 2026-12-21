@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
+import { SOURCES } from "@/lib/eval";
 import { extract, type Source } from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
 
@@ -18,6 +19,9 @@ export const Expected = z.record(
   z.object({
     kind: z.enum(KINDS),
     fields: z.record(z.string(), z.unknown()),
+    /** Where the case came from, as in the chat and triage sets. */
+    source: z.enum(SOURCES),
+    smoke: z.boolean().default(false),
   }),
 );
 export type Expected = z.infer<typeof Expected>;

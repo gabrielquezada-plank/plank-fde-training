@@ -1,9 +1,9 @@
 // pnpm routes [--task chat|extract|triage] [--size small|large] [--runs n]:
 // runs each task's eval on a model size, reads what it cost and its p95 back
 // from the run's traces, and prints one Markdown table of tasks by sizes.
-// The chat answers the golden set and the judge scores it, extraction reads
-// the 18 labeled documents, and triage sorts the 12 messages of
-// content/eval/intake.json. By default only the small size runs; the large
+// The 3 suites of lib/eval-suite.ts: the chat answers the golden set and the
+// judge scores it, extraction reads the labeled documents, and triage sorts
+// the messages of content/eval/intake.json. By default only the small size runs; the large
 // rows read "not measured". It runs on the API key, so it is paid, and every
 // call is traced under the tenant routes. Any failure fails the run.
 
@@ -51,67 +51,31 @@ async function main() {
 
   // Loaded here, not at the top: these modules need the API key at load time,
   // and usage errors must not need it.
-  const { readFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
   const { query } = await import("@/lib/db");
-  const {
-    answer,
-    Golden,
-    IntakeCases,
-    judge,
-    MEASURED,
-    routeRow,
-    ROUTES_HEADER,
-    triageScore,
-  } = await import("@/lib/eval");
-  const { documentScore, documents } = await import("@/lib/eval-documents");
-  const { evaluate } = await import("@/lib/extract-eval");
-  const { triage } = await import("@/lib/intake");
+  const { MEASURED, routeRow, ROUTES_HEADER } = await import("@/lib/eval");
+  const { chatSuite, extractSuite, triageSuite } =
+    await import("@/lib/eval-suite");
   const { modelFor, modelOf } = await import("@/lib/routing");
   const { SYSTEM_PROMPT } = await import("@/lib/system-prompt");
-  const { spend, withTrace } = await import("@/lib/tracing");
+  const { spend } = await import("@/lib/tracing");
 
-  const read = async (file: string) =>
-    JSON.parse(await readFile(join(process.cwd(), file), "utf8"));
-  const golden = Golden.parse(await read("content/eval/golden.json"));
-  const intake = IntakeCases.parse(await read("content/eval/intake.json"));
   // The size itself, not its chain: a fallback would hide which size answered.
   const model = modelOf(`anthropic/${args.size}`);
-  const judgeModel = modelFor("judge");
+  const suites = {
+    chat: () => chatSuite(SYSTEM_PROMPT, modelFor("judge")),
+    extract: extractSuite,
+    triage: triageSuite,
+  };
 
-  /** The scores of one run of a task's eval, and how many cases it had. */
+  /** The scores of one run of a task's eval, every case. */
   async function once(task: (typeof MEASURED)[number], name: string) {
-    const context = { tenant: "routes", name };
-    if (task === "chat") {
-      const scores = [];
-      for (const c of golden) {
-        const reply = await withTrace(context, () =>
-          answer(c, SYSTEM_PROMPT, model),
-        );
-        // The judge has its own trace name, so its calls aren't on the bill
-        // of the model it judges.
-        const verdict = await withTrace(
-          { tenant: "routes", name: "judge" },
-          () => judge(c, reply, judgeModel),
-        );
-        scores.push(verdict.score);
-      }
-      return scores;
-    }
-    if (task === "triage") {
-      const scores = [];
-      for (const c of intake) {
-        const got = await withTrace(context, () => triage(c.message, model));
-        scores.push(triageScore(c, got));
-      }
-      return scores;
-    }
+    const suite = await suites[task]();
     const scores = [];
-    for await (const { file, labels, source } of documents()) {
-      const row = await withTrace(context, () =>
-        evaluate(file, source, labels, model),
-      );
-      scores.push(documentScore(row));
+    for await (const { verdict } of suite.run(suite.cases, model, {
+      tenant: "routes",
+      name,
+    })) {
+      scores.push(verdict.score);
     }
     return scores;
   }
