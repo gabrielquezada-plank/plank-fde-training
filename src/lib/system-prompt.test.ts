@@ -16,8 +16,10 @@ describe("SYSTEM_PROMPT", () => {
 
   it("asks each source to be named by its title and path, with an example", () => {
     const sources = paragraph("Sources.");
+    expect(sources).toContain("every document");
     expect(sources).toContain("title");
     expect(sources).toContain("path");
+    expect(sources).toContain("in parentheses");
     expect(sources).toContain("Returning an item (faq/returns)");
   });
 
