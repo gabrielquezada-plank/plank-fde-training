@@ -1,0 +1,114 @@
+name: Eval
+
+# The gate runs on a pull request that touches a prompt, a tool, a model, a
+# knowledge document or an eval. Every night the full suite runs on main and
+# its scoreboard line is committed back to main.
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/system-prompt.ts"
+      - "src/lib/prompts.ts"
+      - "src/lib/tools.ts"
+      - "src/lib/tools/**"
+      - "src/lib/knowledge*.ts"
+      - "src/lib/routing.ts"
+      - "src/lib/providers.ts"
+      - "src/lib/eval*.ts"
+      - "src/lib/scoreboard.ts"
+      - "src/lib/extract*.ts"
+      - "src/lib/intake.ts"
+      - "cli/eval.ts"
+      - "content/knowledge/**"
+      - "content/eval/**"
+      - "!content/eval/scoreboard.jsonl"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+# One run per ref. A newer pull request run cancels the older one; a nightly
+# run is never cancelled.
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    # A fork's pull request gets no secrets, so the job is skipped there.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The extraction eval renders documents in Chromium.
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - name: Run the smoke eval with the gate
+        id: eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: memory://
+        run: |
+          pnpm eval --task all --smoke --gate --report eval-report.md && status=0 || status=$?
+          echo "eval_status=$status" >> "$GITHUB_ENV"
+      # Runs even when the gate failed, so the report reaches the pull request.
+      - name: Post the report on the pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -s eval-report.md ]; then
+            printf '%s\n%s\n' '<!-- workbot-eval -->' 'The eval wrote no report. See the Eval run log.' > eval-report.md
+          fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.body | startswith("<!-- workbot-eval -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@eval-report.md > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@eval-report.md > /dev/null
+          fi
+      # The eval's own exit code decides the check: FAIL turns it red.
+      - name: Exit with the eval's code
+        if: always()
+        run: exit "${eval_status:-1}"
+
+  nightly:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - name: Run the full eval and record it
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: memory://
+        run: pnpm eval --task all --record
+      - name: Commit the scoreboard to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add content/eval/scoreboard.jsonl
+          if git diff --cached --quiet; then
+            echo "The scoreboard did not change; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Record the nightly eval run"
+          git push origin HEAD:main
