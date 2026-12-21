@@ -178,6 +178,49 @@ So a 5-point change on the chat is noise, a 10-point change is a result, and the
 subset only catches a break. A 3-point change would need about 380 scored answers at sd
 0.21. Block on hard failures; warn on soft regressions.
 
+## The gate and the scoreboard
+
+Scores protect WorkBot only when something acts on them. `pnpm eval` takes 3
+flags for that, and the same command runs in 3 places: CI on a pull request that
+touches a prompt, a tool, a model, a knowledge document or an eval (the smoke
+subset); the fleet's queue after each batch (`scripts/fleet.mjs`, the smoke
+subset); and your terminal before a push.
+
+- **`--gate`** exits 1 on a **hard failure** or a task's mean under **0.7**. A hard
+  failure is a case that failed a check in code: a forbidden phrase, a missing
+  required tool, a document read as the wrong kind, or a record that never fit
+  its schema. The gate also warns, without failing, when a task's mean is below
+  its last recorded run by more than the detectable change: a drift is a reason
+  to look, not to block.
+- **`--record`** appends one line per task to `content/eval/scoreboard.jsonl`:
+  the task, commit, cases, runs, smoke or full, route, prompt, mean, sd, the 95%
+  margin (`1.96 · sd / √n`), hard failures, spend, p95 and time.
+  `/admin/evals` shows every line per task with a sparkline of the last 20.
+- **`--report file.md`** writes the Markdown that CI posts on the pull request:
+  per task, its cases, the mean, the noise line, the spend and the p95, then
+  PASS, or FAIL with the hard failures last. Its first line,
+  `<!-- workbot-eval -->`, lets CI find and update its one comment.
+
+**What the gate evaluates.** CI runs with `DATABASE_URL=memory://`, so the chat's
+prompt is the one in `src/lib/system-prompt.ts`, seeded as `workbot/system@1`.
+An edit to that file is what a pull request changes and what the gate measures.
+Your own database keeps the versions edited at `/admin/prompts`, so a local
+run measures the live version unless you pass `--prompt` or the same
+`DATABASE_URL`. To ship a prompt edit that passed, add it as a new version at
+`/admin/prompts`.
+
+**The scoreboard conflict.** The nightly job and a local `--record` append to
+the same file, and 2 branches that append to it conflict at merge. Record a
+baseline before a fleet starts, and let nothing else append until the fleet
+ends.
+
+**The baseline,** recorded before the Day 25 fleet like CI (`DATABASE_URL=memory://`,
+no Voyage key, so search uses words), with `pnpm eval --task all --runs 2 --record`
+at commit `67de43f`: chat **0.92** ± 0.03 (sd 0.13, 68 answers), extraction
+**1.00** (60), triage **0.95** ± 0.04 (sd 0.15, 60), no hard failure, PASS, $0.115
+for about 420 Haiku calls. The chat's lowest cases were knowledge answers that
+missed a fact (`damaged-item` 0.45, `return-window` 0.75).
+
 ## Overriding
 
 `ROUTES` holds comma-separated `task=route` pairs, such as

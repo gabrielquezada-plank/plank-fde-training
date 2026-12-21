@@ -282,6 +282,35 @@ describe("board", () => {
     expect(counts(rows)).toBe("1 merged, 1 pr, 1 local, 1 cloud");
   });
 
+  it("leaves out a closed issue with no pull request into the branch, so it is never queued", () => {
+    const rows = board(
+      snapshot({
+        issues: [
+          { ...issue(1), state: "CLOSED" },
+          { ...issue(2), state: "CLOSED" },
+          { ...issue(3), state: "OPEN" },
+        ],
+        prs: [
+          {
+            number: 9,
+            headRefName: "fleet/2",
+            state: "MERGED",
+            statusCheckRollup: [],
+          },
+        ],
+        // An old fleet's branch: a cloud row would open a pull request for it.
+        branches: ["fleet/1"],
+      }),
+    );
+    expect(rows.map((r: { head: string }) => r.head)).toEqual([
+      "#2 F-2 Task",
+      "#3 F-3 Task",
+    ]);
+    expect(plan(rows, { local: 2, cloud: 0 })).toEqual([
+      { task: expect.objectContaining({ number: 3 }), lane: "local" },
+    ]);
+  });
+
   it("marks a local session that ended without a PR, and repeated failed starts, as failed", () => {
     const rows = board(
       snapshot({

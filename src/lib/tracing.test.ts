@@ -7,6 +7,7 @@ import { callCost } from "@/lib/providers";
 import { Session } from "@/lib/session";
 import {
   currentTrace,
+  failovers,
   recordTrace,
   spend,
   traced,
@@ -520,5 +521,54 @@ describe("spend", () => {
     expect(
       await spend({ tenant: "routes", name: "triage:small" }, since),
     ).toEqual({ calls: 0, dollars: 0, p95: null });
+  });
+});
+
+describe("failovers", () => {
+  const call = (name: string, model: string, ok: boolean, tenant = "web") =>
+    recordTrace({
+      tenant,
+      name,
+      model,
+      input: 100,
+      output: ok ? 10 : 0,
+      cached: 0,
+      ms: 100,
+      ok,
+      ...(!ok && { error: "Overloaded" }),
+    });
+
+  it("counts the failed calls, those the next model answered, and each model's error rate", async () => {
+    // A failover: Haiku fails, Sonnet answers the same chat.
+    await call("chat", "claude-haiku-5-5", false);
+    await call("chat", "claude-sonnet-5-5", true);
+    // A failure nothing answered: the next call of the same name failed too.
+    await call("triage", "claude-haiku-5-5", false, "api");
+    await call("triage", "claude-sonnet-5-5", false, "api");
+    // A retry on the same model is not a failover.
+    await call("extract", "claude-haiku-5-5", false);
+    await call("extract", "claude-haiku-5-5", true);
+    // Another tenant's success doesn't answer the web's failure.
+    await call("summarize", "claude-haiku-5-5", false);
+    await call("summarize", "claude-sonnet-5-5", true, "eval");
+    // An old failure is out of the window.
+    await call("chat", "claude-haiku-5-5", false);
+    await query(
+      `update traces set created_at = now() - interval '2 days'
+       where seq = (select max(seq) from traces)`,
+    );
+
+    const result = await failovers(24);
+
+    expect(result.failed).toBe(5);
+    expect(result.answered).toBe(1);
+    expect(result.models).toEqual([
+      { model: "claude-haiku-5-5", calls: 5, failures: 4, rate: 0.8 },
+      { model: "claude-sonnet-5-5", calls: 3, failures: 1, rate: 1 / 3 },
+    ]);
+  });
+
+  it("is all zeros with no calls", async () => {
+    expect(await failovers(24)).toEqual({ failed: 0, answered: 0, models: [] });
   });
 });

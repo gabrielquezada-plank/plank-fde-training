@@ -198,3 +198,12 @@ person's marks. It landed within a quarter point of the person on all 20, and
 was if anything a touch stricter. Every exam report now also says how big a
 change has to be before it means anything: on the chat's 68 graded answers,
 anything under 0.07 is just noise.
+
+**The gate, scoreboard and proof (a referee who can stop the game).** Test
+scores now do something: a change to WorkBot's instructions, tools or
+knowledge has to pass a quick exam before it can be merged. The change fails
+outright if WorkBot says something it must never say, skips a tool it must
+use, or reads a document as the wrong kind, or if any job's average drops
+under 0.7. A smaller drop only raises a warning. Every recorded exam goes on a
+scoreboard, and a new admin page draws each job's scores over time beside the
+day's model failures, the framework comparison and the fleet's numbers.

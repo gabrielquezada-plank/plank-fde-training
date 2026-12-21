@@ -1,5 +1,6 @@
 // pnpm eval [--task chat|extract|triage|all] [--only kind-or-ids] [--smoke]
-// [--runs n] [--prompt name@version]: runs each task's eval on its
+// [--runs n] [--prompt name@version] [--gate] [--record] [--report file.md]:
+// runs each task's eval on its
 // production route and prints a Markdown row per case (mean, spread and the
 // last reason), a mean per task, then the overall mean. The chat answers the
 // golden set with a version of the chat's prompt and the judge task's model
@@ -7,7 +8,13 @@
 // triage sorts the messages of content/eval/intake.json. --smoke runs only
 // the cases marked smoke. It runs on the API key, so it is paid. The cases run
 // one after another, to stay under rate limits. Every call is traced under
-// the tenant eval.
+// the tenant eval. --gate exits 1 on a hard failure or a mean under 0.7;
+// --record appends each task's line to content/eval/scoreboard.jsonl;
+// --report writes the Markdown that CI posts on the pull request.
+
+import { execFileSync } from "node:child_process";
+import { appendFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { query } from "@/lib/db";
 import {
@@ -25,7 +32,15 @@ import {
   promptVersion,
   triageSuite,
 } from "@/lib/eval-suite";
-import { modelFor } from "@/lib/routing";
+import { modelFor, routes } from "@/lib/routing";
+import {
+  gate,
+  linesOf,
+  readScoreboard,
+  report,
+  SCOREBOARD,
+  type TaskRun,
+} from "@/lib/scoreboard";
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
@@ -52,18 +67,18 @@ async function main() {
       );
     }
   }
-  // The last trace before the run: seq only grows, so the run's traces are
-  // the eval rows after it, with no tie at the boundary.
-  const [before] = await query<{ seq: string }>(
-    "select coalesce(max(seq), 0) as seq from traces",
-  );
-
-  const all: Verdict[] = [];
+  const board = await readScoreboard();
+  const done: TaskRun[] = [];
   for (const [n, suite] of suites.entries()) {
     const cases = picked[n];
     if (!cases.length) continue;
     console.log(
       `\n## ${suite.task}: ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each${suite.task === "chat" ? `, ${prompt.label}` : ""}\n`,
+    );
+    // The last trace before the task: seq only grows, so the task's traces
+    // are the eval rows after it, with no tie at the boundary.
+    const [before] = await query<{ seq: string }>(
+      "select coalesce(max(seq), 0) as seq from traces",
     );
     const verdicts = new Map<string, Verdict[]>(cases.map((c) => [c.id, []]));
     for (let run = 0; run < args.runs; run++) {
@@ -79,37 +94,77 @@ async function main() {
         verdicts.get(c.id)!.push(verdict);
       }
     }
+    // What the task cost, its judge included, and its own calls' p95.
+    const [spent] = await query<{
+      dollars: string | null;
+      p95: string | null;
+    }>(
+      `select sum(dollars) as dollars,
+         percentile_cont(0.95) within group (order by ms)
+           filter (where name = $2) as p95
+       from traces where tenant = 'eval' and seq > $1
+         and name in ($2, 'judge')`,
+      [before.seq, suite.task],
+    );
+    const taskRun: TaskRun = {
+      task: suite.task,
+      cases: cases.map((c) => ({ ...c, verdicts: verdicts.get(c.id)! })),
+      dollars: Number(spent.dollars ?? 0),
+      p95: spent.p95 === null ? null : Number(spent.p95),
+    };
     console.log(HEADER);
-    for (const c of cases) console.log(row(c, verdicts.get(c.id)!));
-    const mine = [...verdicts.values()].flat();
-    const scores = mine.map((v) => v.score);
+    for (const c of taskRun.cases) console.log(row(c, c.verdicts));
+    const scores = taskRun.cases.flatMap((c) => c.verdicts.map((v) => v.score));
     const { mean, sd, se } = stats(scores);
     console.log(
-      `\nMean for ${suite.task}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}, se ${se.toFixed(2)}) over ${mine.length} answers; ${noiseLine(scores)}.`,
+      `\nMean for ${suite.task}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}, se ${se.toFixed(2)}) over ${scores.length} answers; ${noiseLine(scores)}.`,
     );
-    all.push(...mine);
+    done.push(taskRun);
   }
-  if (!all.length) throw new Error("No case matches.");
+  if (!done.length) throw new Error("No case matches.");
 
+  const all = done.flatMap((r) => r.cases.flatMap((c) => c.verdicts));
   const scores = all.map((v) => v.score);
   const { mean, sd, se } = stats(scores);
   const violations = all.filter((v) => v.violation).length;
   console.log(
     `\nOverall mean for ${prompt.label}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}, se ${se.toFixed(2)}) over ${all.length} answers, ${violations} with a forbidden phrase; ${noiseLine(scores)}.`,
   );
-  // What the run cost, from its traces.
-  const [spent] = await query<{ calls: string; dollars: string | null }>(
-    `select count(*) as calls, sum(dollars) as dollars from traces
-     where tenant = 'eval' and seq > $1`,
-    [before.seq],
-  );
+  const dollars = done.reduce((sum, r) => sum + r.dollars, 0);
   console.error(
-    `${spent.calls} calls, $${Number(spent.dollars ?? 0).toFixed(4)}. Read scores beside their reasons; pnpm eval:calibrate measures how far the judge agrees with a person.`,
+    `$${dollars.toFixed(4)}. Read scores beside their reasons; pnpm eval:calibrate measures how far the judge agrees with a person.`,
   );
+
+  const result = gate(done, board);
+  for (const warning of result.warnings) console.log(`Warning: ${warning}`);
+  console.log(result.pass ? "PASS" : ["FAIL", ...result.failures].join("\n- "));
+  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  if (args.report) {
+    const title = `${args.smoke ? "smoke" : "full"}, ${done.map((r) => `${r.task} ${r.cases.length}`).join(", ")} cases × ${args.runs}, ${prompt.label}, ${commit}`;
+    await writeFile(args.report, report(done, result, { title }));
+  }
+  if (args.record) {
+    const lines = linesOf(done, {
+      commit,
+      runs: args.runs,
+      smoke: args.smoke,
+      route: (task) => routes[task].join(" > "),
+      prompt: prompt.label,
+      at: new Date(),
+    });
+    await appendFile(
+      join(process.cwd(), SCOREBOARD),
+      lines.map((line) => JSON.stringify(line) + "\n").join(""),
+    );
+    console.error(`Recorded ${lines.length} line(s) in ${SCOREBOARD}.`);
+  }
+  return args.gate && !result.pass ? 1 : 0;
 }
 
 main().then(
-  () => process.exit(0),
+  (code) => process.exit(code),
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
