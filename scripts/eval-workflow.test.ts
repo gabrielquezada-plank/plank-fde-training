@@ -99,11 +99,34 @@ describe("Eval workflow", () => {
   });
 
   describe("smoke job", () => {
-    it("runs only on pull_request from a branch of this repository", () => {
-      expect(smoke).toMatch(/if: github\.event_name == 'pull_request'/);
+    it("runs on every pull_request, so a required check is never skipped", () => {
+      expect(smoke).toMatch(/^ {4}if: github\.event_name == 'pull_request'$/m);
+    });
+
+    it("fails a pull request from a fork before checkout, so no secret is used", () => {
       expect(smoke).toMatch(
-        /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
+        /HEAD_REPO: \$\{\{ github\.event\.pull_request\.head\.repo\.full_name \}\}/,
       );
+      expect(smoke).toMatch(/"\$HEAD_REPO" != "\$GITHUB_REPOSITORY"/);
+      expect(smoke).toMatch(/::error::/);
+      const guard = smoke.indexOf("Refuse a pull request from a fork");
+      expect(guard).toBeGreaterThan(-1);
+      expect(guard).toBeLessThan(smoke.indexOf("actions/checkout"));
+      expect(smoke).toMatch(/steps\.origin\.outcome == 'success'/);
+    });
+
+    it("checks out without keeping the token in the git config", () => {
+      expect(smoke).toMatch(/persist-credentials: false/);
+    });
+
+    it("times out after 20 minutes", () => {
+      expect(smoke).toMatch(/^ {4}timeout-minutes: 20$/m);
+    });
+
+    it("collects the comment ids before taking the first, so no pipe closes gh early", () => {
+      expect(smoke).not.toMatch(/--paginate[^\n]*\|\s*head/);
+      expect(smoke).toMatch(/ids=\$\(gh api/);
+      expect(smoke).toMatch(/printf '%s\\n' "\$ids" \| head -n 1/);
     });
 
     it("has read access to contents and write access to pull requests", () => {
@@ -162,13 +185,33 @@ describe("Eval workflow", () => {
         /41898283\+github-actions\[bot\]@users\.noreply\.github\.com/,
       );
       expect(nightly).toMatch(/Record the nightly eval run/);
-      expect(nightly).toMatch(/git push/);
+      expect(nightly).toMatch(/git -c "\$auth" push origin HEAD:main/);
     });
 
     it("has write access to contents, and only this job has it", () => {
       expect(nightly).toMatch(/permissions:\n {6}contents: write/);
       expect(smoke).not.toMatch(/contents: write/);
       expect(topLevel("permissions")).not.toMatch(/contents: write/);
+    });
+
+    it("times out after 60 minutes", () => {
+      expect(nightly).toMatch(/^ {4}timeout-minutes: 60$/m);
+    });
+
+    it("checks out without keeping the token, and gives the token only to the push", () => {
+      expect(nightly).toMatch(/persist-credentials: false/);
+      const push = nightly.indexOf("Commit the scoreboard to main");
+      expect(push).toBeGreaterThan(-1);
+      expect(nightly.slice(0, push)).not.toMatch(/github\.token/);
+      expect(nightly.slice(push)).toMatch(
+        /GH_TOKEN: \$\{\{ github\.token \}\}/,
+      );
+    });
+
+    it("rebases onto main before it pushes the scoreboard", () => {
+      const rebase = nightly.indexOf("pull --rebase origin main");
+      expect(rebase).toBeGreaterThan(-1);
+      expect(rebase).toBeLessThan(nightly.indexOf("push origin HEAD:main"));
     });
   });
 });
