@@ -210,13 +210,95 @@ export async function judge(
   return result.output;
 }
 
-/** The mean and the population standard deviation (n, not n - 1). */
-export function stats(scores: number[]): { mean: number; sd: number } {
-  if (scores.length === 0) return { mean: 0, sd: 0 };
+/**
+ * The mean, the population standard deviation (n, not n - 1), and the
+ * standard error of the mean, sd / √n.
+ */
+export function stats(scores: number[]): {
+  mean: number;
+  sd: number;
+  se: number;
+} {
+  if (scores.length === 0) return { mean: 0, sd: 0, se: 0 };
   const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
   const variance =
     scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / scores.length;
-  return { mean, sd: Math.sqrt(variance) };
+  const sd = Math.sqrt(variance);
+  return { mean, sd, se: sd / Math.sqrt(scores.length) };
+}
+
+/**
+ * The detectable change: the smallest difference between 2 runs of n scored
+ * answers that isn't noise, 1.96 · sd · √(2/n). A rule of thumb, since it
+ * treats repeated runs of a case as independent.
+ */
+export function detectable(sd: number, n: number): number {
+  return n === 0 ? Infinity : 1.96 * sd * Math.sqrt(2 / n);
+}
+
+/** The summary line a set of scores ends with: what's noise at this size. */
+export function noiseLine(scores: number[]): string {
+  const { sd } = stats(scores);
+  return `a change under ${detectable(sd, scores.length).toFixed(2)} is noise at this size`;
+}
+
+/**
+ * The calibration set: chat replies a person scored. The judge never sees
+ * `human` or `note`; it scores the reply against the case's criteria, and
+ * pnpm eval:calibrate compares the two.
+ */
+export const Label = z.object({
+  case: z.string().min(1),
+  kind: z.enum(KINDS),
+  question: z.string().min(1),
+  criteria: z.array(z.string().min(1)).min(1),
+  reply: z.string(),
+  /** The person's score, 0 to 1; null until scored. */
+  human: z.number().min(0).max(1).nullable(),
+  /** Why, where the score isn't 1. */
+  note: z.string(),
+});
+export type Label = z.infer<typeof Label>;
+export const Labels = z.array(Label).min(1);
+
+/** Within this of the person's score, the judge agrees. */
+export const AGREEMENT = 0.25;
+
+/**
+ * How the judge's scores compare with a person's on the same replies: how
+ * many are within AGREEMENT, and the judge's average offset (judge minus
+ * person; above 0 means the judge is kinder).
+ */
+export function agreement(pairs: { human: number; judge: number }[]): {
+  agree: number;
+  n: number;
+  offset: number;
+} {
+  const agree = pairs.filter(
+    (p) => Math.abs(p.judge - p.human) <= AGREEMENT + 1e-9,
+  ).length;
+  const offset = pairs.length
+    ? pairs.reduce((sum, p) => sum + p.judge - p.human, 0) / pairs.length
+    : 0;
+  return { agree, n: pairs.length, offset };
+}
+
+/**
+ * n cases, taking the kinds in turn (one of each kind, then again), in file
+ * order within a kind. Action cases are left out: code scores them, not the
+ * judge.
+ */
+export function inTurn(cases: Golden[], n: number): Golden[] {
+  const kinds = KINDS.filter((k) => k !== "action");
+  const queues = kinds.map((k) => cases.filter((c) => c.kind === k));
+  const out: Golden[] = [];
+  while (out.length < n && queues.some((q) => q.length)) {
+    for (const q of queues) {
+      const next = q.shift();
+      if (next && out.length < n) out.push(next);
+    }
+  }
+  return out;
 }
 
 export type EvalArgs = {

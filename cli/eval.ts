@@ -15,34 +15,22 @@ import {
   parseEvalArgs,
   pick,
   row,
+  noiseLine,
   stats,
   type Verdict,
 } from "@/lib/eval";
-import { chatSuite, extractSuite, triageSuite } from "@/lib/eval-suite";
-import { promptOf, versions } from "@/lib/prompts";
+import {
+  chatSuite,
+  extractSuite,
+  promptVersion,
+  triageSuite,
+} from "@/lib/eval-suite";
 import { modelFor } from "@/lib/routing";
-import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
-
-/** The version asked for, or the live version with the most traffic. */
-async function versionOf(asked: ReturnType<typeof parseEvalArgs>["prompt"]) {
-  const name = asked?.name ?? PROMPT_NAME;
-  if (name === PROMPT_NAME) await promptOf(PROMPT_NAME, "eval", SYSTEM_PROMPT);
-  const all = await versions(name);
-  const chosen = asked
-    ? all.find((v) => v.version === asked.version)
-    : [...all].sort((a, b) => b.share - a.share || a.version - b.version)[0];
-  if (!chosen) {
-    throw new Error(
-      `No prompt ${name}@${asked?.version}. Versions: ${all.map((v) => v.version).join(", ") || "none"}.`,
-    );
-  }
-  return { label: `${name}@${chosen.version}`, text: chosen.text };
-}
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
   const args = parseEvalArgs(process.argv.slice(2));
-  const prompt = await versionOf(args.prompt);
+  const prompt = await promptVersion(args.prompt);
   const suites = await Promise.all(
     args.tasks.map((task) =>
       task === "chat"
@@ -94,18 +82,20 @@ async function main() {
     console.log(HEADER);
     for (const c of cases) console.log(row(c, verdicts.get(c.id)!));
     const mine = [...verdicts.values()].flat();
-    const { mean, sd } = stats(mine.map((v) => v.score));
+    const scores = mine.map((v) => v.score);
+    const { mean, sd, se } = stats(scores);
     console.log(
-      `\nMean for ${suite.task}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}) over ${mine.length} answers.`,
+      `\nMean for ${suite.task}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}, se ${se.toFixed(2)}) over ${mine.length} answers; ${noiseLine(scores)}.`,
     );
     all.push(...mine);
   }
   if (!all.length) throw new Error("No case matches.");
 
-  const { mean, sd } = stats(all.map((v) => v.score));
+  const scores = all.map((v) => v.score);
+  const { mean, sd, se } = stats(scores);
   const violations = all.filter((v) => v.violation).length;
   console.log(
-    `\nOverall mean for ${prompt.label}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}) over ${all.length} answers, ${violations} with a forbidden phrase.`,
+    `\nOverall mean for ${prompt.label}: ${mean.toFixed(2)} (sd ${sd.toFixed(2)}, se ${se.toFixed(2)}) over ${all.length} answers, ${violations} with a forbidden phrase; ${noiseLine(scores)}.`,
   );
   // What the run cost, from its traces.
   const [spent] = await query<{ calls: string; dollars: string | null }>(
@@ -114,7 +104,7 @@ async function main() {
     [before.seq],
   );
   console.error(
-    `${spent.calls} calls, $${Number(spent.dollars ?? 0).toFixed(4)}. The judge isn't calibrated against human scores yet: read scores beside their reasons.`,
+    `${spent.calls} calls, $${Number(spent.dollars ?? 0).toFixed(4)}. Read scores beside their reasons; pnpm eval:calibrate measures how far the judge agrees with a person.`,
   );
 }
 
