@@ -1,0 +1,144 @@
+name: Eval
+
+# The gate runs on a pull request that touches a prompt, a tool, a model, a
+# knowledge document or an eval. Every night the full suite runs on main and
+# its scoreboard line is committed back to main.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/eval.yml"
+      - "src/lib/system-prompt.ts"
+      - "src/lib/prompts.ts"
+      - "src/lib/tools.ts"
+      - "src/lib/tools/**"
+      - "src/lib/knowledge*.ts"
+      - "src/lib/routing.ts"
+      - "src/lib/providers.ts"
+      - "src/lib/eval*.ts"
+      - "src/lib/scoreboard.ts"
+      - "src/lib/extract*.ts"
+      - "src/lib/intake.ts"
+      - "cli/eval.ts"
+      - "content/knowledge/**"
+      - "content/eval/**"
+      - "!content/eval/scoreboard.jsonl"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+# One run per ref. A newer pull request run cancels the older one; a nightly
+# run is never cancelled.
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    # Runs on every pull request, so the required check is never skipped (a
+    # skipped check counts as passing). A fork's pull request gets no secrets,
+    # so it fails at the first step instead of running the eval without a key.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Refuse a pull request from a fork
+        id: origin
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::The eval needs the ANTHROPIC_API_KEY secret, which GitHub does not give to a pull request from a fork. Run it from a branch of this repository."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The extraction eval renders documents in Chromium.
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - name: Run the smoke eval with the gate
+        id: eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: memory://
+        run: |
+          pnpm eval --task all --smoke --gate --report eval-report.md && status=0 || status=$?
+          echo "eval_status=$status" >> "$GITHUB_ENV"
+      # Runs even when the gate failed, so the report reaches the pull request.
+      - name: Post the report on the pull request
+        if: always() && steps.origin.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -s eval-report.md ]; then
+            printf '%s\n%s\n' '<!-- workbot-eval -->' 'The eval wrote no report. See the Eval run log.' > eval-report.md
+          fi
+          # Collect every matching id first: piping gh into head would close
+          # the pipe early and fail this step under pipefail.
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- workbot-eval -->"))) | .id')
+          id=$(printf '%s\n' "$ids" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@eval-report.md > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@eval-report.md > /dev/null
+          fi
+      # The eval's own exit code decides the check: FAIL turns it red.
+      - name: Exit with the eval's code
+        if: always()
+        run: exit "${eval_status:-1}"
+
+  nightly:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      # No token is kept in the git config: the eval runs repo code next to
+      # the API key, so the write token is given only to the push step below.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - name: Run the full eval and record it
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: memory://
+        run: pnpm eval --task all --record
+      - name: Commit the scoreboard to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add content/eval/scoreboard.jsonl
+          if git diff --cached --quiet; then
+            echo "The scoreboard did not change; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Record the nightly eval run"
+          # The token goes to git for these two commands only, as a header.
+          auth="http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          # main may have moved during the run: rebase the record onto it, so
+          # the push is not rejected as a non-fast-forward.
+          git -c "$auth" pull --rebase origin main
+          git -c "$auth" push origin HEAD:main
