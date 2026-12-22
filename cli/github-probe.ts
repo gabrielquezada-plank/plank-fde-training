@@ -40,29 +40,34 @@ async function main() {
   }
   const [owner, repo] = GITHUB_REPO.split("/");
   const client = await timed("connect", () => connect(GITHUB_TOKEN!));
-  const { tools } = await timed("tool list", () => client.listTools());
-  console.log(`${tools.length} tools: ${tools.map((t) => t.name).join(", ")}`);
-  const page = await timed("one page of issues", () =>
-    client.callTool({
-      name: "list_issues",
-      arguments: { owner, repo, perPage: 100 },
-    }),
-  );
-  const text = (page.content as { type: string; text?: string }[])
-    .map((part) => part.text ?? "")
-    .join("\n");
-  if (page.isError) throw new Error(`list_issues failed: ${text}`);
-  const { issues = [], pageInfo } = JSON.parse(text) as {
-    issues?: { number: number; title: string; state: string }[];
-    pageInfo?: { hasNextPage: boolean; endCursor?: string };
-  };
-  for (const issue of issues) {
-    console.log(`#${issue.number} ${issue.state} ${issue.title}`);
+  try {
+    const { tools } = await timed("tool list", () => client.listTools());
+    console.log(
+      `${tools.length} tools: ${tools.map((t) => t.name).join(", ")}`,
+    );
+    const page = await timed("one page of issues", () =>
+      client.callTool({
+        name: "list_issues",
+        arguments: { owner, repo, perPage: 100 },
+      }),
+    );
+    const text = (page.content as { type: string; text?: string }[])
+      .map((part) => part.text ?? "")
+      .join("\n");
+    if (page.isError) throw new Error(`list_issues failed: ${text}`);
+    const { issues = [], pageInfo } = JSON.parse(text) as {
+      issues?: { number: number; title: string; state: string }[];
+      pageInfo?: { hasNextPage: boolean; endCursor?: string };
+    };
+    for (const issue of issues) {
+      console.log(`#${issue.number} ${issue.state} ${issue.title}`);
+    }
+    console.log(
+      `${issues.length} issues; next page: ${pageInfo?.hasNextPage ?? false}`,
+    );
+  } finally {
+    await client.close();
   }
-  console.log(
-    `${issues.length} issues; next page: ${pageInfo?.hasNextPage ?? false}`,
-  );
-  await client.close();
 
   try {
     await connect("ghp_invalid");

@@ -21,7 +21,9 @@ export function githubEnabled(): boolean {
 export function githubConnect(
   options: { readOnly?: boolean } = {},
 ): Promise<McpConnection> {
-  if (!GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is not set.");
+  if (!GITHUB_TOKEN || !GITHUB_REPO) {
+    throw new Error("Set GITHUB_TOKEN and GITHUB_REPO to reach the tickets.");
+  }
   return connectMcp(
     remote(GITHUB_MCP_URL, GITHUB_TOKEN, {
       "X-MCP-Toolsets": "issues",
