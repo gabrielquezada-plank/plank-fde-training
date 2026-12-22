@@ -3,13 +3,16 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotIcon,
+  BoxIcon,
   DollarSignIcon,
   HeadsetIcon,
+  UsersIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { customer, type COLORS, type ICONS } from "@/lib/customer";
 import {
   PRIORITY_LABELS,
   STATUS_LABELS,
@@ -40,27 +43,56 @@ const PRIORITY_DOT: Record<WorkRequest["priority"], string> = {
   low: "bg-emerald-500",
 };
 
-/** Each team's color and icon. */
+/** The classes and chart color for each badge color a team may take. */
+const TEAM_COLORS: Record<
+  (typeof COLORS)[number],
+  { className: string; hex: string }
+> = {
+  sky: {
+    className:
+      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300",
+    hex: "#0ea5e9",
+  },
+  violet: {
+    className:
+      "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300",
+    hex: "#8b5cf6",
+  },
+  teal: {
+    className:
+      "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-300",
+    hex: "#14b8a6",
+  },
+  indigo: {
+    className:
+      "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300",
+    hex: "#6366f1",
+  },
+  pink: {
+    className:
+      "border-pink-200 bg-pink-50 text-pink-700 dark:border-pink-900 dark:bg-pink-950 dark:text-pink-300",
+    hex: "#ec4899",
+  },
+};
+
+const TEAM_ICONS: Record<(typeof ICONS)[number], LucideIcon> = {
+  wrench: WrenchIcon,
+  headset: HeadsetIcon,
+  dollar: DollarSignIcon,
+  users: UsersIcon,
+  box: BoxIcon,
+};
+
+/** Each configured team's color and icon. */
 export const TEAM_STYLES: Record<
   WorkRequest["team"],
   { className: string; icon: LucideIcon }
-> = {
-  operations: {
-    className:
-      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300",
-    icon: WrenchIcon,
-  },
-  support: {
-    className:
-      "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300",
-    icon: HeadsetIcon,
-  },
-  finance: {
-    className:
-      "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-300",
-    icon: DollarSignIcon,
-  },
-};
+> = Object.fromEntries(
+  customer.teams.map((t) => [
+    t.id,
+    { className: TEAM_COLORS[t.color].className, icon: TEAM_ICONS[t.icon] },
+  ]),
+);
 
 const STATUS_STYLES: Record<
   WorkRequest["status"],
@@ -169,9 +201,9 @@ const VALUE_COLORS: Record<string, string> = {
   high: "#ef4444",
   normal: "#f59e0b",
   low: "#10b981",
-  operations: "#0ea5e9",
-  support: "#8b5cf6",
-  finance: "#14b8a6",
+  ...Object.fromEntries(
+    customer.teams.map((t) => [t.id, TEAM_COLORS[t.color].hex]),
+  ),
   open: "#3b82f6",
   in_progress: "#f97316",
   done: "#a1a1aa",

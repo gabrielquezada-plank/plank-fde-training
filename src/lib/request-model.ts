@@ -3,16 +3,18 @@
 
 import { z } from "zod";
 
-export const TEAMS = ["operations", "support", "finance"] as const;
+import { customer } from "@/lib/customer";
+
+/** The configured teams' ids, the values a request's team takes. */
+export const TEAMS = customer.teams.map((t) => t.id) as [string, ...string[]];
+export type Team = string;
 export const PRIORITIES = ["low", "normal", "high"] as const;
 export const STATUSES = ["open", "in_progress", "done"] as const;
 
 /** How each stored value reads on screen. */
-export const TEAM_LABELS: Record<(typeof TEAMS)[number], string> = {
-  operations: "Operations",
-  support: "Support",
-  finance: "Finance",
-};
+export const TEAM_LABELS: Record<Team, string> = Object.fromEntries(
+  customer.teams.map((t) => [t.id, t.label]),
+);
 export const PRIORITY_LABELS: Record<(typeof PRIORITIES)[number], string> = {
   low: "Low",
   normal: "Normal",

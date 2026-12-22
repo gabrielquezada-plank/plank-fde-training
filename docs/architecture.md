@@ -19,7 +19,7 @@ flowchart LR
     Routes["Route handlers and<br>Server Actions"]
     Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
-    Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/knowledge,<br>content/eval"]
+    Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/customer.json,<br>content/knowledge, content/eval"]
   end
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch"]
@@ -293,7 +293,14 @@ with the same tools; no eval scores either delegation
 Picked by cost, not by taste:
 
 1. **The customer into configuration (WB-102):** 11 files to edit for a second customer, the
-   largest count, on the change most likely to come next.
+   largest count, on the change most likely to come next. **After:** the customer lives in
+   `content/customer.json` (its name and what it is, the assistant's name, the teams with
+   what each handles and their badge color and icon, where each kind of document is filed,
+   the alert team, the departments, the sections customers may read, and the research desk's
+   remit). `src/lib/customer.ts` parses it at load, and the 11 files read it, so a second
+   customer is 1 file. The system prompt is built from it by `systemPromptFor` and is the
+   same text byte for byte, so the scoreboard doesn't move. The tools, the document schemas,
+   the workflow and the request's columns stay code.
 2. **One agent against several (WB-103):** the analyst doubles the cost of every question for
    no measured gain. An eval on the golden set decides whether the specialists stay.
 

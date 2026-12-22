@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
 import type { Embedder } from "@/lib/embeddings";
 
@@ -22,13 +23,7 @@ export type Section = (typeof SECTIONS)[number];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The teams that can own a document. */
-export const OWNERS = [
-  "Finance",
-  "IT",
-  "Operations",
-  "People",
-  "Support",
-] as const;
+export const OWNERS = customer.departments as [string, ...string[]];
 
 /** The front matter every document starts with. */
 export const DocumentFrontMatter = z.strictObject({

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import { embedder as defaultEmbedder, type Embedder } from "@/lib/embeddings";
 import {
   anchorOf,
@@ -23,10 +24,9 @@ import { tool, type Tool } from "@/lib/tool";
  */
 
 /** What a customer may read: the public web chat sees only these. */
-export const customerSections = [
-  "faq",
-  "policies",
-] as const satisfies readonly Section[];
+export const customerSections: readonly Section[] = z
+  .array(z.enum(SECTIONS))
+  .parse(customer.customerSections);
 
 /** How many chunks find returns. */
 export const FIND_LIMIT = 10;

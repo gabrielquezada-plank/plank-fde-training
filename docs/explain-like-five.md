@@ -220,3 +220,13 @@ carries 13 files for a page of 46 lines. The research analyst that hands
 questions to a specialist costs twice as much per question as one agent with
 the same tools, for the same 9 right answers out of 10. The 2 biggest prices,
 the customer written into the code and that hand-off, are the next 2 changes.
+
+**The customer in one file (a settings card).** Everything that is only true
+of today's company now sits on one card: its name and what it sells, the
+assistant's name, the 3 teams with what each one handles and the color of
+its badge, which team each kind of document goes to, who hears the alerts,
+and which parts of the handbook customers may read. WorkBot reads the card
+when it starts and refuses to start if the card is wrong, such as a filing
+rule that points at a team that doesn't exist. A second company is now one
+new card instead of edits to 11 files, and the assistant's instructions came
+out word for word the same, so its scores shouldn't move.

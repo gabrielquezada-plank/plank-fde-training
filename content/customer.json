@@ -1,0 +1,64 @@
+{
+  "name": "Fieldstone Supply",
+  "description": "sells shelving and boards, including custom-cut orders, delivers them, and supports its customers",
+  "assistant": "WorkBot",
+  "teams": [
+    {
+      "id": "operations",
+      "label": "Operations",
+      "handles": "offices and facilities, equipment such as printers, laptops and badges, IT access and accounts, travel, remote work, and incidents or outages",
+      "color": "sky",
+      "icon": "wrench"
+    },
+    {
+      "id": "support",
+      "label": "Support",
+      "handles": "customers and their tickets, customer refunds and response times",
+      "color": "violet",
+      "icon": "headset"
+    },
+    {
+      "id": "finance",
+      "label": "Finance",
+      "handles": "invoices, expenses and reimbursements, payroll, budgets, and vendors (onboarding and paying them)",
+      "color": "teal",
+      "icon": "dollar"
+    }
+  ],
+  "filing": {
+    "kinds": {
+      "invoice": "finance",
+      "email": "operations",
+      "letter": "operations",
+      "job": "operations"
+    },
+    "intents": { "complaint": "support", "question": "support" }
+  },
+  "alerts": "operations",
+  "departments": ["Finance", "IT", "Operations", "People", "Support"],
+  "directory": ["Finance", "IT", "Operations", "Support"],
+  "incidents": "Operations",
+  "customerSections": ["faq", "policies"],
+  "remit": [
+    "order",
+    "shipping",
+    "delivery",
+    "refund",
+    "return",
+    "invoice",
+    "vendor",
+    "supplier",
+    "payment",
+    "purchase",
+    "carrier",
+    "claim",
+    "warehouse",
+    "stock",
+    "customer",
+    "support",
+    "cancellation",
+    "damage",
+    "policy",
+    "approval"
+  ]
+}
