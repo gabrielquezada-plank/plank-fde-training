@@ -11,6 +11,7 @@ const links = [
   { href: "/admin/prompts", label: "Prompts", segment: "prompts" },
   { href: "/admin/evals", label: "Evals", segment: "evals" },
   { href: "/admin/requests", label: "Requests", segment: "requests" },
+  { href: "/admin/tickets", label: "Tickets", segment: "tickets" },
   { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
   { href: "/admin/settings", label: "Settings", segment: "settings" },
 ] as const;

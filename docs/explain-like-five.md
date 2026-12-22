@@ -267,3 +267,11 @@ the 6 ticket tools a read-only connection gets, and reads the 5 practice
 tickets in about 2.5 seconds in all. A wrong key is turned away before
 anything runs, with a clear "unauthorized". Nothing in WorkBot uses the line
 yet; keeping a copy of the tickets and filing new ones come next.
+
+**A copy of the tickets (a photocopy in the office).** WorkBot now keeps its
+own copy of the customer's tickets, so it can look one up without waiting on
+GitHub, and keeps answering even if the GitHub key expires. Every 15 minutes it
+asks only for what changed since the newest ticket it already has, so a ticket
+that was closed comes through and its row is updated. The new Tickets page in
+the admin area shows the copy, how old it is, and a Sync now button that pulls
+right away. A ticket deleted in GitHub stays in the copy for now.

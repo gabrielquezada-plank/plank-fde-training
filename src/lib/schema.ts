@@ -174,4 +174,37 @@ export const SCHEMA: readonly string[] = [
     created_at timestamptz not null default now(),
     primary key (name, version)
   )`,
+  // The customer's tickets, copied from its ticketing system by sync-tickets.
+  // The id is owner/repo#number; labels are JSONB, a list the vendor shapes.
+  `create table if not exists tickets (
+    id text primary key,
+    source text not null,
+    number integer not null,
+    title text not null,
+    body text not null,
+    state text not null check (state in ('open', 'closed')),
+    assignee text,
+    labels jsonb not null default '[]',
+    link text not null,
+    updated_at timestamptz not null
+  )`,
+  `create index if not exists tickets_source_updated_idx
+    on tickets (source, updated_at desc)`,
+  // Each source's last pull: when, from which timestamp, and how many rows.
+  `create table if not exists syncs (
+    source text primary key,
+    pulled_at timestamptz not null,
+    since timestamptz,
+    count integer not null
+  )`,
+  // One write to the ticketing system per idempotency key, claimed before the
+  // write and completed with what the vendor returned.
+  `create table if not exists filings (
+    key text primary key,
+    kind text not null check (kind in ('ticket', 'comment')),
+    claimed_at timestamptz not null default now(),
+    done_at timestamptz,
+    number integer,
+    link text
+  )`,
 ];

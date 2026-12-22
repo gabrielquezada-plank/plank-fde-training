@@ -123,6 +123,7 @@ describe("databaseServer", () => {
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
       "chunks",
       "documents",
+      "filings",
       "inbox",
       "memories",
       "notes",
@@ -132,6 +133,8 @@ describe("databaseServer", () => {
       "recordings",
       "reports",
       "requests",
+      "syncs",
+      "tickets",
       "traces",
     ]);
   });
