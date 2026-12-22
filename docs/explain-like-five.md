@@ -207,3 +207,16 @@ use, or reads a document as the wrong kind, or if any job's average drops
 under 0.7. A smaller drop only raises a warning. Every recorded exam goes on a
 scoreboard, and a new admin page draws each job's scores over time beside the
 day's model failures, the framework comparison and the fleet's numbers.
+
+## Taking stock of the design
+
+**Draw and score WorkBot (a map with price tags).** The architecture page now
+has a full map of WorkBot: the app, the public site, the configuration the
+code reads, the workflow engine, the database, and the database and analytics
+helpers the coding tools use on a laptop. Beside the map, a table gives every
+part a price, counted rather than guessed: a second customer would mean
+editing 11 files, a new field on a request touches 10, and the public site
+carries 13 files for a page of 46 lines. The research analyst that hands
+questions to a specialist costs twice as much per question as one agent with
+the same tools, for the same 9 right answers out of 10. The 2 biggest prices,
+the customer written into the code and that hand-off, are the next 2 changes.

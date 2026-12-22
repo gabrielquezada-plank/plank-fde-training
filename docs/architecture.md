@@ -11,35 +11,44 @@ what, and why each choice won over its alternative. Every claim names the file t
 flowchart LR
   subgraph Clients
     Web["Web app<br>chat, requests, voice, admin"]
-    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval"]
+    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes"]
     Api["API callers<br>/api/chat, intake, documents,<br>voice, generate, requests"]
+    Site["Public site<br>site/, static, no database"]
   end
   subgraph Vercel["Next.js app on Vercel"]
     Routes["Route handlers and<br>Server Actions"]
-    Lib["src/lib: agents, tools,<br>extraction, tracing, prompts"]
+    Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
+    Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/knowledge,<br>content/eval"]
   end
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch"]
   end
-  DB[("Postgres + pgvector")]
-  Claude["Anthropic API<br>Haiku, Sonnet"]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications")]
+  Claude["Anthropic API<br>Haiku on every route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
+  MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
   Web --> Routes
   Api --> Routes
   Term --> Lib
   Routes --> Lib
+  Config --> Lib
   Routes -- events --> Fns
   Fns -- "calls back" --> Serve
   Serve --> Lib
   Lib --> DB
   Lib --> Claude
   Lib --> Outside
+  MCP --> DB
 ```
 
 The terminal calls `src/lib` directly. It can also answer through the `claude-cli` provider,
 which runs `claude -p` on a Claude Code subscription. That is a local testing path, never
-production (`src/lib/claude-cli.ts`).
+production (`src/lib/claude-cli.ts`). The public site is a second deployable, `workbot-site`,
+with no database. The MCP servers in `.mcp.json` serve the coding CLIs on a developer's machine
+and are never deployed. A rendered copy of the diagram is in
+[`architecture.svg`](architecture.svg). The section
+[Scored against the principles](#scored-against-the-principles) gives what each part costs.
 
 ## The agents
 
@@ -213,3 +222,89 @@ has a partial one; Voyage and Brave degrade:
   approve or reject a document, and reviewers are not identified.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
+
+## Scored against the principles
+
+A small team whose agents write most of the code is limited by how much structure it can hold
+in its head and change quickly. Each layer, service and schema is one more place a change has
+to touch. The table scores WorkBot against the 5 architectures to drop, the 4 questions to ask
+of any architecture, and the parts of the redesign they ask for. Every cost is counted at
+commit `e2779f3` (2026-12-22), not estimated, and the counts below say how.
+
+| Principle                                  | What WorkBot does                                                                                                                                                  | Cost today                                                                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No microservices                           | 2 deployables: the app and the public site. Inngest is a managed engine; the MCP servers run only on a developer's machine                                         | The site: 13 files, 142 lines of app code, a second Vercel project and a second `check` in CI                                                                                |
+| No document database                       | One Postgres. JSONB where the model decides the shape: a document's extracted record, a report's findings, a recording's scenes                                    | Nothing                                                                                                                                                                      |
+| No RAG by default                          | Tools first (`find`, `ls`, `cat`, `grep`, Day 13). `find` uses vectors when a Voyage key is set, words otherwise                                                   | An index kept beside the tools: `lib/embeddings.ts` (60 lines), `cli/knowledge-index.ts` (23), the `chunks` table and an optional key. Search works without it               |
+| No layered service architecture            | Flat modules: 63 files in `src/lib`, a route calls `src/lib` directly. No file only forwards a call (the 5 source files under 13 lines each do work of their own)  | Nothing                                                                                                                                                                      |
+| No multi-graph agents                      | 2 designs delegate with no eval of the delegation: the analyst with 2 specialists (Day 15) and the explainer's 3 subagents (Day 12)                                | **The analyst: twice the tokens and dollars per question for the same score** (below), 3 prompts and 495 lines in `lib/investigate.ts`. The explainer: 459 lines, unmeasured |
+| How many places does adding a field touch? | A request field is a typed column                                                                                                                                  | **10 files** end to end (below)                                                                                                                                              |
+| What happens when a provider is down?      | The chain falls back per call, but every route is Haiku alone (D16). Inngest retries its steps; Voyage and Brave degrade                                           | An Anthropic outage reaches the person as one sentence and Retry ([Reliability as missing](#reliability-as-missing))                                                         |
+| Can one engineer run it locally?           | Yes: `pnpm dev`, plus `pnpm inngest` for workflows. `DATABASE_URL=memory://` gives an embedded Postgres; Chrome, ffmpeg and every key but Anthropic's are optional | Nothing                                                                                                                                                                      |
+| Can an agent regenerate it from config?    | The routing table, the prompt versions, the knowledge base and the eval cases are configuration                                                                    | **The customer is not: 11 files** hard-code it (below)                                                                                                                       |
+| One deployable                             | The app, plus the site                                                                                                                                             | Counted in the first row                                                                                                                                                     |
+| JSONB where the model decides the shape    | Findings, scenes and extracted records are JSONB; requests, inbox and traces are typed columns                                                                     | Nothing                                                                                                                                                                      |
+
+### The counts
+
+**A new customer: 11 files.** These source files hard-code something only true of today's
+customer: its description, its teams, where its documents are filed, or the sections its
+customers may read. The company's name itself appears in only 1 of them.
+
+- `lib/system-prompt.ts`: the people-facing teams (Finance, IT, Operations, Support, HR)
+- `lib/request-model.ts`: the request teams and their labels
+- `lib/intake.ts`: what each team handles, for triage
+- `lib/documents.ts`: invoices to finance, complaints and questions to support, the rest to operations
+- `lib/knowledge.ts`: the teams that may own a document
+- `lib/knowledge-tools.ts`: `customerSections`, the sections customers may read
+- `lib/catalog.ts`: the team labels in the generated pages' badge description
+- `components/request-badges.tsx`: a color and an icon per team
+- `inngest/watch.ts`: alerts go to operations
+- `lib/eval-generate.ts`: the company's description, by name
+- `lib/frameworks/openai.ts`: the input guardrail's words from this customer's trade
+
+Recount with `grep -rlnE "Fieldstone|\"(operations|support|finance)\"|Operations|customerSections" src cli`
+and drop the files that only import `customerSections` (`lib/tools.ts`, `lib/explainer.ts`,
+`cli/eval-generate.ts`) and those that say "the company" for any company.
+
+**A new request field: 10 files.** `lib/schema.ts` (the column), `lib/request-model.ts` (its
+Zod schema), `lib/requests.ts` (the insert and the columns read), `app/api/requests/types.ts`
+(the API's types), `lib/request-actions.ts` (the action), `app/requests/new/_components/request-form.tsx`
+(the form), `app/requests/[id]/_components/request-detail.tsx` (the page),
+`components/request-table.tsx` (the list), `lib/intake.ts` (when triage fills it) and
+`lib/requests.test.ts`. No field was added, so this is the count, not a timed change.
+
+**The public site's configuration: 13 files** for a page of 46 lines: `package.json`,
+`tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.gitignore`, `AGENTS.md`,
+`CLAUDE.md`, `src/app/layout.tsx`, `globals.css`, `icon.svg`, `not-found.tsx` and its test,
+and the page itself (`git ls-files site`).
+
+**The analyst's delegation.** The same 10 questions of `pnpm compare:retrieval` (Day 13, rerun
+on Day 15 at `d4d1c12`, both on Haiku): one agent with the knowledge tools answered 9 of 10
+for 139,633 tokens and $0.0181; the analyst delegating to its knowledge specialist answered
+9 of 10 for 265,880 tokens and $0.0370. That is $0.0018 against $0.0037 per question, twice
+the cost for no score. Seconds weren't recorded; the specialist's loop runs inside the
+analyst's, so they add. The golden set's evals score the chat, which already runs one agent
+with the same tools; no eval scores either delegation
+([`retrieval-comparison.md`](retrieval-comparison.md)).
+
+### The 2 migrations
+
+Picked by cost, not by taste:
+
+1. **The customer into configuration (WB-102):** 11 files to edit for a second customer, the
+   largest count, on the change most likely to come next.
+2. **One agent against several (WB-103):** the analyst doubles the cost of every question for
+   no measured gain. An eval on the golden set decides whether the specialists stay.
+
+What stays, with its cost named:
+
+- **The site stays a second deployable:** a public page with no database is a different
+  thing from the app. Folding it in would take 2 root layouts and a domain decision, to save
+  13 files.
+- **A request field stays a typed column:** 10 files is the price of a column the type checker
+  and the database both check. A per-customer field would be JSONB plus configuration, and no
+  customer has asked for one.
+- **The vector index stays optional:** it costs 2 files and a table, and search works without it.
+- **Recordings stay as bytes in Postgres,** not object storage: that costs at volume, not today.
+- **The explainer's 3 subagents** are measured next, after the analyst, by the same comparison.
