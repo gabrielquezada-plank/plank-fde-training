@@ -301,5 +301,9 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-// tsx runs this file as CommonJS, so there is no top-level await.
-main().catch((error) => fail((error as Error).message));
+// tsx runs this file as CommonJS, so there is no top-level await. Exit when
+// the input ends: the database pool would otherwise keep the process alive.
+main().then(
+  () => process.exit(0),
+  (error) => fail((error as Error).message),
+);

@@ -90,6 +90,20 @@ function and a Postgres table. The repository and the token are configuration, n
 (principle 6). The decision is D19 in
 [`brain/architecture/decisions.md`](../brain/architecture/decisions.md).
 
+## Writes, once per key
+
+`file_ticket` and `comment_on_ticket` (`src/lib/github.ts`) write through `once` in
+`src/lib/tickets.ts`. It claims the kind and key in `filings` with an insert only one caller
+can win, then writes, then records the number and link. A repeated key gets the record; a
+fresh claim with no record yet is reported in flight. When the record can't be trusted (the
+write threw, or a claim has had no result for 5 minutes), `once` looks in GitHub for the
+write's last line, `Filed by WorkBot (KEY).` or `Commented by WorkBot (KEY).`, from an hour
+before the first claim, and writes only when nothing is there. A call is cut off after a
+minute, so no write is still running when its claim goes stale.
+
+**One gap remains,** in GitHub's own consistency: if `list_issues` doesn't show a filing yet,
+seconds after it was made, a look that follows a lost response could miss it and file again.
+
 ## The flow, drawn before it's written
 
 ```mermaid

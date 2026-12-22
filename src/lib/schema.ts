@@ -197,14 +197,21 @@ export const SCHEMA: readonly string[] = [
     since timestamptz,
     count integer not null
   )`,
-  // One write to the ticketing system per idempotency key, claimed before the
-  // write and completed with what the vendor returned.
+  // One write to the ticketing system per kind and idempotency key, claimed
+  // before the write and completed with what the vendor returned. created_at
+  // is the first claim, claimed_at the latest attempt.
   `create table if not exists filings (
-    key text primary key,
+    key text not null,
     kind text not null check (kind in ('ticket', 'comment')),
+    created_at timestamptz not null default now(),
     claimed_at timestamptz not null default now(),
     done_at timestamptz,
     number integer,
     link text
   )`,
+  // A table made before created_at, keyed on key alone: the key is per kind.
+  `alter table filings add column if not exists
+    created_at timestamptz not null default now()`,
+  `alter table filings drop constraint if exists filings_pkey`,
+  `create unique index if not exists filings_kind_key_idx on filings (kind, key)`,
 ];

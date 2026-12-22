@@ -275,3 +275,11 @@ asks only for what changed since the newest ticket it already has, so a ticket
 that was closed comes through and its row is updated. The new Tickets page in
 the admin area shows the copy, how old it is, and a Sync now button that pulls
 right away. A ticket deleted in GitHub stays in the copy for now.
+
+**Filing a ticket, once (a numbered ticket stub).** WorkBot's assistant in the
+terminal can now look up a ticket, file a new one, and add a comment, using 3
+simple tools instead of GitHub's dozen. Every write carries a name for what it
+is about, such as a request number, and that name is stamped on the last line
+of the ticket. If the same write is asked for again, even by two calls at the
+same moment or after a crash, WorkBot hands back the first ticket instead of
+making a second. A practice run can describe the ticket without filing it.

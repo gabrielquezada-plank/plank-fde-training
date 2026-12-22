@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
-import type { McpConnection } from "@/lib/mcp";
+import { McpToolError, type McpConnection } from "@/lib/mcp";
 
 /**
  * The local copy of the customer's tickets. sync-tickets pulls what changed
@@ -223,4 +223,117 @@ export async function lastSync(
     })
     .parse(rows[0]);
   return { pulledAt: row.pulled_at, since: row.since, count: row.count };
+}
+
+/** What a write to the ticketing system made: the issue and a link. */
+export type Written = { number: number; link: string };
+
+/**
+ * How a write under a key went: made now; found at the vendor after a crash
+ * or a lost response; repeated from the record; or still in flight.
+ */
+export type Once =
+  | ({ outcome: "made" | "found" | "repeat" } & Written)
+  | { outcome: "in_flight" };
+
+/** A claim with no result after this long is stale, and may be taken over. */
+export const STALE_MINUTES = 5;
+/** How far before the first claim the look starts, for clock skew. */
+const SKEW_MS = 60 * 60 * 1000;
+
+const Claim = z.object({
+  created_at: Timestamp,
+  link: z.string().nullable(),
+  number: z.number().int().nullable(),
+  stale: z.boolean(),
+});
+
+/**
+ * Runs write at most once per kind and key. It claims the key first, with
+ * an insert that only one caller can win, so 2 calls at once make one write.
+ * A repeated key gets the recorded result, or hears the write is in flight.
+ * When its own record can't be trusted (a write that threw, or a claim with
+ * no result after STALE_MINUTES), it looks at the vendor with find, from an
+ * hour before the first claim, and writes only when nothing is there. A
+ * write the server refused, leaving nothing, gives the key back; one that
+ * timed out keeps its claim until it goes stale.
+ */
+export async function once(
+  kind: "ticket" | "comment",
+  key: string,
+  write: () => Promise<Written>,
+  find: (since: Date) => Promise<Written | null>,
+): Promise<Once> {
+  const record = async (written: Written) => {
+    await query(
+      `update filings set number = $3, link = $4, done_at = now()
+       where kind = $1 and key = $2 and link is null`,
+      [kind, key, written.number, written.link],
+    );
+  };
+  const look = async () => {
+    const [row] = await query(
+      `select created_at from filings where kind = $1 and key = $2`,
+      [kind, key],
+    );
+    const first = Date.parse(Timestamp.parse(row.created_at));
+    return find(new Date(first - SKEW_MS));
+  };
+  const attempt = async (): Promise<Once> => {
+    try {
+      const written = await write();
+      await record(written);
+      return { outcome: "made", ...written };
+    } catch (error) {
+      const found = await look();
+      if (found) {
+        await record(found);
+        return { outcome: "found", ...found };
+      }
+      // The server said the write failed, so nothing is still running: give
+      // the key back. After a timeout or a lost connection the write may
+      // still land, so the claim stays and goes stale, and the next attempt
+      // looks again before it writes.
+      if (error instanceof McpToolError) {
+        await query(
+          `delete from filings where kind = $1 and key = $2 and link is null`,
+          [kind, key],
+        );
+      }
+      throw error;
+    }
+  };
+
+  const claimed = await query(
+    `insert into filings (kind, key) values ($1, $2)
+     on conflict (kind, key) do nothing returning key`,
+    [kind, key],
+  );
+  if (claimed.length > 0) return attempt();
+
+  const [row] = await query(
+    `select created_at, link, number,
+       claimed_at < now() - make_interval(mins => $3) as stale
+     from filings where kind = $1 and key = $2`,
+    [kind, key, STALE_MINUTES],
+  );
+  const claim = Claim.parse(row);
+  if (claim.link !== null && claim.number !== null) {
+    return { outcome: "repeat", number: claim.number, link: claim.link };
+  }
+  if (!claim.stale) return { outcome: "in_flight" };
+
+  const found = await look();
+  if (found) {
+    await record(found);
+    return { outcome: "found", ...found };
+  }
+  const taken = await query(
+    `update filings set claimed_at = now()
+     where kind = $1 and key = $2 and link is null
+       and claimed_at < now() - make_interval(mins => $3)
+     returning key`,
+    [kind, key, STALE_MINUTES],
+  );
+  return taken.length > 0 ? attempt() : { outcome: "in_flight" };
 }

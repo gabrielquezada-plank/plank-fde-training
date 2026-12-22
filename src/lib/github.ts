@@ -1,5 +1,15 @@
+import { z } from "zod";
+
 import { GITHUB_REPO, GITHUB_TOKEN } from "@/lib/env";
-import { connectMcp, remote, type McpConnection } from "@/lib/mcp";
+import { connectMcp, remote, withMcp, type McpConnection } from "@/lib/mcp";
+import {
+  findTickets,
+  issuePages,
+  once,
+  type Once,
+  type Written,
+} from "@/lib/tickets";
+import { tool, type Tool } from "@/lib/tool";
 
 /**
  * The customer's ticketing system: GitHub issues in one repository, through
@@ -30,4 +40,201 @@ export function githubConnect(
       ...(options.readOnly ? { "X-MCP-Readonly": "true" } : {}),
     }),
   );
+}
+
+/** A caller's name for what a write is about, such as a request id. */
+const Key = z
+  .string()
+  .regex(/^[A-Za-z0-9][\w.-]{0,63}$/)
+  .describe(
+    "An idempotency key naming what this is about, such as a request id (REQ-88) or an invoice number. The same key again returns the first result instead of writing twice.",
+  );
+const DryRun = z
+  .boolean()
+  .default(false)
+  .describe("Describe the write and make none.");
+
+/** The line every write ends with, so it can be found by its key. */
+export const signature = (kind: "ticket" | "comment", key: string) =>
+  `${kind === "ticket" ? "Filed" : "Commented"} by WorkBot (${key}).`;
+
+/** Whether text's last line is the signature. */
+const signedWith = (text: string, line: string) =>
+  text.trimEnd().split("\n").at(-1)?.trim() === line;
+
+/** The issue number and link in a write's reply, which carries a GitHub link. */
+function writtenFrom(reply: string): Written {
+  const match = reply.match(
+    /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/(\d+)(#issuecomment-\d+)?/,
+  );
+  if (!match) throw new Error(`The write's reply has no GitHub link: ${reply}`);
+  return { number: Number(match[1]), link: match[0] };
+}
+
+const Comments = z.array(
+  z.object({ body: z.string().default(""), html_url: z.string() }),
+);
+/** Comments read per page when looking for a signed one. */
+const COMMENTS_PER_PAGE = 100;
+
+/** A Once as the model reads it. */
+function told(result: Once, key: string, what: string): string {
+  switch (result.outcome) {
+    case "made":
+      return `${what} #${result.number}: ${result.link}`;
+    case "found":
+    case "repeat":
+      return `Already done under ${key}, not repeated: #${result.number}, ${result.link}`;
+    case "in_flight":
+      return `A write under ${key} is in progress. Don't retry now; check with find_ticket in a few minutes.`;
+  }
+}
+
+/**
+ * The model's 3 ticket tools, in WorkBot's words rather than the vendor's:
+ * find_ticket reads the local copy; file_ticket and comment_on_ticket write
+ * through GitHub's server, once per key, each signed with its key. None
+ * closes, reassigns or deletes a ticket.
+ */
+export function githubTools(
+  connect: () => Promise<McpConnection> = githubConnect,
+  repository = GITHUB_REPO,
+): Tool[] {
+  if (!repository) throw new Error("GITHUB_REPO is not set.");
+  const [owner, repo] = repository.split("/");
+
+  const findTicket = tool({
+    name: "find_ticket",
+    description:
+      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number, state, title and link, or says nothing matched.",
+    input: z.object({
+      words: z
+        .string()
+        .min(1)
+        .describe("A few words from the problem, such as 'warehouse lighting'"),
+    }),
+    run: async ({ words }) => {
+      const found = await findTickets(words);
+      if (found.length === 0) return `No ticket matches "${words}".`;
+      return found
+        .map((t) => `#${t.number} [${t.state}] ${t.title}: ${t.link}`)
+        .join("\n");
+    },
+  });
+
+  const fileTicket = tool({
+    name: "file_ticket",
+    description:
+      "Files a new ticket in the customer's ticketing system, which everyone with access to it can read. Call find_ticket first, and file only for a problem someone must act on, never for a question you can answer. Put nothing personal in the title or body: no names, emails or phone numbers. The body ends with a line naming WorkBot and the key. With dry_run, says what it would file and files nothing. Returns the ticket's number and link.",
+    input: z.object({
+      title: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe("What is wrong, in a few words"),
+      body: z
+        .string()
+        .min(1)
+        .max(5000)
+        .describe("What happened, where, and what is needed"),
+      key: Key,
+      dry_run: DryRun,
+    }),
+    run: async ({ title, body, key, dry_run }) => {
+      const line = signature("ticket", key);
+      const signed = `${body.trimEnd()}\n\n${line}`;
+      if (dry_run) {
+        return `Dry run, nothing filed. Would file in ${repository}: "${title}", with the body ending "${line}"`;
+      }
+      const result = await once(
+        "ticket",
+        key,
+        () =>
+          withMcp(connect, async (mcp) =>
+            writtenFrom(
+              await mcp.call("issue_write", {
+                method: "create",
+                owner,
+                repo,
+                title,
+                body: signed,
+              }),
+            ),
+          ),
+        (since) =>
+          withMcp(connect, async (mcp) => {
+            for await (const issues of issuePages(mcp, repository, {
+              since: since.toISOString(),
+            })) {
+              const issue = issues.find((i) => signedWith(i.body, line));
+              if (issue) {
+                return {
+                  number: issue.number,
+                  link: `https://github.com/${repository}/issues/${issue.number}`,
+                };
+              }
+            }
+            return null;
+          }),
+      );
+      return told(result, key, "Filed ticket");
+    },
+  });
+
+  const commentOnTicket = tool({
+    name: "comment_on_ticket",
+    description:
+      "Adds a comment to an existing ticket, which everyone with access to it can read. Use it to add news to a ticket found with find_ticket, rather than filing a second one. Put nothing personal in it. The comment ends with a line naming WorkBot and the key. With dry_run, says what it would add and adds nothing. Returns the comment's link.",
+    input: z.object({
+      number: z.number().int().positive().describe("The ticket's number"),
+      text: z.string().min(1).max(5000).describe("The comment"),
+      key: Key,
+      dry_run: DryRun,
+    }),
+    run: async ({ number, text, key, dry_run }) => {
+      const line = signature("comment", key);
+      const signed = `${text.trimEnd()}\n\n${line}`;
+      if (dry_run) {
+        return `Dry run, nothing added. Would comment on #${number} in ${repository}, ending "${line}"`;
+      }
+      const result = await once(
+        "comment",
+        key,
+        () =>
+          withMcp(connect, async (mcp) =>
+            writtenFrom(
+              await mcp.call("add_issue_comment", {
+                owner,
+                repo,
+                issue_number: number,
+                body: signed,
+              }),
+            ),
+          ),
+        () =>
+          withMcp(connect, async (mcp) => {
+            for (let page = 1; ; page++) {
+              const comments = Comments.parse(
+                JSON.parse(
+                  await mcp.call("issue_read", {
+                    method: "get_comments",
+                    owner,
+                    repo,
+                    issue_number: number,
+                    page,
+                    perPage: COMMENTS_PER_PAGE,
+                  }),
+                ),
+              );
+              const comment = comments.find((c) => signedWith(c.body, line));
+              if (comment) return { number, link: comment.html_url };
+              if (comments.length < COMMENTS_PER_PAGE) return null;
+            }
+          }),
+      );
+      return told(result, key, `Commented on ticket`);
+    },
+  });
+
+  return [findTicket, fileTicket, commentOnTicket];
 }
