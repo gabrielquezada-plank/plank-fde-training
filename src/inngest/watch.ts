@@ -1,5 +1,6 @@
 import { cron } from "inngest";
 
+import { customer } from "@/lib/customer";
 import { inngest } from "@/inngest/client";
 import { watchRequested } from "@/inngest/events";
 import { ALERT_DAILY_DOLLARS } from "@/lib/env";
@@ -63,9 +64,9 @@ export const watch = inngest.createFunction(
     });
     for (const [i, alert] of alerts.entries()) {
       await step.run(`alert-${i + 1}`, async () => {
-        // The operations team: the outbox labels it, and a mail integration
-        // would map it to the on-call addresses.
-        await notify("operations", alert, "/admin/traces");
+        // The team the customer names for alerts: the outbox labels it,
+        // and a mail integration would map it to the on-call addresses.
+        await notify(customer.alerts, alert, "/admin/traces");
       });
     }
     return { alerts: alerts.length };

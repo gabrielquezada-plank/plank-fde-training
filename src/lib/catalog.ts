@@ -2,6 +2,7 @@ import { defineCatalog } from "@json-render/core";
 import { schema } from "@json-render/react/schema";
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import { PRIORITIES, TEAMS } from "@/lib/request-model";
 
 /*
@@ -98,8 +99,7 @@ export const catalog = defineCatalog(schema, {
     // Labels
     Badge: {
       props: z.object({ text: z.string(), tone }),
-      description:
-        "A short label, such as a status or a priority, shown inline. Write a priority, team or status by its label (High, Normal, Low; Operations, Support, Finance; Open, In progress, Done) and WorkBot gives it its own color and icon; use tone only for other labels, such as danger for failures.",
+      description: `A short label, such as a status or a priority, shown inline. Write a priority, team or status by its label (High, Normal, Low; ${customer.teams.map((t) => t.label).join(", ")}; Open, In progress, Done) and WorkBot gives it its own color and icon; use tone only for other labels, such as danger for failures.`,
     },
     Alert: {
       props: z.object({

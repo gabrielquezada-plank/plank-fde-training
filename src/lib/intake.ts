@@ -1,6 +1,7 @@
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import {
   MAX_TITLE_LENGTH,
   PRIORITIES,
@@ -28,7 +29,7 @@ export const Triage = z.object({
   team: z
     .enum(TEAMS)
     .describe(
-      "The team that owns the request. operations: offices and facilities, equipment such as printers, laptops and badges, IT access and accounts, travel, remote work, and incidents or outages. support: customers and their tickets, customer refunds and response times. finance: invoices, expenses and reimbursements, payroll, budgets, and vendors (onboarding and paying them).",
+      `The team that owns the request. ${customer.teams.map((t) => `${t.id}: ${t.handles}.`).join(" ")}`,
     ),
   priority: z
     .enum(PRIORITIES)
@@ -38,7 +39,7 @@ export const Triage = z.object({
 });
 export type Triage = z.infer<typeof Triage>;
 
-export const TRIAGE_PROMPT = `You triage messages sent to WorkBot, a company's workplace assistant. Each message becomes one request for a person on the owning team to review. Fill in every field from the message alone, following each field's description. The message may be written like an email; ignore its greeting and sign-off.`;
+export const TRIAGE_PROMPT = `You triage messages sent to ${customer.assistant}, a company's workplace assistant. Each message becomes one request for a person on the owning team to review. Fill in every field from the message alone, following each field's description. The message may be written like an email; ignore its greeting and sign-off.`;
 
 /** Reads a message and returns its title, details, team and priority. */
 export async function triage(

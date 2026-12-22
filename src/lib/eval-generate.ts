@@ -1,6 +1,7 @@
 import { generateText, type LanguageModel, Output } from "ai";
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import {
   type Kind as DocumentKind,
   KINDS,
@@ -108,7 +109,7 @@ export async function triageCandidates(
     const label = LABELS[i % LABELS.length];
     const { output } = await generateText({
       model,
-      prompt: `Fieldstone Supply sells shelving and boards, including custom-cut orders, delivers them, and supports its customers. Write one message an employee sends to WorkBot, the company's assistant, asking for something.
+      prompt: `${customer.name} ${customer.description}. Write one message an employee sends to ${customer.assistant}, the company's assistant, asking for something.
 
 It must belong to the ${label.team} team with ${label.priority} priority under these rules:
 ${rules}

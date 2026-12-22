@@ -9,6 +9,7 @@ import {
 } from "@openai/agents";
 import { aisdk } from "@openai/agents-extensions/ai-sdk";
 
+import { customer } from "@/lib/customer";
 import { ANTHROPIC_API_KEY } from "@/lib/env";
 import {
   INSTRUCTIONS,
@@ -34,28 +35,7 @@ import { type Tool } from "@/lib/tool";
 setTracingDisabled(true);
 
 /** The research desk's remit: a question must name one of these. */
-export const remit = [
-  "order",
-  "shipping",
-  "delivery",
-  "refund",
-  "return",
-  "invoice",
-  "vendor",
-  "supplier",
-  "payment",
-  "purchase",
-  "carrier",
-  "claim",
-  "warehouse",
-  "stock",
-  "customer",
-  "support",
-  "cancellation",
-  "damage",
-  "policy",
-  "approval",
-] as const;
+export const remit = customer.remit;
 
 const REMIT = new RegExp(`\\b(${remit.join("|")})(s|es|d|ed|ing)?\\b`, "i");
 

@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/** Why an email was sent, as the extraction reads it. */
+export const INTENTS = [
+  "complaint",
+  "request",
+  "question",
+  "information",
+  "reminder",
+] as const;
+
 /**
  * What WorkBot reads out of a document, one schema per kind. The model fills
  * in the schema instead of writing free text (Anthropic's structured outputs
@@ -94,7 +103,7 @@ export const Email = z.object({
     .nullable()
     .describe("The subject line, or null when there is none."),
   intent: z
-    .enum(["complaint", "request", "question", "information", "reminder"])
+    .enum(INTENTS)
     .describe(
       "Why the email was sent. complaint: something went wrong (damage, a delay, an error, a missed promise, poor service), even if the email also asks for a fix, a refund or a replacement. request: asks for something new to be done or approved, with nothing having gone wrong, such as leave or access. question: asks for information and nothing else. information: tells the reader something and asks for nothing (an FYI, an announcement, a confirmation). reminder: chases something already owed or overdue, such as a past-due invoice or a missing reply.",
     ),

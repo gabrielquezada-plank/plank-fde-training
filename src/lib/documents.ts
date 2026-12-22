@@ -2,6 +2,7 @@ import { generateText, type LanguageModel, Output } from "ai";
 import { io } from "next/cache";
 import { z } from "zod";
 
+import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
 import {
   type Email,
@@ -87,9 +88,9 @@ const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
 /**
- * The request a document files: invoices go to finance, complaints and
- * questions to support, and the rest to operations, with an email's urgency
- * as the priority. Title and details are cut to their limits, so filing
+ * The request a document files, to the team the customer's filing rules
+ * name for its kind (and an email's intent), with an email's urgency as the
+ * priority. Title and details are cut to their limits, so filing
  * never fails on length.
  */
 export function toRequest(document: ExtractedDocument): RequestInput {
@@ -116,7 +117,7 @@ export function toRequest(document: ExtractedDocument): RequestInput {
                   `${line.description}: ${data.currency} ${amount(line.amount)}`,
               ),
             ),
-          team: "finance" as const,
+          team: customer.filing.kinds.invoice,
           priority: "normal" as const,
         };
       }
@@ -134,9 +135,7 @@ export function toRequest(document: ExtractedDocument): RequestInput {
               ["Urgency", data.urgency],
             ) + list("Asks for", data.actions),
           team:
-            data.intent === "complaint" || data.intent === "question"
-              ? ("support" as const)
-              : ("operations" as const),
+            customer.filing.intents[data.intent] ?? customer.filing.kinds.email,
           priority: data.urgency,
         };
       }
@@ -156,7 +155,7 @@ export function toRequest(document: ExtractedDocument): RequestInput {
               "Fields",
               data.fields.map((f) => `${f.label}: ${f.value || "(blank)"}`),
             ),
-          team: "operations" as const,
+          team: customer.filing.kinds.letter,
           priority: "normal" as const,
         };
       }
@@ -180,7 +179,7 @@ export function toRequest(document: ExtractedDocument): RequestInput {
             ) +
             list("Requirements", data.requirements) +
             list("Responsibilities", data.responsibilities),
-          team: "operations" as const,
+          team: customer.filing.kinds.job,
           priority: "normal" as const,
         };
       }

@@ -85,6 +85,11 @@ first; open a note by its path only when the task needs it, and cite the note yo
 on. The brain is ours; the knowledge base in `content/knowledge/` is the customer's, and
 WorkBot's assistant reads only that.
 
+**The customer:** what varies by customer (its name, the assistant's name, the teams, the
+filing rules, the alert team, the departments, the sections customers may read) lives in
+`content/customer.json`, parsed at load by `src/lib/customer.ts`. Read it from there; never
+hard-code a team or the company in code.
+
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; one table
 there picks the model, and `ROUTES` overrides it. Never put a model id in application code.
