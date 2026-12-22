@@ -1464,3 +1464,144 @@ at first at 0.72, because the smoke leak cases only forbade phrases this regress
 chat 0.67. The first nightly recorded chat 0.94 on the merged prompt, inside the margins of 0.92.
 Both fleet tasks needed a person, as in the course's run. The fleet gained --base and now skips
 closed issues of an earlier fleet.
+
+## WB-101: Draw and score WorkBot
+
+WorkBot drawn as it is, every part scored against the principles with its cost counted, and
+the 2 largest costs picked as the migrations. (PR #271)
+
+- [x] The Mermaid diagram at the top of docs/architecture.md shows every deployable, engine, store, layer and external dependency, plus the configuration, the public site and the coding CLIs' MCP servers
+- [x] The diagram is rendered once to docs/architecture.svg
+- [x] A scored table, a row per principle, each with what WorkBot does and its cost, "nothing" written where it is
+- [x] Counted: the files for a new customer, for a new request field and for the site's configuration, each listing its files
+- [x] The multi-agent designs are named, with whether an eval scores the delegation
+- [x] The 2 largest costs are the 2 migrations, and the table says why the others stay
+- [x] docs/architecture.md links the table, and the 2 migrations are written down
+
+A second customer meant editing 11 files, and the analyst doubled each question's cost with no
+eval of its specialists: those were the 2 picks. No eval scored either delegation.
+
+## WB-102: Move the customer into configuration
+
+What varies by customer lives in content/customer.json, parsed at load, and the code reads it.
+(PR #272)
+
+- [x] content/customer.json holds the company, the assistant's name, the teams, the filing rules and the sections customers may read
+- [x] src/lib/customer.ts parses it with Zod at load, with unique team ids and a team for every filing rule
+- [x] Every file that hard-coded the customer reads the configuration
+- [x] systemPromptFor(customer) builds the system prompt, byte for byte the old text, checked by a test
+- [x] Tests: the file parses, a filing rule with no team and a team named twice are rejected, another customer's prompt holds its own names
+- [x] grep -rn Fieldstone src cli finds nothing outside tests and fixtures
+- [x] The smoke eval scores within the noise, and the counts are recorded before and after
+
+Files hard-coding the customer went from 11 to 0, plus the JSON file. The system prompt kept
+its sha256. Smoke eval: chat 0.98, extraction 1.00, triage 1.00, PASS, about $0.012.
+
+## WB-103: Test one agent against several
+
+The analyst with 2 specialists against one agent holding the same tools, on the 17 golden
+knowledge cases, all on Haiku; one agent won on cost and replaced it. (PR #273)
+
+- [x] pnpm compare:agents ran both designs through the same judge, printing score, cost, time, SDs and the detectable change
+- [x] The decision rule was written before the run
+- [x] ROUTES= pnpm compare:agents ran once, and the rule was applied
+- [x] investigate is one agent with the knowledge tools, read_url, browse_site, web_search, save_finding and write_report; the agent column and the cost by agent are gone
+- [x] Each caller gets one model; the research route stays Haiku, with the measurement in docs/routing.md
+- [x] The comparison script was deleted, and its table is in docs/architecture.md with its commit
+- [x] The module's tests are 5 scripted cases for one agent
+- [x] The live test reads the vendor onboarding policy and a public page, on Haiku, under $0.30
+
+One agent scored 0.94 against 0.89, the same within the detectable change of 0.07, at $0.0020
+and 6.8 s a question against $0.0039 and 14.6 s. investigate.ts went from 495 lines to 355.
+The comparison cost $0.108 and the live test $0.0033. The Sonnet rows were not measured, by
+decision.
+
+## WB-104: Write down the decisions
+
+The migrations' before and after, decision D18, and the 7 principles each with a test, in the
+brain. (PR #274)
+
+- [x] docs/architecture.md has each migration's before and after, and the comparison's table with its commit
+- [x] D18 records the decision, the evidence, what was kept with its cost, and what reversing takes; D7 says it is superseded
+- [x] brain/architecture/principles.md holds the 7 principles, each with a reviewer's test, and the 4 questions
+- [x] brain/README.md lists principles.md and the new range; the PR template asks which principles a change touches
+
+## WB-105: Pick a route per system
+
+Each customer system gets its route before any integration code: ticketing through GitHub's
+own MCP server, calendar and mail left to a platform. (PR #275)
+
+- [x] docs/integrations.md has the table: system, route, what it needs, measured or from documentation
+- [x] One line on why for each route not taken
+- [x] What a platform adds beyond auth, and the decision to build the sync in-house
+- [x] The flow drawn as a Mermaid diagram, with the write arrows marked
+- [x] docs/architecture.md links the doc, and its diagram gains GitHub issues
+
+The tickets live in a private sandbox repository the user made, not in this public one. D19
+records the choice.
+
+## WB-106: Write an MCP client
+
+A small client connects to GitHub's MCP server, lists the tools and calls them. (PR #276)
+
+- [x] src/lib/mcp.ts: connectMcp, remote and withMcp
+- [x] src/lib/github.ts: the URL, githubEnabled() and githubConnect() with the issues toolset
+- [x] GITHUB_TOKEN and GITHUB_REPO in src/lib/env.ts and .env.example
+- [x] A probe that lists the tools, reads a page and shows a bad token's error
+- [x] An in-memory test of listing, joined text, a thrown failure and withMcp closing after a throw
+- [x] The probe printed a page of real issues, with its timings in the PR
+
+The probe became pnpm github:probe rather than a scratch file. Connecting took 0.95 s, the tool
+list 0.34 s and a page of 5 issues 1.17 s; a fake token got a 401 at the connection.
+
+## WB-107: Sync tickets into Postgres
+
+An Inngest function copies the issues that changed into a tickets table every 15 minutes and on
+Sync now at /admin/tickets. (PR #277)
+
+- [x] 3 tables: tickets, syncs and filings
+- [x] src/lib/tickets.ts: issuePages, pullTickets, listTickets, findTickets and lastSync
+- [x] sync-tickets runs on a cron and an event, and skips without configuration
+- [x] /admin/tickets shows the copy, its age and a Sync now button, linked from the admin menu
+- [x] Tests on a fake GitHub that pages by 2: the backfill, then an incremental pull with a closed issue
+- [x] Tests: an empty pull records its time, the function skips or pulls, the route serves one more function
+- [x] Live: the page showed the sandbox's issues, and a second Sync now sent the stored timestamp
+
+The first sync copied 5 issues, and the second sent `since` and got 1 back. The cursor is scoped
+per repository, from the Codex review.
+
+## WB-108: Design the tool surface
+
+The model gets find_ticket, file_ticket and comment_on_ticket, and every write runs once per
+key. (PR #278)
+
+- [x] githubTools: find_ticket reads the copy; file_ticket and comment_on_ticket write through the server
+- [x] Every write ends with a line naming WorkBot and the key
+- [x] once() claims the kind and key in filings before the write and records the result after
+- [x] An untrusted record looks in GitHub by the signature line before writing; a stale claim is taken over
+- [x] The tools join employeeTools when configured, and github.ts joins the eval workflow's paths
+- [x] Tests: find, dry run, once per key, 2 concurrent filings make 1 issue
+- [x] Tests: a refused write gives its key back, in flight then stale, a crashed or lost write is found, comments once per key
+- [x] A live test files, repeats, comments and closes its own issue in the sandbox
+- [x] Tried in the employee chat, with the issue checked on GitHub
+
+The employee chat is the terminal, so the PR shows the transcript, not screenshots. The Haiku
+chat filed #7 and returned it on the repeat, for $0.0032; the live test cost nothing. From the
+Codex review, a timed-out write keeps its claim, and only a refusal gives the key back. The
+terminal chat now exits when its input ends.
+
+## WB-109: Compare the 3 routes
+
+docs/integrations.md compares GitHub's MCP server, Composio and Nango on 6 dimensions, every
+cell labelled, with the choice and D20. (PR #279)
+
+- [x] docs/integrations.md says what was built, gives the tool table and the 6-dimension comparison, every cell labelled
+- [x] The measured column comes from WB-106 to WB-108's numbers, with the commands to reproduce it
+- [x] The choice is stated
+- [x] Out of scope, each with its reason: a CRM through Composio, the calendar reminders, a person's own authorization
+- [x] D20 records the choice, its costs, how to turn it off and what removing it takes
+- [x] The README, docs/architecture.md and AGENTS.md describe the integration
+
+The code counts 147 lines of client, 283 of sync and 323 of tools (the course's run: 57, 70,
+140). The token's expiry and the time to make it stay unknown, since neither was recorded.
+Composio and Nango were not run; their cells cite their pages.
