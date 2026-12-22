@@ -259,3 +259,11 @@ minutes, so it can answer even when GitHub is slow. The calendar and the mail
 inbox aren't connected: there are no accounts for them, and when they are
 needed, a ready-made service that handles each person's sign-in is the better
 buy.
+
+**A phone line to the ticket system (dialing in).** WorkBot can now call
+GitHub's own connector, see which tools it offers, and use them. A small test
+command connects with a key that only reaches the practice repository, lists
+the 6 ticket tools a read-only connection gets, and reads the 5 practice
+tickets in about 2.5 seconds in all. A wrong key is turned away before
+anything runs, with a clear "unauthorized". Nothing in WorkBot uses the line
+yet; keeping a copy of the tickets and filing new ones come next.

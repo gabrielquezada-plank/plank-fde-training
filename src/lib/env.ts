@@ -126,6 +126,24 @@ export const BRAVE_SEARCH_KEY = readOptional("BRAVE_SEARCH_KEY");
 export const VOYAGE_API_KEY = readOptional("VOYAGE_API_KEY");
 
 /**
+ * A fine-grained GitHub token for the tickets' repository, with Issues read
+ * and write. Optional: without it and GITHUB_REPO, tickets are off. Keep it in
+ * .env.local, never print it.
+ */
+export const GITHUB_TOKEN = readOptional("GITHUB_TOKEN");
+
+function readGithubRepo(): string | undefined {
+  const value = readOptional("GITHUB_REPO");
+  if (value !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(value)) {
+    throw new Error(`GITHUB_REPO must be owner/name; got "${value}"`);
+  }
+  return value;
+}
+
+/** The repository that holds the tickets, as owner/name. Optional. */
+export const GITHUB_REPO = readGithubRepo();
+
+/**
  * Inngest Cloud's keys, for the workflow engine (src/inngest/client.ts).
  * Optional: Inngest's Vercel integration sets both in production. Without a
  * signing key the client runs in dev mode, against the local dev server

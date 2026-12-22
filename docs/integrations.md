@@ -37,14 +37,20 @@ puts a dependency in the middle of every call.
 token, so it needs no OAuth app and no platform account.
 
 - An `X-MCP-Toolsets: issues` header narrows its tools to those about issues (46 to 10 in
-  the course's run; WorkBot's MCP client counts them on Day 27).
-- `X-MCP-Readonly: true` makes a connection that cannot write, for reads and the sync.
+  the course's run).
+- `X-MCP-Readonly: true` hides the write tools: WorkBot's probe saw 6 (`get_label`,
+  `issue_read`, `list_issue_fields`, `list_issue_types`, `list_issues`, `search_issues`).
 - **Limitation:** every read and filing acts as the token's account, not as the person asking.
   Acting with a person's own access means passing the MCP SDK's `OAuthClientProvider` in the
   transport's options instead of the token, with an OAuth app. That isn't built.
 - The tickets live in a **separate sandbox repository** the user creates, holding made-up
   issues only, not in this repository, which is public and is the course's record. The token
   lives in `.env.local`, is read through `src/lib/env.ts`, and is never printed.
+
+**Measured** with `pnpm github:probe` (2026-12-22, read-only, one run): connecting 0.95 s,
+the tool list 0.34 s, a page of the 5 sandbox issues 1.17 s. A fake token fails the
+connection itself with `401 unauthorized: token authentication failed`, before any tool
+runs.
 
 **Calendar:** no calendar account exists, so the Day 18 reminders (`inngest/reminders.ts`)
 stay on their own schedule, and this row is from documentation.
