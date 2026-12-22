@@ -80,6 +80,11 @@ web specialist, each its own agent loop with its own budget, and gets back findi
 - **Cost:** more model calls and a log to read.
 - **To reverse:** give the analyst the specialists' tools directly.
 - **Date:** 2026-12-14. [`src/lib/investigate.ts`](../../src/lib/investigate.ts)
+- **Status:** reversed on 2026-12-22. On the golden set's 17 knowledge cases, one agent with
+  the specialists' tools scored the same (0.94 against 0.89, under the 0.07 of noise) for half
+  the dollars and half the seconds, so the investigation is one agent now
+  ([`docs/architecture.md`](../../docs/architecture.md), One agent against several). The Day
+  26 decision record supersedes this one.
 
 ## D8
 

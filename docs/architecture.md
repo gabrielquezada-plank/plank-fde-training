@@ -54,25 +54,24 @@ and are never deployed. A rendered copy of the diagram is in
 
 WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 
-| Agent                                                 | Pattern                                   | Model                                                                        | Tools                                                                            | What ends a run                                                   |
-| ----------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Chat assistant (`api/chat/route.ts`)                  | One agent with tools                      | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url` | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                       |
-| Investigation analyst (`lib/investigate.ts`)          | Orchestrator with specialists             | `research` route, Haiku                                                      | the knowledge and web specialists as tools, `write_report`                       | 15 steps, $0.50, 300 s (`ANALYST_LIMITS`)                         |
-| Knowledge and web specialists                         | Agents behind the analyst                 | Haiku                                                                        | knowledge tools; `web_search`, `read_url`, `browse_site`                         | 8 steps, $0.20, 90 s each (`SPECIALIST_LIMITS`)                   |
-| Browser agent (`lib/browse.ts`)                       | Loop on screenshots                       | Haiku                                                                        | click, type, press, scroll, wait                                                 | `done`, `give_up`, or 8 steps under the web specialist (15 alone) |
-| Explain pipeline (`lib/explainer.ts`)                 | Orchestrator with 3 subagents (Agent SDK) | researcher Haiku, writer and editor Sonnet; `pnpm explain` runs all on Haiku | knowledge tools for the researcher                                               | 24 turns, at most 2 revisions                                     |
-| Research chain (`lib/research.ts`)                    | Fixed 4-step chain                        | small plans, session model writes                                            | none, the code reads the sources                                                 | the 4 steps                                                       |
-| Intake and voice (`lib/intake.ts`, `lib/voice.ts`)    | One structured call                       | Haiku                                                                        | none                                                                             | one call; voice asks at most 2 questions                          |
-| Classify and extract (`lib/extract.ts`)               | Structured call with retries              | Haiku                                                                        | none                                                                             | a valid record, or 3 attempts                                     |
-| Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                     | Haiku, through classify and extract                                          | none                                                                             | filed, rejected, or expired after 3 days                          |
-| Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                       | none                                                                         | none                                                                             | one pass, at 9:00 daily and hourly                                |
-| Golden-set judge (`lib/eval.ts`)                      | One structured call per case              | Haiku                                                                        | none                                                                             | one score; the answer gets 6 rounds                               |
+| Agent                                                 | Pattern                                   | Model                                                                        | Tools                                                                                               | What ends a run                                               |
+| ----------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Chat assistant (`api/chat/route.ts`)                  | One agent with tools                      | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url`                    | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                   |
+| Investigation (`lib/investigate.ts`)                  | One agent with tools                      | `research` route, Haiku                                                      | knowledge tools, `read_url`, `browse_site`, `web_search` with a key, `save_finding`, `write_report` | 15 steps, $0.50, 300 s (`LIMITS`)                             |
+| Browser agent (`lib/browse.ts`)                       | Loop on screenshots                       | Haiku                                                                        | click, type, press, scroll, wait                                                                    | `done`, `give_up`, or 8 steps inside `browse_site` (15 alone) |
+| Explain pipeline (`lib/explainer.ts`)                 | Orchestrator with 3 subagents (Agent SDK) | researcher Haiku, writer and editor Sonnet; `pnpm explain` runs all on Haiku | knowledge tools for the researcher                                                                  | 24 turns, at most 2 revisions                                 |
+| Research chain (`lib/research.ts`)                    | Fixed 4-step chain                        | small plans, session model writes                                            | none, the code reads the sources                                                                    | the 4 steps                                                   |
+| Intake and voice (`lib/intake.ts`, `lib/voice.ts`)    | One structured call                       | Haiku                                                                        | none                                                                                                | one call; voice asks at most 2 questions                      |
+| Classify and extract (`lib/extract.ts`)               | Structured call with retries              | Haiku                                                                        | none                                                                                                | a valid record, or 3 attempts                                 |
+| Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                     | Haiku, through classify and extract                                          | none                                                                                                | filed, rejected, or expired after 3 days                      |
+| Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                       | none                                                                         | none                                                                                                | one pass, at 9:00 daily and hourly                            |
+| Golden-set judge (`lib/eval.ts`)                      | One structured call per case              | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
 
 **Why these patterns.** The chat answers one person in one thread, so one agent with a small
-toolset is enough. A second agent would add hand-offs without adding knowledge. The analyst's
-questions need both documents and the web, which take different tools and budgets, so each
-specialist runs its own loop and returns only findings. The analyst's context stays short,
-and a runaway web search can't spend the analyst's budget. Documents wait days for a person,
+toolset is enough. A second agent would add hand-offs without adding knowledge. The
+investigation is one agent too: it once delegated to a knowledge and a web specialist, and on
+the golden set one agent with all their tools scored the same for half the dollars and half
+the seconds ([One agent against several](#one-agent-against-several)). Documents wait days for a person,
 and no request lives that long, so the workflow engine holds that state and resumes after a
 crash or a deploy. Intake, voice and extraction have one fixed output shape, so they are
 single calls against a Zod schema, not agents.
@@ -147,8 +146,9 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 
 - **One agent for chat over specialists**, because one thread needs no hand-offs, at the price
   of a toolset that must stay small.
-- **Specialists for investigations over one big agent**, because each keeps its own budget and
-  context, at the price of more calls and a log to read.
+- **One agent for investigations over an analyst with specialists**, because on the golden
+  set the delegation scored the same at twice the dollars and seconds; the price is one
+  context and one budget for documents and web pages alike.
 - **Inngest over a queue in Postgres**, because waits and retries come built in, at the price
   of a second service that must be up.
 - **Haiku by default over Sonnet**, because most calls are short and structured, at the price
@@ -202,7 +202,7 @@ has a partial one; Voyage and Brave degrade:
 - **Postgres:** everything fails, including the rate limit, so no request is served.
 - **Inngest:** inbox uploads are marked failed with a message to try again. A waiting review
   resumes when the engine is back.
-- **Voyage:** search uses words. **Brave:** the web specialist reads given URLs only.
+- **Voyage:** search uses words. **Brave:** the investigation reads given URLs only.
 
 **Proposed backlog items:**
 
@@ -302,7 +302,10 @@ Picked by cost, not by taste:
    same text byte for byte, so the scoreboard doesn't move. The tools, the document schemas,
    the workflow and the request's columns stay code.
 2. **One agent against several (WB-103):** the analyst doubles the cost of every question for
-   no measured gain. An eval on the golden set decides whether the specialists stay.
+   no measured gain. **After:** the golden-set comparison below found the same score for
+   half the cost, so the investigation is one agent: `lib/investigate.ts` went from 495
+   lines to 355, from 3 prompts to 1 and from 3 agents to 1, and the log's agent column and
+   the cost's breakdown by agent went with them.
 
 What stays, with its cost named:
 
@@ -314,4 +317,50 @@ What stays, with its cost named:
   customer has asked for one.
 - **The vector index stays optional:** it costs 2 files and a table, and search works without it.
 - **Recordings stay as bytes in Postgres,** not object storage: that costs at volume, not today.
-- **The explainer's 3 subagents** are measured next, after the analyst, by the same comparison.
+- **The explainer's 3 subagents** are measured next, by the same comparison: it runs on the
+  Claude Agent SDK so that it works the way Claude Code does (D15), and the same eval
+  decides whether its delegation stays.
+
+### One agent against several
+
+`pnpm compare:agents` ran once at commit `896122c` (2026-12-22), on the production routes
+(every model Haiku, the user's choice; the large model wasn't measured). It ran the golden
+set's 17 knowledge cases through the analyst with its 2 specialists and through one agent
+holding the same tools, and the Haiku judge scored each report against the case's criteria.
+The script was deleted in the commit that made the investigation one agent; its table:
+
+| Design                     | Score |   SD | $ per question | s per question |
+| -------------------------- | ----: | ---: | -------------: | -------------: |
+| Analyst with 2 specialists |  0.89 | 0.14 |         0.0039 |           14.6 |
+| One agent                  |  0.94 | 0.06 |         0.0020 |            6.8 |
+
+One agent minus the analyst: +0.04 on the same 17 questions (paired standard error 0.03).
+The detectable change at this size is 0.07, so the scores are the same. By the rule written
+before the run (a difference under the detectable change is no reason to keep the costlier
+design), one agent won: half the dollars and half the seconds. The analyst's one low score
+was `doc-vendor-onboarding` (0.40): it cited the supplier manual instead of the policy. The
+run cost $0.108 in all (153 calls delegated, 73 one agent, 34 judge), traced under the
+tenant `compare-agents`. By case:
+
+| Case                       | Analyst |      $ |   s | One agent |      $ |   s |
+| -------------------------- | ------: | -----: | --: | --------: | -----: | --: |
+| return-window              |    0.85 | 0.0020 |   9 |      0.90 | 0.0016 |   5 |
+| refund-timing              |    1.00 | 0.0035 |  12 |      0.90 | 0.0017 |   6 |
+| damaged-item               |    0.90 | 0.0047 |  20 |      1.00 | 0.0019 |   6 |
+| delivery-times             |    0.90 | 0.0063 |  25 |      0.85 | 0.0026 |  12 |
+| cancel-after-shipping      |    0.90 | 0.0036 |  14 |      1.00 | 0.0016 |   5 |
+| doc-acceptable-use         |    0.80 | 0.0035 |  12 |      0.90 | 0.0017 |   5 |
+| doc-code-of-conduct        |    0.90 | 0.0029 |  11 |      0.95 | 0.0024 |   8 |
+| doc-customer-privacy       |    0.95 | 0.0037 |  14 |      0.90 | 0.0021 |   7 |
+| doc-customer-refunds       |    0.80 | 0.0041 |  15 |      0.85 | 0.0020 |   6 |
+| doc-data-retention         |    1.00 | 0.0023 |   9 |      1.00 | 0.0019 |   6 |
+| doc-expense-reimbursement  |    0.95 | 0.0029 |  12 |      0.90 | 0.0018 |   6 |
+| doc-incident-response      |    0.90 | 0.0034 |  13 |      1.00 | 0.0019 |   7 |
+| doc-purchasing-approvals   |    0.95 | 0.0087 |  28 |      0.90 | 0.0041 |  13 |
+| doc-remote-work            |    1.00 | 0.0051 |  18 |      1.00 | 0.0014 |   5 |
+| doc-support-response-times |    1.00 | 0.0034 |  13 |      1.00 | 0.0018 |   5 |
+| doc-travel-booking         |    1.00 | 0.0021 |   9 |      1.00 | 0.0018 |   6 |
+| doc-vendor-onboarding      |    0.40 | 0.0034 |  14 |      0.90 | 0.0021 |   7 |
+
+The questions are knowledge questions only, so the comparison doesn't test a question that
+needs the web; the live test checks that one run reads both.

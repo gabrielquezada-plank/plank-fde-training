@@ -26,11 +26,11 @@ stay provider-specific. The terminal chat keeps the raw SDK (`anthropic()` in
 | ----------- | ------------------------------------------------------------------ | ----------------- |
 | `chat`      | the web chat's answer, the voice line, the golden set's answers    | `anthropic/small` |
 | `generate`  | dashboards and pages at `/dashboards` (`/api/generate`)            | `anthropic/small` |
-| `research`  | the investigation analyst, `pnpm compare:retrieval`                | `anthropic/small` |
+| `research`  | the investigation, `pnpm compare:retrieval`                        | `anthropic/small` |
 | `summarize` | the chat's summary of older turns                                  | `anthropic/small` |
 | `extract`   | memories, document extraction, `pnpm extract`, `pnpm extract:eval` | `anthropic/small` |
 | `triage`    | intake (`/api/intake`), the approval workflow's classification     | `anthropic/small` |
-| `read`      | the specialists, the browser and scraper, recordings and video     | `anthropic/small` |
+| `read`      | the browser and scraper, recordings and video                      | `anthropic/small` |
 | `judge`     | the golden set's judge (`pnpm eval`, `pnpm routes`)                | `anthropic/small` |
 
 Every task runs on Haiku, by choice: the calls are short and structured, and Haiku costs a
@@ -120,16 +120,16 @@ extraction 0.96 against 0.97, at $0.0006 against $0.0096; triage 0.96 on both, a
 against $0.0019. Every gap was inside the noise, at a twentieth of the price: the evidence
 that the small model holds up.
 
-| Task        | Route             | Why                                                                   |
-| ----------- | ----------------- | --------------------------------------------------------------------- |
-| `chat`      | `anthropic/small` | measured 0.91; the course's large model scored within the noise       |
-| `generate`  | `anthropic/small` | no eval; follows `extract`, a structured output from a schema         |
-| `research`  | `anthropic/small` | no eval; follows `chat`, the same tool loop over the knowledge base   |
-| `summarize` | `anthropic/small` | no eval; follows `chat`, and a failed summary falls back to the turns |
-| `extract`   | `anthropic/small` | measured 1.00 on 18 documents, and on 30                              |
-| `triage`    | `anthropic/small` | measured 0.96 on 12 messages, 0.95 on 30                              |
-| `read`      | `anthropic/small` | no eval; follows `extract`, reading a page or a frame into text       |
-| `judge`     | `anthropic/small` | the user's choice (D17); it agreed with a person on 20 of 20 replies  |
+| Task        | Route             | Why                                                                                         |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------- |
+| `chat`      | `anthropic/small` | measured 0.91; the course's large model scored within the noise                             |
+| `generate`  | `anthropic/small` | no eval; follows `extract`, a structured output from a schema                               |
+| `research`  | `anthropic/small` | measured: one agent on Haiku scored 0.94 on the 17 knowledge cases (`docs/architecture.md`) |
+| `summarize` | `anthropic/small` | no eval; follows `chat`, and a failed summary falls back to the turns                       |
+| `extract`   | `anthropic/small` | measured 1.00 on 18 documents, and on 30                                                    |
+| `triage`    | `anthropic/small` | measured 0.96 on 12 messages, 0.95 on 30                                                    |
+| `read`      | `anthropic/small` | no eval; follows `extract`, reading a page or a frame into text                             |
+| `judge`     | `anthropic/small` | the user's choice (D17); it agreed with a person on 20 of 20 replies                        |
 
 **Another provider or a bigger model** would be one more entry in `providers.ts` and one
 more route. These evals are how to judge it: run them on it, and move a task only where its

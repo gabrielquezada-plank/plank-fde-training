@@ -157,7 +157,7 @@ export async function investigateRequest(id: unknown): Promise<void> {
   const result = await asVisitor("investigate", () =>
     investigate(
       `${request.title}\n\n${request.details}`,
-      { analyst: modelFor("research"), specialist: modelFor("read") },
+      modelFor("research"),
       { browser: findBrowser() ? (start) => chromeBrowser(start) : undefined },
     ),
   );

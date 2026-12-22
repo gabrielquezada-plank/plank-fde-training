@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 import { withTrace } from "@/lib/tracing";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
-import { formatCost, formatEntry, investigate } from "@/lib/investigate";
+import { formatEntry, investigate } from "@/lib/investigate";
 import { anthropic, providers, type Completion } from "@/lib/providers";
 import { research } from "@/lib/research";
 import { modelFor } from "@/lib/routing";
@@ -234,50 +234,35 @@ async function runInvestigate(session: Session, line: string) {
   }
   // The agent runs WorkBot's tools itself through the AI SDK, which the
   // Claude Code CLI can't stand in for, so it always uses the API key, on
-  // the routing table's models: research for the analyst, read for the
-  // specialists.
-  const analyst = modelFor("research");
-  const specialist = modelFor("read");
+  // the routing table's research model.
+  const model = modelFor("research");
   process.stdout.write(
-    `${DIM}Investigating on anthropic: analyst ${analyst.modelId}, specialists ${specialist.modelId} (API key)…${RESET}\n`,
+    `${DIM}Investigating on anthropic: ${model.modelId} (API key)…${RESET}\n`,
   );
   try {
     // Its calls go through the routed models, which trace each one as it runs.
     const result = await withTrace(
       { tenant: "terminal", name: "investigate" },
       () =>
-        investigate(
-          question,
-          { analyst, specialist },
-          {
-            browser: findBrowser()
-              ? (start) => chromeBrowser(start)
-              : undefined,
-            on: {
-              log: (entry) =>
-                process.stdout.write(
-                  entry.kind === "thought"
-                    ? `${formatEntry(entry)}\n`
-                    : `${DIM}${formatEntry(entry)}${RESET}\n`,
-                ),
-            },
+        investigate(question, model, {
+          browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
+          on: {
+            log: (entry) =>
+              process.stdout.write(
+                entry.kind === "thought"
+                  ? `${formatEntry(entry)}\n`
+                  : `${DIM}${formatEntry(entry)}${RESET}\n`,
+              ),
           },
-        ),
+        }),
     );
     // /cost counts the run's tokens, priced by the API's model list; the
     // traces have them already.
     const api = anthropic();
-    session.record(analyst.modelId, result.tokens.analyst, api, {
-      trace: false,
-    });
-    for (const agent of ["knowledge", "web"] as const) {
-      session.record(specialist.modelId, result.tokens[agent], api, {
-        trace: false,
-      });
-    }
+    session.record(model.modelId, result.usage, api, { trace: false });
     process.stdout.write(`\n${result.report}\n`);
     process.stdout.write(
-      `${DIM}(${result.steps} steps, ${result.stopped})\n${formatCost(result)}${RESET}\n`,
+      `${DIM}(${result.steps} steps, ${result.stopped}, $${result.total.toFixed(4)})${RESET}\n`,
     );
     session.history.push(
       { role: "user", content: question },

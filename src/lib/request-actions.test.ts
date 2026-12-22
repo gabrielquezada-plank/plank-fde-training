@@ -212,12 +212,6 @@ describe("investigateRequest", () => {
       log: [],
       steps: 5,
       usage: { inputTokens: 1000, outputTokens: 100 },
-      tokens: {
-        analyst: { inputTokens: 400, outputTokens: 40 },
-        knowledge: { inputTokens: 600, outputTokens: 60 },
-        web: { inputTokens: 0, outputTokens: 0 },
-      },
-      cost: { analyst: 0.002, knowledge: 0.001, web: 0 },
       total: 0.003,
     });
   });
