@@ -17,6 +17,7 @@
     "chat": "node --env-file-if-exists=.env.local --import tsx cli/chat.ts",
     "explain": "node --env-file-if-exists=.env.local --import tsx cli/explain.ts",
     "knowledge:index": "node --env-file-if-exists=.env.local --import tsx cli/knowledge-index.ts",
+    "compare:agents": "node --env-file-if-exists=.env.local --import tsx cli/compare-agents.ts",
     "compare:retrieval": "node --env-file-if-exists=.env.local --import tsx cli/compare-retrieval.ts",
     "browse": "node --env-file-if-exists=.env.local --import tsx cli/browse.ts",
     "scrape": "node --env-file-if-exists=.env.local --import tsx cli/scrape.ts",
