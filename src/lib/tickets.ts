@@ -92,11 +92,15 @@ export async function* issuePages(
   } while (after);
 }
 
-/** The newest change already copied from the source, or null before any. */
-async function newestChange(source: string): Promise<string | null> {
+/**
+ * The newest change already copied from this repository, or null before
+ * any: the cursor is per repository, so a new one starts with a full pull.
+ */
+async function newestChange(repository: string): Promise<string | null> {
   const rows = await query(
-    `select max(updated_at) as newest from tickets where source = $1`,
-    [source],
+    `select max(updated_at) as newest from tickets
+     where source = $1 and starts_with(id, $2)`,
+    [SOURCE, `${repository}#`],
   );
   return Timestamp.nullable().parse(rows[0].newest);
 }
@@ -112,7 +116,7 @@ export async function pullTickets(
   repository: string,
   options: { perPage?: number } = {},
 ): Promise<{ since: string | null; count: number }> {
-  const since = await newestChange(SOURCE);
+  const since = await newestChange(repository);
   let count = 0;
   for await (const issues of issuePages(mcp, repository, {
     since: since ?? undefined,

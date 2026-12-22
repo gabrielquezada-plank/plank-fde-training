@@ -170,6 +170,21 @@ describe("pullTickets", () => {
     });
   });
 
+  it("starts a new repository with a full pull, whatever another one holds", async () => {
+    await pull(fakeGitHub([issue(9, "2026-12-22T10:00:00Z")]));
+    const other = fakeGitHub([issue(1, "2026-01-05T10:00:00Z")]);
+
+    const result = await withMcp(other.connect, (mcp) =>
+      pullTickets(mcp, "fieldstone/other", { perPage: 2 }),
+    );
+
+    expect(result).toEqual({ since: null, count: 1 });
+    expect(other.calls[0]).not.toHaveProperty("since");
+    expect((await listTickets()).map((t) => t.id)).toContain(
+      "fieldstone/other#1",
+    );
+  });
+
   it("records the pull's time even when nothing came", async () => {
     const github = fakeGitHub([]);
 
