@@ -227,6 +227,11 @@ has a partial one; Voyage and Brave degrade:
   approve or reject a document, and reviewers are not identified.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
+- **An alert on a stale ticket copy:** `sync-tickets` runs its pull in one step that Inngest
+  retries, but a token that stays expired leaves the copy stale with no alert; only
+  `/admin/tickets` shows its age.
+- **A full pull of the tickets:** the sync only upserts what changed, so an issue deleted in
+  GitHub stays in the copy until a periodic full pull removes it.
 
 ## Scored against the principles
 
