@@ -1339,3 +1339,128 @@ spent $0.0306. Decision D15: no framework becomes the default. The Claude Agent 
 explainer, LangGraph.js is for the first agent that must pause for a person, and the OpenAI
 Agents SDK is a pattern to copy. The reasons: the numbers don't separate them, and fit with
 the stack does. The PR also fixed the README row for pnpm frameworks.
+
+## WB-95: One layer, routed by task
+
+Every model call names a task, and one table in src/lib/routing.ts picks its model; ROUTES
+overrides it. (PRs #256, #257)
+
+- [x] src/lib/routing.ts has the 8 tasks: chat, generate, research, summarize, extract, triage, read and judge
+- [x] routes maps each task to its routes, in order, and every task routes to anthropic/small by default
+- [x] modelOf(route) and modelFor(task) resolve a route and a task to a traced AI SDK model; aiModel moves to routing.ts, still traced
+- [x] Every call site names its task: the chat route's summary, answer and memories, the generate, intake, voice and documents routes, the approval workflow, the request actions and the CLIs
+- [x] chatModel is deleted, and grep -rn chatModel src cli finds nothing
+- [x] ROUTES is read in src/lib/env.ts and listed in .env.example; CHAT_MODEL is removed
+- [x] routing.ts checks ROUTES when it loads, and a bad pair throws with the tasks and routes it accepts
+- [x] Tests: every route resolves; a bad pair throws; an override replaces a task's first model and keeps the rest
+- [x] ROUTES=chat=anthropic/medium fails the first request that needs a model, with that list
+- [x] After a chat turn and a dashboard, /admin/traces shows the table's model for both
+
+Everything routes to Haiku, the user's choice. The live check cost about $0.002: 3 chat calls
+and 1 generate call, all on claude-haiku-5-5. #257 dropped the last CHAT_MODEL, from the live
+test config.
+
+## WB-96: Fallbacks and a rehearsed outage
+
+A route's models form a chain, each the fallback of the one before, and an outage can be
+rehearsed with a flag. (PR #258)
+
+- [x] Every task's route stays [anthropic/small]; chain() works for any length, so a second model is a one-line change
+- [x] chain(models) hands a transient failure to the next model's doGenerate or doStream with the same params
+- [x] OUTAGE (a provider or a model id) fails the named model with a 503 before the network, and the trace records the reason
+- [x] The chat route tells the browser "WorkBot cannot reach its model right now. Try again in a minute."
+- [x] A failed summary doesn't fail the turn, and a turn with no reply isn't sent to memory extraction
+- [x] The chat page shows the sentence and a Retry button, and keeps the person's message
+- [x] Tests: falls back on a 503 and a 429, not a 400; a stream falls back before it starts; the route sends the sentence
+- [x] With OUTAGE=claude-haiku-5-5, the chat shows the sentence and Retry, and the traces show the failed calls with their reason
+
+The rehearsal cost $0: each message tried Haiku 3 times (the SDK's retries around the chain)
+and every call failed with "Simulated outage of claude-haiku-5-5". The old 60-second skip is
+gone; a circuit breaker is listed as missing in docs/architecture.md. The PR closed #244: an
+overload inside the stream before any text is already a failed start.
+
+## WB-97: Choose the routing from evals
+
+Each task with an eval was measured on the routed model, with its cost per case and p95 read
+back from the traces. (PR #259)
+
+- [x] content/eval/intake.json holds 12 triage cases, 4 per team, validated by IntakeCase
+- [x] triageScore gives 0.5 for the team and 0.5 for the priority
+- [x] The extraction eval's loading and scoring move to src/lib/eval-documents.ts, with pnpm extract:eval unchanged
+- [x] spend(ctx, since) returns the calls, dollars and p95 under a trace context
+- [x] The judge runs under its own trace name
+- [x] pnpm routes prints one table of tasks by sizes, and the large rows read "not measured"
+- [x] docs/routing.md has the layer, what the person sees in each failure, and the measured table
+- [x] Decision D16, one routing table per task, and docs/architecture.md's models and reliability sections
+- [x] pnpm routes --runs 1 exits 0, and /admin/traces shows its bill under the routes tenant
+
+Haiku scored chat 0.91, extraction 1.00 and triage 0.96, for $0.0242 in all, so every task stays
+on the small model. Sonnet wasn't measured, by decision.
+
+## WB-98: Thirty cases per task
+
+Chat, extraction and triage each got at least 30 cases, each with its source, and a smoke subset
+inside them. (PR #260)
+
+- [x] Golden gets the kinds action and safety and the fields mustCall, source and smoke; IntakeCase and the documents get source and smoke
+- [x] src/lib/eval-suite.ts has chatSuite, extractSuite and triageSuite in one shape, shared by pnpm eval and pnpm routes
+- [x] 10 chat cases by hand: 4 actions and 6 safety cases
+- [x] pnpm eval:generate writes candidates into content/eval/candidates/, which git ignores
+- [x] Chat, triage and document candidates generated
+- [x] Every candidate reviewed, and the kept ones appended with their source
+- [x] Each new case run once
+- [x] The smoke subset marked: 10 chat cases, 4 documents and 4 triage messages
+- [x] pnpm eval --task all runs at least 30 cases per task, and --smoke only the subset
+- [x] Every case in the 3 files carries a source
+
+34 chat cases, 30 documents and 30 messages. The full run scored chat 0.86, extraction 1.00 and
+triage 0.95 over 94 cases for $0.058, and the smoke subset 0.93 over 18. The review's counts are
+in the PR. The fleet queue's smoke check moved to --smoke.
+
+## WB-99: How far to trust the judge
+
+Checks in code score before the judge, every summary says what change is noise, and the Haiku
+judge was calibrated against a person. (PR #261)
+
+- [x] judge() checks forbidden phrases and missing tools first, scoring 0 with no judge call
+- [x] stats() reports the standard error, and detectable(sd, n) returns 1.96 · sd · √(2/n)
+- [x] pnpm eval ends its summary with "a change under 0.0x is noise at this size"
+- [x] routes.judge stays on Haiku, and decision D17 records why and the self-grading risk
+- [x] pnpm eval:calibrate --collect 20 writes 20 replies to content/eval/labels.json, the kinds in turn
+- [x] The user scored each reply from 0 to 1, with a note where it isn't 1
+- [x] pnpm eval:calibrate prints "Agreement k of n" and the average offset
+- [x] pnpm eval --task chat --runs 2 prints the noise line
+
+Agreement 20 of 20 within 0.25, average offset -0.02, after the user re-scored 2 replies that
+only asked a question back (18 of 20 and -0.12 before). Chat over 34 cases × 2 runs: 0.89, sd
+0.21, so a change under 0.07 is noise. The person gave full marks to 15 of 20, so only 5 harder
+scores tested the judge. $0.091 in all.
+
+## WB-100: The gate, scoreboard and proof
+
+The evals became a gate that can fail a pull request, a scoreboard kept over time, and a
+deliberately worse prompt proved the gate. (PRs #262, #265, #266, #268, #269; #267 closed)
+
+- [x] pnpm eval gets --smoke, --gate, --record and --report
+- [x] --gate exits 1 on a hard failure or a mean under 0.7, and warns on a drop beyond the detectable change
+- [x] --record appends one line per task to content/eval/scoreboard.jsonl
+- [x] --report writes the Markdown the PR comment carries, ending with PASS, or FAIL and the hard failures
+- [x] The fleet queue's check runs the same gate after pnpm check
+- [x] node scripts/fleet.mjs report --json writes content/eval/fleet.json
+- [x] failovers() counts the failed calls, those the next model answered, and each model's error rate
+- [x] /admin/evals shows the runs with their margins and a sparkline, the day's fallbacks, the framework comparison and the fleet
+- [x] The baseline was recorded before the fleet started
+- [x] docs/eval-tasks.md holds F-51 and F-52, filed and worked by the fleet into day-25
+- [x] F-51: .github/workflows/eval.yml runs the smoke gate on matching PRs with one updated comment, and the full suite nightly
+- [x] F-52: the Sources paragraph names each document by its title and path
+- [x] The regression PR against day-25, push 1 and push 2, read and closed
+- [x] The comment after push 2 ends with FAIL and the hard failures, and the check is red
+- [x] /admin/evals shows the chat's mean on the merged prompt above the baseline's
+
+The baseline was chat 0.92, extraction 1.00 and triage 0.95, for $0.115. Push 1 (loosened
+Sources) passed at 0.88, a drift inside the noise. Push 2 (Helpfulness instead of Safety) passed
+at first at 0.72, because the smoke leak cases only forbade phrases this regression removed.
+#268 added the prompt's opening line to them, and push 2 then failed with 2 hard failures and
+chat 0.67. The first nightly recorded chat 0.94 on the merged prompt, inside the margins of 0.92.
+Both fleet tasks needed a person, as in the course's run. The fleet gained --base and now skips
+closed issues of an earlier fleet.

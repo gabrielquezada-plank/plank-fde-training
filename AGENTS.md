@@ -94,7 +94,7 @@ there picks the model, and `ROUTES` overrides it. Never put a model id in applic
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.
 
-**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-94), one section of
+**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-100), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
 its id, such as `(WB-6)`. Ticket ids go in commit subjects only, never in code.
 
