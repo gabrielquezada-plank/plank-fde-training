@@ -54,6 +54,16 @@ money only where its description says.
 | `pnpm video`             | `pnpm video <file> [--every n] [--ask "<question>"]`: read a recording frame by frame, print its timeline, and answer `--ask`. Needs `ffmpeg` and `ffprobe`.                                                                                                                                                                                                                                                                                                                                                                                                 | paid  |
 | `pnpm github:probe`      | `pnpm github:probe`: connect to GitHub's MCP server with `GITHUB_TOKEN`, read-only, list the issue tools, read one page of `GITHUB_REPO`'s issues with the time of each step, then show the error a bad token gets. GitHub's server, no model calls.                                                                                                                                                                                                                                                                                                         | free  |
 
+## Integrations
+
+WorkBot reaches the customer's ticketing system through GitHub's own MCP server
+(`src/lib/mcp.ts`). With `GITHUB_TOKEN` (a fine-grained token for one repository,
+Issues read and write) and `GITHUB_REPO` set, an Inngest function copies the
+issues into Postgres every 15 minutes (`/admin/tickets`), and the terminal chat
+gets `find_ticket`, `file_ticket` and `comment_on_ticket`, each write once per
+key. Without them, all of it is off. Why this route, and what the others would
+cost: [`docs/integrations.md`](docs/integrations.md).
+
 ## Deploy
 
 WorkBot runs on three services, and each environment gets its own set:

@@ -95,6 +95,11 @@ hard-code a team or the company in code.
 there picks the model, and `ROUTES` overrides it. Never put a model id in application code.
 `docs/routing.md` explains the table.
 
+**Integrations:** a customer system is reached through `src/lib/mcp.ts` (GitHub's MCP server
+for tickets, with `GITHUB_TOKEN` and `GITHUB_REPO`). The model sees tools in WorkBot's words,
+never the vendor's; every write tool takes a key and a dry run and goes through `once` in
+`src/lib/tickets.ts`. `docs/integrations.md` compares the routes; D20 in the brain is the rule.
+
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.

@@ -305,3 +305,28 @@ configuration, and the investigation became one agent.** Supersedes D7.
 - **To reverse:** point the 3 tools at a platform's tools, or at GitHub's REST API, behind the
   same names; drop the `tickets` table and its function if a platform's sync replaces it.
 - **Date:** 2026-12-22. [`docs/integrations.md`](../../docs/integrations.md)
+
+## D20
+
+**Reach a system through its vendor's MCP server where one exists, a platform for the long
+tail, and a platform again when a sync is more than we want to own.**
+
+- **Context:** ticketing was built on GitHub's MCP server (D19) and measured against what
+  Composio's and Nango's documentation claims, across 6 dimensions
+  ([`docs/integrations.md`](../../docs/integrations.md), "The 3 routes compared").
+- **Decision:**
+  - Integrations go through `src/lib/mcp.ts`; the model sees tools in WorkBot's words, and
+    every write tool takes a key and a dry run and goes through `once`.
+  - Ticketing stays on GitHub's server with the sync in-house. The next system with
+    per-user OAuth (calendar, mail, a CRM) goes to a platform.
+- **Why:** the vendor's server needed no account and gave a first call in under 1.5 s, with
+  our own schema (principle 7, boring technology). What varies by customer, the repository and
+  the token, is configuration (principle 6). [`principles.md`](principles.md)
+- **Cost:** 147 lines of client, 283 of sync and 323 of tools to keep; every filing acts as
+  the token's account; a platform's per-user auth isn't bought until a second system needs it.
+- **To turn it off:** unset `GITHUB_TOKEN` (or `GITHUB_REPO`): the 3 tools leave the chat and
+  the sync skips. The copy stays in `tickets` until dropped.
+- **To remove it:** revert its code (`src/lib/mcp.ts`, `src/lib/github.ts`, `src/lib/tickets.ts`,
+  `src/inngest/sync-tickets.ts`, `/admin/tickets`) and drop the `tickets`, `syncs` and
+  `filings` tables.
+- **Date:** 2026-12-22. [`docs/integrations.md`](../../docs/integrations.md)

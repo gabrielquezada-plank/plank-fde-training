@@ -104,6 +104,103 @@ minute, so no write is still running when its claim goes stale.
 **One gap remains,** in GitHub's own consistency: if `list_issues` doesn't show a filing yet,
 seconds after it was made, a look that follows a lost response could miss it and file again.
 
+## What was built
+
+Ticketing, end to end, on the route chosen above:
+
+- **The MCP client** (`src/lib/mcp.ts`, with `githubConnect` in `src/lib/github.ts`): connect,
+  list the tools, call one, close. Each call is cut off after a minute.
+- **The sync** (`src/inngest/sync-tickets.ts`, `pullTickets` in `src/lib/tickets.ts`): every
+  15 minutes, and on **Sync now** at `/admin/tickets`, it pulls what changed since the newest
+  change in the copy, 100 issues a page, into `tickets`, and records the pull in `syncs`.
+- **3 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
+  whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. The web chat answers customers and
+  doesn't get them.
+
+| Tool                | Inputs                             | Side effect                                                                                | What it refuses                                                                                                                                  |
+| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `find_ticket`       | `words`                            | none: it reads the local copy, never GitHub                                                | nothing; says when no ticket holds every word                                                                                                    |
+| `file_ticket`       | `title`, `body`, `key`, `dry_run`  | one new issue, readable by everyone with access, its body ending `Filed by WorkBot (KEY).` | a second issue under a key already used (returns the first); a write while the key's first is in flight; a malformed key; any write on `dry_run` |
+| `comment_on_ticket` | `number`, `text`, `key`, `dry_run` | one comment, ending `Commented by WorkBot (KEY).`                                          | the same as `file_ticket`, per key, apart from filings                                                                                           |
+
+No tool closes, reassigns, labels or deletes a ticket; GitHub's other issue tools are never
+shown to the model.
+
+## The 3 routes compared
+
+Every cell is labelled: **measured** (on WorkBot, at commit `521f5cf`, reproducible below),
+**from documentation** (the page is cited), or **unknown** (nothing run, and the documentation
+read doesn't say). Composio and Nango were not run: each needs an account, and none was opened.
+Their pages were read once, on 2026-12-22.
+
+| Dimension                        | GitHub's MCP server (built)                                                                                                                                                                                                                                                                                                                                                                                     | Composio                                                                                                                                                                                                                                                     | Nango                                                                                                                                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time to a first working call     | **Measured:** a token and 2 variables, no account to open; then connecting 0.95 s, the tool list 0.34 s, a page of 5 issues 1.17 s. The time to make the token wasn't timed (**unknown**).                                                                                                                                                                                                                      | **From documentation:** install `@composio/core`, an API key from the dashboard, `composio.create(user_id)`, then `session.tools()`; GitHub needs a Connect Link first, waiting up to 60 s for it to turn active ([quickstart][c-quick]). Time: **unknown**. | **From documentation:** sign up, copy the environment's key, enable the API (`POST /integrations`), then a session per user returns an MCP URL and token for the agent ([quickstart][n-quick]); "in minutes", no figure. Time: **unknown**. |
+| Auth per user                    | **Measured:** none. Every read and filing acts as the token's account. **From documentation:** the server also takes OAuth ([README][gh-mcp]), not built here.                                                                                                                                                                                                                                                  | **From documentation:** a connected account per `user_id`; Composio "stores credentials, refreshes OAuth tokens where the provider supports refresh" ([managed auth][c-auth]).                                                                               | **From documentation:** "one connection = one end-user account", with "pre-built authentication, secure credentials storage, and token refreshing" ([pricing][n-price]).                                                                    |
+| Schema control                   | **Measured:** full. The model sees our 3 tools (`find_ticket`, `file_ticket`, `comment_on_ticket`), written by us over the server's issue tools (6 of them read-only, plus its writes); the copy's shape is our `tickets` table.                                                                                                                                                                                | **From documentation:** your own tools stay "in your application" while Composio handles their auth ([managed auth][c-auth]); custom connectors are Enterprise ([pricing][c-price]). Editing the catalog's tool schemas: **unknown**.                        | **From documentation:** "add your own tools in TypeScript and add customer-specific config" ([docs][n-docs]). Defining your own record models: **unknown**.                                                                                 |
+| What breaks when a token expires | **Measured** (with a fake token): the connection fails with `401 unauthorized: token authentication failed` before any tool runs. By the code and its tests: `find_ticket` keeps answering from the copy, the sync and both writes fail until a new token is set. A fine-grained token expires after 30 days by default, 1 to 366 days or none if allowed ([tokens][gh-pat]); this token's expiry: **unknown**. | **From documentation:** the connection turns `EXPIRED` or `REVOKED`; "stop using it and ask its owner to reconnect" ([managed auth][c-auth]). What a running agent sees: **unknown**.                                                                        | **From documentation:** token refreshing is built in ([pricing][n-price]). What happens when a refresh fails: **unknown** (not on the pages read).                                                                                          |
+| Coverage                         | **Measured:** issues in one repository: list, read, create, comment, update (the `issues` toolset; 6 tools read-only). **From documentation:** other toolsets cover repositories, pull requests, Actions and code security ([README][gh-mcp]).                                                                                                                                                                  | **From documentation:** GitHub is supported; "2,000+ apps" ([pricing][c-price]), "1,500+ apps" in the quickstart ([quickstart][c-quick]).                                                                                                                    | **From documentation:** GitHub is supported ([quickstart][n-quick]); "1,800+ APIs" ([docs][n-docs]).                                                                                                                                        |
+| Cost                             | **Measured:** no GitHub charge for the probe, the 2 syncs and the live test; our code is 147 lines of client, 283 of sync and 323 of tools (below). **From documentation:** the server is MIT-licensed; any price: **unknown** ([README][gh-mcp]).                                                                                                                                                              | **From documentation:** free for 10,000 tool calls a month and 3 members; Standard $18 a seat a month, then $0.001 a call, "coming soon" ([pricing][c-price]).                                                                                               | **From documentation:** free up to 10 connections and 10,000 tool calls; then $50 a month in credits, $0.29 a connection a month and $0.001 a tool call ([pricing][n-price]). Self-hosting is an option ([docs][n-docs]).                   |
+
+[gh-pat]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+[gh-mcp]: https://github.com/github/github-mcp-server
+[c-auth]: https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools
+[c-quick]: https://docs.composio.dev/docs/quickstart
+[c-price]: https://composio.dev/pricing
+[n-docs]: https://nango.dev/docs/
+[n-quick]: https://nango.dev/docs/getting-started/quickstart.md
+[n-price]: https://nango.dev/pricing
+
+**The lines of code** (`wc -l`, at `521f5cf`; the course's run had 57, 70 and 140):
+
+| Part       | Files                                                                                                                                        | Lines |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| The client | `src/lib/mcp.ts` (103), `src/lib/github.ts` lines 1-44 (44)                                                                                  | 147   |
+| The sync   | `src/lib/tickets.ts` lines 1-227 (227), `src/inngest/sync-tickets.ts` (31), the `tickets` and `syncs` statements in `src/lib/schema.ts` (25) | 283   |
+| The tools  | `src/lib/github.ts` lines 45-240 (196), `once` in `src/lib/tickets.ts` lines 228-339 (112), the `filings` statements (15)                    | 323   |
+
+Ours run longer than the course's because every reply is parsed with Zod, the sync is scoped
+per repository, and `once` covers a crash, a lost response and a timeout, each with a test.
+
+### Reproduce the measured column
+
+You need a GitHub account and a repository of your own with a few issues, and a
+fine-grained token for that one repository with **Issues: read and write**. Put
+`GITHUB_TOKEN` and `GITHUB_REPO` (`owner/name`) in `.env.local`. None of these calls a model.
+
+1. **The timings and the 401:** `pnpm github:probe` prints the time to connect, to list the
+   tools and to read a page, then the error a fake token gets.
+2. **The sync:** `pnpm dev` and `pnpm inngest`, then **Sync now** at `/admin/tickets`: the
+   first pull copies every issue; a second sends `since` and copies only what changed.
+3. **The tools, against the real server:**
+   `LIVE_PROVIDER=anthropic pnpm exec vitest run --config vitest.live.config.mts src/lib/github.live.test.ts`
+   files one issue, repeats it under the same key (and gets the first back), comments, and
+   closes the issue. It writes to your repository.
+4. **The lines:** `wc -l src/lib/mcp.ts src/inngest/sync-tickets.ts`, and
+   `sed -n '1,44p' src/lib/github.ts | wc -l` with the other ranges in the table above.
+
+## The choice
+
+The numbers agree with the rule; nothing in them argues for another route here.
+
+- **The vendor's own MCP server where one exists**, as for ticketing: no account and no
+  middleman, our own 3 tools on top, a first call within a second and a half of connecting.
+- **A platform for the long tail** (calendar, mail, a CRM): per-user OAuth with refresh is
+  what each sells, and each user's consent is needed whatever the route.
+- **A platform again when the data must be synced and the team would rather not own the
+  sync.** For one system we own it, at 283 lines and an Inngest function; a second synced
+  system, or one needing each user's own access, is where Nango's syncs would pay.
+
+## Out of scope, and why
+
+- **A CRM through Composio:** the made-up customer names no CRM, and connecting one needs a
+  Composio account and a connected account per user; none was opened.
+- **The calendar reminders:** there is no calendar account, so the Day 18 reminders
+  (`inngest/reminders.ts`) stay on their own schedule.
+- **A person's own authorization:** filings are attributed to the token's account, not to the
+  person asking. It needs an OAuth app and the SDK's `OAuthClientProvider`, and no one has
+  asked for per-person filings yet.
+
 ## The flow, drawn before it's written
 
 ```mermaid
