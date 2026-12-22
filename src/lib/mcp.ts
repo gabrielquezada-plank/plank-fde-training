@@ -11,6 +11,12 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 /** A tool as the server lists it, with its input schema. */
 export type McpTool = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
 
+/**
+ * How long a tool call may take. A write is over or cut off by then, well
+ * before its idempotency claim goes stale (STALE_MINUTES in tickets.ts).
+ */
+export const CALL_TIMEOUT_MS = 60_000;
+
 export type McpConnection = {
   tools: McpTool[];
   /** Calls a tool and returns its text parts joined; throws the server's error. */
@@ -47,7 +53,11 @@ export async function connectMcp(transport: Transport): Promise<McpConnection> {
     return {
       tools,
       call: async (name, args) => {
-        const result = await client.callTool({ name, arguments: args });
+        const result = await client.callTool(
+          { name, arguments: args },
+          undefined,
+          { timeout: CALL_TIMEOUT_MS },
+        );
         const text = textOf(result.content);
         if (result.isError) throw new Error(`${name} failed: ${text}`);
         return text;

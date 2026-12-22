@@ -64,6 +64,7 @@ describe("Eval workflow", () => {
       "src/lib/system-prompt.ts",
       "src/lib/prompts.ts",
       "src/lib/tools.ts",
+      "src/lib/github.ts",
       "src/lib/tools/**",
       "src/lib/knowledge*.ts",
       "src/lib/routing.ts",

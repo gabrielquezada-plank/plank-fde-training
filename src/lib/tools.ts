@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
+import { githubEnabled, githubTools } from "@/lib/github";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
 import { tool, type Tool } from "@/lib/tool";
 import { calculate } from "@/lib/tools/calculator";
@@ -108,16 +109,21 @@ export async function runTool(
 
 /**
  * The employees' tools, for the terminal and the agents: the knowledge tools
- * over every section, the calculator, page reading, notes, and web search
- * when BRAVE_SEARCH_KEY is set.
+ * over every section, the calculator, page reading, notes, web search
+ * when BRAVE_SEARCH_KEY is set, and the ticket tools when a GitHub token and
+ * repository are.
  */
-export function employeeTools(braveKey = BRAVE_SEARCH_KEY): Tool[] {
+export function employeeTools(
+  braveKey = BRAVE_SEARCH_KEY,
+  tickets = githubEnabled(),
+): Tool[] {
   return [
     ...knowledgeTools(),
     calculator,
     readUrl,
     saveNoteTool,
     ...(braveKey ? [webSearch(braveKey)] : []),
+    ...(tickets ? githubTools() : []),
   ];
 }
 
