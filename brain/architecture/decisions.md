@@ -80,11 +80,8 @@ web specialist, each its own agent loop with its own budget, and gets back findi
 - **Cost:** more model calls and a log to read.
 - **To reverse:** give the analyst the specialists' tools directly.
 - **Date:** 2026-12-14. [`src/lib/investigate.ts`](../../src/lib/investigate.ts)
-- **Status:** reversed on 2026-12-22. On the golden set's 17 knowledge cases, one agent with
-  the specialists' tools scored the same (0.94 against 0.89, under the 0.07 of noise) for half
-  the dollars and half the seconds, so the investigation is one agent now
-  ([`docs/architecture.md`](../../docs/architecture.md), One agent against several). The Day
-  26 decision record supersedes this one.
+- **Superseded by D18** on 2026-12-22: on the golden set, one agent with the specialists'
+  tools scored the same for half the dollars and half the seconds.
 
 ## D8
 
@@ -229,3 +226,53 @@ through one pull request a person merges.
   again on the same labels to compare.
 - **Date:** 2026-12-21. [`docs/routing.md`](../../docs/routing.md),
   [`cli/eval-calibrate.ts`](../../cli/eval-calibrate.ts)
+
+## D18
+
+**WorkBot is held to 7 principles, and Day 26 applied 2 of them: the customer moved into
+configuration, and the investigation became one agent.** Supersedes D7.
+
+- **Context:** a small team whose agents write most of the code is limited by how much
+  structure it can hold and change quickly. The audit scored WorkBot against the principles
+  at `e2779f3` and counted what each part costs
+  ([`docs/architecture.md`](../../docs/architecture.md), Scored against the principles). The
+  2 largest costs became the 2 migrations. The principles are in
+  [`principles.md`](principles.md).
+- **Decision:**
+  - What varies by customer lives in `content/customer.json`, parsed at load by
+    `src/lib/customer.ts`. The tools, the document schemas, the workflow and the request's
+    columns stay code.
+  - An investigation is one agent with the knowledge tools, the web tools, `save_finding` and
+    `write_report`. A second agent comes back only when an eval shows it helps.
+- **Evidence:**
+  - Customer: the source files that hard-code something true only of this customer went from
+    11 to 0, and the company's name in code from 1 file to 0; a second customer is 1 file.
+    The system prompt is the same text byte for byte (sha256 `8d13488c…`), and the smoke eval
+    passed unchanged (chat 0.98, extraction 1.00, triage 1.00), so the scoreboard didn't move.
+  - Agents: on the golden set's 17 knowledge cases, at `896122c`, all on Haiku, the analyst
+    with 2 specialists scored 0.89 at $0.0039 and 14.6 s a question; one agent scored 0.94 at
+    $0.0020 and 6.8 s. The 0.04 gap is under the 0.07 detectable change, and the rule,
+    written before the run, gives a tie to the cheaper design. `lib/investigate.ts` went from
+    495 lines to 355, 3 prompts to 1 and 3 agents to 1. The run cost $0.108.
+  - Both measurements ran on Haiku only, the user's rule since D16 and D17; the large model
+    was not measured, so these results say nothing about it.
+- **Kept, with its cost:**
+  - The public site stays a second deployable: 13 configuration files for a 46-line page,
+    against 2 root layouts and a domain decision to fold it in.
+  - A request field stays a typed column: 10 files per new field, the price of a column the
+    type checker and the database both check.
+  - Recordings stay as bytes in Postgres: storage cost at volume, not today.
+  - The vector index stays optional: 2 files and a table, and search works without it.
+  - The explainer keeps its 3 subagents on the Claude Agent SDK (D15) until the same kind of
+    comparison measures them; until then it is the one delegation without an eval.
+  - One agent holds one context and one budget for documents and web pages alike, so a long
+    web search can now spend the budget the documents needed.
+- **To reverse:**
+  - Customer: move a field from `content/customer.json` back into the file that reads it;
+    the 11 readers are listed in `docs/architecture.md` (The counts), and
+    `grep -rn "@/lib/customer" src` finds them.
+  - Agents: restore the specialists from the commit before `918eafe`, with an eval that shows
+    the delegation helps, which `pnpm compare:agents` at `896122c` measured.
+- **Date:** 2026-12-22. [`src/lib/customer.ts`](../../src/lib/customer.ts),
+  [`src/lib/investigate.ts`](../../src/lib/investigate.ts),
+  [`principles.md`](principles.md)

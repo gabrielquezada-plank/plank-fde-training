@@ -26,7 +26,8 @@ and one brief per task.
 4. **The commit body records** the CLI, its version, the model, the time, the brief, and
    `Closes #<n>`. The code never mentions a tool, a session or a ticket.
 5. **The pull request** follows the template: the brief, the plan, one Session line per CLI
-   used, and the checks. A person merges it.
+   used, the principles it touches (`brain/architecture/principles.md`, each with its test),
+   and the checks. A person merges it.
 
 **Session links:** each Session line gives a cloud session's link, or a local session's id,
 so the next person can continue the session instead of starting over: Claude Code's from

@@ -239,3 +239,11 @@ handbook questions, scored by the same grader, the single researcher did as
 well (0.94 against 0.89, a gap too small to count) for half the money and in
 half the time, under 7 seconds a question instead of 15. Its notes now read as
 one line per step, and the bill is one number.
+
+**The rules written down (a house rulebook).** The reasons behind this round of
+changes now live beside the code, so nobody undoes them by accident. One note
+records what was measured, what was decided, what was kept and what it costs,
+and how to undo it if that ever makes sense. A second note holds 7 house rules,
+such as "one helper with good tools, a second only if a test proves it helps",
+each with a question a reviewer can ask of any change, plus 4 questions to ask
+of any design. Every pull request now says which rules it touches.
