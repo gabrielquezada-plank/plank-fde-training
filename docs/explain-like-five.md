@@ -230,3 +230,12 @@ when it starts and refuses to start if the card is wrong, such as a filing
 rule that points at a team that doesn't exist. A second company is now one
 new card instead of edits to 11 files, and the assistant's instructions came
 out word for word the same, so its scores shouldn't move.
+
+**One researcher instead of a team (a single detective).** The research
+helper on a request page used to be a manager who handed each question to 2
+helpers, one for the handbook and one for the web, and then wrote up what they
+found. Now one researcher does all of it with the same tools. On the same 17
+handbook questions, scored by the same grader, the single researcher did as
+well (0.94 against 0.89, a gap too small to count) for half the money and in
+half the time, under 7 seconds a question instead of 15. Its notes now read as
+one line per step, and the bill is one number.
