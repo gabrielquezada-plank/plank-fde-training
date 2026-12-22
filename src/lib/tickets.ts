@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
-import type { McpConnection } from "@/lib/mcp";
+import { McpToolError, type McpConnection } from "@/lib/mcp";
 
 /**
  * The local copy of the customer's tickets. sync-tickets pulls what changed
@@ -255,7 +255,8 @@ const Claim = z.object({
  * When its own record can't be trusted (a write that threw, or a claim with
  * no result after STALE_MINUTES), it looks at the vendor with find, from an
  * hour before the first claim, and writes only when nothing is there. A
- * write that failed and left nothing gives the key back.
+ * write the server refused, leaving nothing, gives the key back; one that
+ * timed out keeps its claim until it goes stale.
  */
 export async function once(
   kind: "ticket" | "comment",
@@ -289,10 +290,16 @@ export async function once(
         await record(found);
         return { outcome: "found", ...found };
       }
-      await query(
-        `delete from filings where kind = $1 and key = $2 and link is null`,
-        [kind, key],
-      );
+      // The server said the write failed, so nothing is still running: give
+      // the key back. After a timeout or a lost connection the write may
+      // still land, so the claim stays and goes stale, and the next attempt
+      // looks again before it writes.
+      if (error instanceof McpToolError) {
+        await query(
+          `delete from filings where kind = $1 and key = $2 and link is null`,
+          [kind, key],
+        );
+      }
       throw error;
     }
   };

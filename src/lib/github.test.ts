@@ -4,7 +4,7 @@ import { query } from "@/lib/db";
 import { fakeGitHub, fakeIssue } from "@/lib/fake-github";
 import { githubTools, signature } from "@/lib/github";
 import { withMcp } from "@/lib/mcp";
-import { pullTickets } from "@/lib/tickets";
+import { once, pullTickets } from "@/lib/tickets";
 import { employeeTools } from "@/lib/tools";
 
 const REPO = "fieldstone/tickets";
@@ -167,6 +167,23 @@ describe("file_ticket", () => {
     expect(
       github.calls.find((c) => c.tool === "list_issues")?.args,
     ).toMatchObject({ since: "2026-12-22T09:30:00.000Z" });
+  });
+});
+
+describe("once", () => {
+  it("keeps the claim when a write times out, so a retry can't duplicate it", async () => {
+    const write = async () => {
+      throw new Error("Request timed out");
+    };
+    const find = async () => null;
+
+    await expect(once("ticket", "REQ-91", write, find)).rejects.toThrow(
+      "timed out",
+    );
+
+    expect(await once("ticket", "REQ-91", write, find)).toEqual({
+      outcome: "in_flight",
+    });
   });
 });
 
