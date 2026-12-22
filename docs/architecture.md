@@ -28,6 +28,7 @@ flowchart LR
   Claude["Anthropic API<br>Haiku on every route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
+  GH["GitHub issues, a sandbox repository,<br>through GitHub's MCP server<br>(chosen, Day 27)"]
   Web --> Routes
   Api --> Routes
   Term --> Lib
@@ -40,6 +41,8 @@ flowchart LR
   Lib --> Claude
   Lib --> Outside
   MCP --> DB
+  Lib -- "tickets: read, file, comment" --> GH
+  Fns -- "sync-tickets" --> GH
 ```
 
 The terminal calls `src/lib` directly. It can also answer through the `claude-cli` provider,
@@ -47,7 +50,9 @@ which runs `claude -p` on a Claude Code subscription. That is a local testing pa
 production (`src/lib/claude-cli.ts`). The public site is a second deployable, `workbot-site`,
 with no database. The MCP servers in `.mcp.json` serve the coding CLIs on a developer's machine
 and are never deployed. A rendered copy of the diagram is in
-[`architecture.svg`](architecture.svg). The section
+[`architecture.svg`](architecture.svg). GitHub issues is the customer's
+ticketing system as chosen for Day 27; how WorkBot reaches each system, and why, is in
+[`integrations.md`](integrations.md). The section
 [Scored against the principles](#scored-against-the-principles) gives what each part costs.
 
 ## The agents

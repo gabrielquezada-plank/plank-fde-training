@@ -276,3 +276,32 @@ configuration, and the investigation became one agent.** Supersedes D7.
 - **Date:** 2026-12-22. [`src/lib/customer.ts`](../../src/lib/customer.ts),
   [`src/lib/investigate.ts`](../../src/lib/investigate.ts),
   [`principles.md`](principles.md)
+
+## D19
+
+**Ticketing is GitHub issues through GitHub's own MCP server, and the sync is built in-house.**
+
+- **Context:** WorkBot reaches each of the customer's systems by one of 3 routes: Composio, a
+  catalog of tools with managed auth; Nango, managed auth with syncs; or the vendor's own MCP
+  server. The made-up customer names no ticketing system, so GitHub issues is an assumption,
+  chosen because its MCP server takes a plain token and can run today
+  ([`docs/integrations.md`](../../docs/integrations.md)).
+- **Decision:**
+  - Ticketing goes through `https://api.githubcopilot.com/mcp/`, narrowed to its issues
+    toolset, with a fine-grained token for one sandbox repository, set as `GITHUB_TOKEN` and
+    `GITHUB_REPO`.
+  - The local copy is an Inngest function every 15 minutes into a Postgres `tickets` table;
+    the assistant reads the copy and writes through the server, one write per idempotency key.
+  - Calendar and mail stay unbuilt; when one is needed, it goes to a platform (Nango or
+    Composio), since per-user OAuth is the long tail.
+- **Why:** ticketing is at the core of the product, so its 3 tools should be ours, not a
+  catalog's; and a sync for one system is one function and one table on what already runs
+  (principles 6 and 7, [`principles.md`](principles.md)).
+- **Cost:**
+  - Every filing acts as the token's account, not the person asking; per-user access needs
+    the SDK's `OAuthClientProvider` and an OAuth app.
+  - We own the sync: paging, the cursor and retries are our code.
+  - The tickets live outside this repository, in a sandbox the user creates.
+- **To reverse:** point the 3 tools at a platform's tools, or at GitHub's REST API, behind the
+  same names; drop the `tickets` table and its function if a platform's sync replaces it.
+- **Date:** 2026-12-22. [`docs/integrations.md`](../../docs/integrations.md)

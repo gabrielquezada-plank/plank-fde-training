@@ -14,7 +14,7 @@ documents, which WorkBot's assistant answers from. The assistant never reads the
 | Note                                                             | What it holds                                                               | Reviewed   |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------- |
 | [product/workbot.md](product/workbot.md)                         | WorkBot's surfaces, who uses each one, and what WorkBot does not do         | 2026-12-17 |
-| [architecture/decisions.md](architecture/decisions.md)           | The decisions D1 to D18: what, why, the cost, how to reverse it, and when   | 2026-12-22 |
+| [architecture/decisions.md](architecture/decisions.md)           | The decisions D1 to D19: what, why, the cost, how to reverse it, and when   | 2026-12-22 |
 | [architecture/principles.md](architecture/principles.md)         | The 7 principles, each with a test for a reviewer, and the 4 questions      | 2026-12-22 |
 | [customers/fieldstone-supply.md](customers/fieldstone-supply.md) | The customer's teams, its documents, and what it asked for and was promised | 2026-12-17 |
 | [style/writing.md](style/writing.md)                             | How we write prose: docs, tickets, PRs and commit messages                  | 2026-12-17 |
