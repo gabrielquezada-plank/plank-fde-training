@@ -35,5 +35,9 @@ From the backlog ([`docs/backlog.md`](../../docs/backlog.md)), as built:
 - A voice call becomes a request, and a recording attached to a request becomes a timeline.
 - Every model call is traced, with alerts on failures and spend.
 
+**Systems, assumed:** the note names none, so Day 27 assumes the customer's tickets are GitHub
+issues, in a sandbox repository; its calendar and mail aren't connected
+([`docs/integrations.md`](../../docs/integrations.md)).
+
 **Not promised:** transcripts of recordings (an open ticket for later), sign-in, or any
 action on orders.

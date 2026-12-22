@@ -247,3 +247,15 @@ and how to undo it if that ever makes sense. A second note holds 7 house rules,
 such as "one helper with good tools, a second only if a test proves it helps",
 each with a question a reviewer can ask of any change, plus 4 questions to ask
 of any design. Every pull request now says which rules it touches.
+
+## Connecting to the customer's systems
+
+**Choosing the roads in (a map before the trip).** Before writing any code
+to talk to the customer's other tools, we decided how WorkBot reaches each
+one. Tickets will live in GitHub issues, in a separate practice repository,
+reached through GitHub's own connector with a key that can touch only that
+repository. WorkBot will keep its own copy of the tickets, refreshed every 15
+minutes, so it can answer even when GitHub is slow. The calendar and the mail
+inbox aren't connected: there are no accounts for them, and when they are
+needed, a ready-made service that handles each person's sign-in is the better
+buy.
