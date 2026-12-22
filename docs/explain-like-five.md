@@ -283,3 +283,11 @@ is about, such as a request number, and that name is stamped on the last line
 of the ticket. If the same write is asked for again, even by two calls at the
 same moment or after a crash, WorkBot hands back the first ticket instead of
 making a second. A practice run can describe the ticket without filing it.
+
+**Comparing the ways in (a price list with receipts).** WorkBot now has a written
+comparison of the 3 ways it could reach a customer's systems: the vendor's own
+connection, which it used for tickets, and 2 paid platforms it didn't. Each fact is
+marked as measured on WorkBot, taken from the platform's own pages, or unknown, so
+the next system can pick its way in from evidence. The rule it settles: use the
+vendor's own connection when there is one, and a platform when each person must
+sign in for themselves, or when keeping a copy in sync is more work than it's worth.

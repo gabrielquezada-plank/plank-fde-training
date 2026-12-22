@@ -85,7 +85,9 @@ single calls against a Zod schema, not agents.
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces` and `prompts`. Tests and local runs use PGlite (`lib/db.ts`).
+   `notifications`, `traces` and `prompts`, plus `tickets` (the copy of the customer's tickets),
+   `syncs` (each pull) and `filings` (one write per key). Tests and local runs use PGlite
+   (`lib/db.ts`).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
 3. **The browser keeps conversations** in localStorage (`lib/conversations.ts`). The server
@@ -142,6 +144,7 @@ request. They file at once and mark the doubtful fields on the request instead o
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
 | Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
 | Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |
+| Ticketing         | GitHub's MCP server, optional  | 3 tools of our own over its issues toolset and a 15-minute sync; left out without `GITHUB_TOKEN` ([`integrations.md`](integrations.md), D20)              |
 | Agent frameworks  | none by default                | our own loop and the AI SDK; the Claude Agent SDK on the explainer; LangGraph.js for the first agent that pauses for a person (D15, `docs/frameworks.md`) |
 
 **Costs measured in the PRs:** a chat message on Haiku costs about $0.0002. A golden-set run
