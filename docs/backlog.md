@@ -1678,3 +1678,16 @@ fetched. (PR #284)
 Times are in UTC, since customer.json has no timezone, and the terminal runs every turn as
 tenant terminal. Two stale reads at once may both refetch, which is accepted. The Codex
 review made the read log best-effort. The Haiku chat cost $0.0018.
+
+## WB-114: Write up the data layer
+
+docs/data-layer.md writes the Day 28 data layer down, with its measurements and its gaps.
+
+- [x] docs/data-layer.md: the shape, the 3 paths and their measurements, the 9 rules, the cache's numbers, key points first
+- [x] Each measurement names its run (a PR, or the dev database, and the date)
+- [x] Built and Not built are separate sections; not built: deals and a second provider, real deliveries, an alert on a stale copy, cache ages per field
+- [x] D21 in brain/architecture/decisions.md
+- [x] Pointers from the README, docs/architecture.md and AGENTS.md
+
+Docs only: no code, and no live calls. The pull's 72 s median and the copy's size were read
+from the dev database while the page was written.

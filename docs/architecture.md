@@ -84,6 +84,9 @@ single calls against a Zod schema, not agents.
 
 ## The data in 5 lines
 
+The customer's records (the ticket copy, contacts, the rules and the page cache) are written
+up with their measurements in [`data-layer.md`](data-layer.md).
+
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
    `notifications`, `traces` and `prompts`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),

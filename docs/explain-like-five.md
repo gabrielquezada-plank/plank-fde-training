@@ -326,3 +326,11 @@ such as "As of 14:02 UTC", so the AI and the person reading know how old it is. 
 older copy is still answered at once while a fresh one is fetched in the
 background, and each customer's copies are kept apart. The tickets page shows how
 many reads came from the copy and how old the copies served were.
+
+**Write up the data layer (a map with the measurements on it).** Everything Day 28
+built for the customer's records is now on one page: how tickets and contacts look
+the same whatever system they come from, the 3 ways the copy is kept up to date and
+how far behind each one left it, the 9 cleaning rules, and the page cache. Every
+number says which run it came from, so anyone can check it. The page also says
+plainly what isn't built yet, such as an alert when the copy stops updating, so the
+next person knows where the gaps are.

@@ -331,3 +331,29 @@ tail, and a platform again when a sync is more than we want to own.**
   `src/app/api/webhooks/github/`, `/admin/tickets`) and drop the `tickets`, `syncs`,
   `sync_log`, `contacts` and `filings` tables.
 - **Date:** 2026-12-22. [`docs/integrations.md`](../../docs/integrations.md)
+
+## D21
+
+**Keep the customer's records as a copy in one shape per concept, kept fresh by 3 logged
+paths, cleaned by rules before the model, and cache what isn't copied with its age stated.**
+
+- **Context:** Day 28 built the data layer on the ticketing route of D19 and D20
+  ([`docs/data-layer.md`](../../docs/data-layer.md)).
+- **Decision:**
+  - Tickets and contacts map into one shape each (`src/lib/unified.ts`); the provider's
+    record stays in `raw`.
+  - The copy is kept by a 15-minute pull, a signed webhook and a nightly reconciliation, and
+    each logs its lag in `sync_log`.
+  - `content/rules.json` runs before the model, and every change leaves a trail in `applied`.
+  - Reads of sources not copied go through `cached`, and the answer says how old they are.
+- **Evidence:** the pull's median lag was 72 s on the dev database. The reconciliation found
+  0 missed and 0 gone across 7 sandbox issues (PR #282). The rules routed all 6 sandbox issues
+  and matched a phone typed another way (PR #283, $0.0023). The cache served a hit at 2 s with
+  its time stated (PR #284, $0.0018). All on 2026-12-23.
+- **Kept, with its cost:** the sync, its tables and the rules are our code. Real webhook
+  deliveries need a public address, so the copy relies on the pull. Nothing alerts on a stale
+  copy, and cache ages are per source, not per field.
+- **To turn it off:** unset `GITHUB_TOKEN` to stop the sync and the webhook (it answers 503
+  without `GITHUB_WEBHOOK_SECRET`). Empty `content/rules.json`'s `rules` to stop the rules.
+  Call `readPage` directly in `read_url` (`src/lib/tools.ts`) to stop caching pages.
+- **Date:** 2026-12-23. [`docs/data-layer.md`](../../docs/data-layer.md)
