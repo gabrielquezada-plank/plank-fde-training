@@ -12,7 +12,7 @@ describe("Generator", () => {
   });
 
   it("shows a prompt box, the Generate button and the example buttons", () => {
-    const markup = renderToStaticMarkup(<Generator />);
+    const markup = renderToStaticMarkup(<Generator teams={[]} />);
 
     expect(markup).toContain('aria-label="Describe the page"');
     expect(markup).toContain("Generate");
@@ -22,7 +22,7 @@ describe("Generator", () => {
   });
 
   it("starts with no page, so the first description makes a new one", () => {
-    const markup = renderToStaticMarkup(<Generator />);
+    const markup = renderToStaticMarkup(<Generator teams={[]} />);
 
     expect(markup).not.toContain("Start over");
     expect(markup).not.toContain("Update page");

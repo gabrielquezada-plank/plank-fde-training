@@ -6,95 +6,33 @@ import {
 } from "@ai-sdk/provider";
 import { wrapLanguageModel } from "ai";
 
-import { ANTHROPIC_API_KEY, OUTAGE, ROUTES } from "@/lib/env";
+import { settings } from "@/lib/customer";
+import { ANTHROPIC_API_KEY, OUTAGE } from "@/lib/env";
 import { anthropic, type Provider } from "@/lib/providers";
+import type { ProviderName, Route, Size, Task } from "@/lib/settings";
 import { traced } from "@/lib/tracing";
 
-/** The jobs WorkBot gives a model. Every call site names one. */
-export const TASKS = [
-  "chat",
-  "generate",
-  "research",
-  "summarize",
-  "extract",
-  "triage",
-  "read",
-  "judge",
-] as const;
-export type Task = (typeof TASKS)[number];
+export { allRoutes, TASKS } from "@/lib/settings";
+export type { ProviderName, Route, Size, Task } from "@/lib/settings";
 
 /** The providers behind the AI SDK. claude-cli is not one: it has no adapter. */
-const PROVIDERS = { anthropic } satisfies Record<string, () => Provider>;
-export type ProviderName = keyof typeof PROVIDERS;
+const PROVIDERS = { anthropic } satisfies Record<ProviderName, () => Provider>;
 
 /** Each size's place in its provider's model list (providers.ts). */
-const SIZES = { small: 0, large: 1 } as const;
-export type Size = keyof typeof SIZES;
-
-/** A provider and a size, such as anthropic/small. */
-export type Route = `${ProviderName}/${Size}`;
-
-/** Every route there is, for checking ROUTES at run time. */
-export const allRoutes = (Object.keys(PROVIDERS) as ProviderName[]).flatMap(
-  (provider) =>
-    (Object.keys(SIZES) as Size[]).map((size): Route => `${provider}/${size}`),
-);
+const SIZE_INDEX = { small: 0, large: 1 } satisfies Record<Size, number>;
 
 /**
  * Each task's routes, in order: the first answers, and each one after it
- * answers when the one before fails with a retryable error. Every task runs
- * on the small model, by choice (decided 2026-12-21).
+ * answers when the one before fails with a retryable error. They come from
+ * the resolved settings (the defaults, the customer's overrides, ROUTES), so
+ * routing reads nothing else.
  */
-const TABLE: Record<Task, Route[]> = {
-  chat: ["anthropic/small"],
-  generate: ["anthropic/small"],
-  research: ["anthropic/small"],
-  summarize: ["anthropic/small"],
-  extract: ["anthropic/small"],
-  triage: ["anthropic/small"],
-  read: ["anthropic/small"],
-  judge: ["anthropic/small"],
-};
-
-/**
- * The table with ROUTES applied: comma-separated task=route pairs, each of
- * which replaces its task's first route and keeps the rest behind it. A pair
- * that names no task or no route, or a task named twice, throws with the
- * lists of both rather than falling back to a default. Empty means no
- * override.
- */
-export function withOverrides(
-  table: Record<Task, Route[]>,
-  raw: string | undefined,
-): Record<Task, Route[]> {
-  const result = { ...table };
-  const seen = new Set<string>();
-  for (const pair of (raw ?? "").split(",")) {
-    if (!pair.trim()) continue;
-    const [task, route, ...rest] = pair.trim().split("=");
-    if (
-      rest.length > 0 ||
-      !(TASKS as readonly string[]).includes(task) ||
-      !(allRoutes as string[]).includes(route) ||
-      seen.has(task)
-    ) {
-      throw new Error(
-        `ROUTES has "${pair.trim()}". Each pair is task=route, once per task. Tasks: ${TASKS.join(", ")}. Routes: ${allRoutes.join(", ")}.`,
-      );
-    }
-    seen.add(task);
-    result[task as Task] = [route as Route, ...table[task as Task].slice(1)];
-  }
-  return result;
-}
-
-/** The routing table, checked when this module loads. */
-export const routes = withOverrides(TABLE, ROUTES);
+export const routes = settings.routes;
 
 /** The model id a route stands for, from the provider's list. */
 export function modelIdOf(route: Route): string {
   const [provider, size] = route.split("/") as [ProviderName, Size];
-  return PROVIDERS[provider]().models[SIZES[size]].id;
+  return PROVIDERS[provider]().models[SIZE_INDEX[size]].id;
 }
 
 /**

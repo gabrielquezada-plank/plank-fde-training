@@ -1,7 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { z } from "zod";
 
-import file from "../../content/rules.json";
-import { customer } from "@/lib/customer";
+import product from "../../content/rules.json";
+import { customer, CUSTOMERS_DIR } from "@/lib/customer";
+import { CUSTOMER } from "@/lib/env";
 
 /**
  * The rules that clean a record before the model reads it, as data: an
@@ -78,8 +82,34 @@ export const Rules = z
   });
 export type Rules = z.infer<typeof Rules>;
 
-/** The table WorkBot runs, from content/rules.json. */
-export const RULES = Rules.parse(file).rules;
+/**
+ * The table WorkBot runs: the product's rules (content/rules.json), which
+ * name no team, then the customer's, beside its file
+ * (content/customers/<id>.rules.json, optional). One table, so an id used in
+ * both, or a team the customer lacks, stops the app at start.
+ */
+export function loadRules(productFile: unknown, customerFile?: unknown) {
+  const own = Rules.parse(productFile).rules;
+  const named = own.find((rule) =>
+    rule.do.some((action) => "set" in action && action.set.team !== undefined),
+  );
+  if (named)
+    throw new Error(
+      `content/rules.json: rule "${named.id}" sets a team. The product's rules name no team; put it in the customer's rules, beside its file.`,
+    );
+  const theirs =
+    customerFile === undefined ? [] : Rules.parse(customerFile).rules;
+  return Rules.parse({ rules: [...own, ...theirs] }).rules;
+}
+
+const customerRules = path.join(CUSTOMERS_DIR, `${CUSTOMER}.rules.json`);
+
+export const RULES = loadRules(
+  product,
+  existsSync(customerRules)
+    ? JSON.parse(readFileSync(customerRules, "utf8"))
+    : undefined,
+);
 
 /** What one rule changed on a record, kept with the record. */
 export type Change = {

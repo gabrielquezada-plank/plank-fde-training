@@ -1,12 +1,18 @@
 // The customer WorkBot is set up for: what varies from one company to the
-// next, read from content/customer.json and checked when this module loads,
-// so a wrong file fails at start. It imports no server code, so Client
-// Components may import it; the bundler ships the JSON with them.
+// next, read from content/customers/<CUSTOMER>.json and checked when this
+// module loads, so a wrong file fails at start, naming the field. It reads a
+// file chosen at start, so it is server code: a Client Component gets what it
+// needs as props.
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { z } from "zod";
 
-import file from "../../content/customer.json";
+import defaults from "../../content/defaults.json";
 import { INTENTS, KINDS } from "@/lib/document-model";
+import { CUSTOMER, ROUTES } from "@/lib/env";
+import { Overrides, resolve, Settings } from "@/lib/settings";
 
 /** The badge colors a team may take; the classes for each are in code. */
 export const COLORS = ["sky", "violet", "teal", "indigo", "pink"] as const;
@@ -47,6 +53,8 @@ export const Customer = z
     customerSections: z.array(z.string()).min(1),
     /** The research desk's subjects: a question must name one. */
     remit: z.array(z.string().regex(/^[a-z]+$/)).min(1),
+    /** What this customer changes from the product's defaults. */
+    settings: Overrides.optional(),
   })
   .superRefine((c, ctx) => {
     const ids = c.teams.map((t) => t.id);
@@ -84,8 +92,40 @@ export const Customer = z
   });
 export type Customer = z.infer<typeof Customer>;
 
-/** The customer WorkBot runs for. */
-export const customer = Customer.parse(file);
+/** The folder of customer files, one content/customers/<id>.json each. */
+export const CUSTOMERS_DIR = path.join(process.cwd(), "content", "customers");
+
+/**
+ * A customer's file, parsed. A missing file or a wrong field throws with the
+ * file's name and the field's path rather than starting with a default.
+ */
+export function loadCustomer(id: string, dir = CUSTOMERS_DIR): Customer {
+  const name = `content/customers/${id}.json`;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8"));
+  } catch (error) {
+    throw new Error(
+      `CUSTOMER is "${id}", but ${name} can't be read: ${(error as Error).message}`,
+    );
+  }
+  const parsed = Customer.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(`${name} is invalid:\n${z.prettifyError(parsed.error)}`);
+  }
+  return parsed.data;
+}
+
+/** The customer this deployment serves, named by CUSTOMER. */
+export const customer = loadCustomer(CUSTOMER);
+
+/**
+ * What this deployment does: the product's defaults, then the customer's
+ * overrides, then ROUTES, resolved once at start (settings.ts).
+ */
+export const settings = resolve(Settings.parse(defaults), customer.settings, {
+  ROUTES,
+});
 
 /** Joins names into a phrase: "A, B or C". */
 export function teamList(names: readonly string[], last = "or"): string {

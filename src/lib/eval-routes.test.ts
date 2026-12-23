@@ -7,7 +7,8 @@ import { findBrowser } from "@/lib/browser-agent";
 import { documents, DOCUMENTS_DIR, documentScore } from "@/lib/eval-documents";
 import { IntakeCases, routeRow, ROUTES_HEADER, triageScore } from "@/lib/eval";
 import type { Row } from "@/lib/extract-eval";
-import { PRIORITIES, TEAMS } from "@/lib/request-model";
+import { PRIORITIES } from "@/lib/request-model";
+import { TEAMS } from "@/lib/requests";
 
 describe("the triage set", () => {
   it("has at least 30 cases, every team at every priority", async () => {

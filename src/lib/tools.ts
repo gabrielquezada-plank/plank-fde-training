@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { asOf, cached } from "@/lib/cache";
+import { settings } from "@/lib/customer";
 
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
 import { githubEnabled, githubTools } from "@/lib/github";
@@ -22,9 +23,6 @@ export const calculator = tool({
   run: ({ expression }) => String(calculate(expression)),
 });
 
-/** How long a page is kept: a public page rarely changes within the hour. */
-const PAGE_AGE_MS = 60 * 60 * 1000;
-
 export const readUrl = tool({
   name: "read_url",
   description:
@@ -35,10 +33,14 @@ export const readUrl = tool({
     "to read a search result before relying on it.",
   input: z.object({ url: z.url().describe("An http or https URL") }),
   run: async ({ url }) => {
-    const page = await cached(`page:${url}`, PAGE_AGE_MS, async () => {
-      const read = await readPage(url);
-      return `${read.title}\n${read.url}\n\n${read.text}`;
-    });
+    const page = await cached(
+      `page:${url}`,
+      settings.pageAgeMinutes * 60_000,
+      async () => {
+        const read = await readPage(url);
+        return `${read.title}\n${read.url}\n\n${read.text}`;
+      },
+    );
     return `As of ${asOf(page.fetchedAt)}: ${page.value}`;
   },
 });

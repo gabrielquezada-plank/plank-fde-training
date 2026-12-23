@@ -86,13 +86,21 @@ on. The brain is ours; the knowledge base in `content/knowledge/` is the custome
 WorkBot's assistant reads only that.
 
 **The customer:** what varies by customer (its name, the assistant's name, the teams, the
-filing rules, the alert team, the departments, the sections customers may read) lives in
-`content/customer.json`, parsed at load by `src/lib/customer.ts`. Read it from there; never
-hard-code a team or the company in code.
+filing rules, the alert team, the departments, the sections customers may read, and its
+`settings` overrides) lives in `content/customers/<id>.json`; `CUSTOMER` (in `env.ts`) names
+the file a deployment serves, `fieldstone-supply` by default, and `src/lib/customer.ts` parses
+it at start. Read it from there; never hard-code a team or the company in code. It is server
+code: a Client Component gets the assistant's name or the teams as props, and the request
+schemas that check a team come from `src/lib/requests.ts`. A tenant is a build: build and
+start with the same `CUSTOMER`. The product's defaults are `content/defaults.json`, resolved
+with the customer's overrides and the environment in one place, `src/lib/settings.ts`. The
+product's rules (`content/rules.json`) name no team; a customer's go beside its file, as
+`<id>.rules.json`.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
-`extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; one table
-there picks the model, and `ROUTES` overrides it. Never put a model id in application code.
+`extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes
+come from `content/defaults.json`, a customer's `settings` and `ROUTES`, resolved in
+`src/lib/settings.ts`. Never put a model id in application code.
 `docs/routing.md` explains the table.
 
 **Integrations:** a customer system is reached through `src/lib/mcp.ts` (GitHub's MCP server

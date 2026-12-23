@@ -1,0 +1,60 @@
+{
+  "name": "Harbor Dental",
+  "description": "runs a small dental practice with two clinics, booking checkups, cleanings and treatments, and billing patients and their insurers",
+  "assistant": "Molly",
+  "teams": [
+    {
+      "id": "frontdesk",
+      "label": "Front Desk",
+      "handles": "appointments and cancellations, patient questions and complaints, the clinics, equipment such as computers and phones, IT access, and incidents or outages",
+      "color": "indigo",
+      "icon": "users"
+    },
+    {
+      "id": "billing",
+      "label": "Billing",
+      "handles": "invoices, insurance claims, patient payments and refunds, payroll, expenses, and suppliers (onboarding and paying them)",
+      "color": "pink",
+      "icon": "dollar"
+    }
+  ],
+  "filing": {
+    "kinds": {
+      "invoice": "billing",
+      "email": "frontdesk",
+      "letter": "frontdesk",
+      "job": "frontdesk"
+    },
+    "intents": { "complaint": "frontdesk", "question": "frontdesk" }
+  },
+  "alerts": "frontdesk",
+  "departments": [
+    "Billing",
+    "Front Desk",
+    "Finance",
+    "IT",
+    "Operations",
+    "People",
+    "Support"
+  ],
+  "directory": ["Front Desk", "Billing"],
+  "incidents": "Front Desk",
+  "customerSections": ["faq", "policies"],
+  "remit": [
+    "appointment",
+    "cancellation",
+    "patient",
+    "insurance",
+    "claim",
+    "invoice",
+    "payment",
+    "refund",
+    "supplier",
+    "billing",
+    "policy",
+    "approval"
+  ],
+  "settings": {
+    "routes": { "chat": ["anthropic/small", "anthropic/large"] }
+  }
+}

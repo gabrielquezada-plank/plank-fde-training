@@ -15,7 +15,6 @@ import {
 import { PostResponse } from "@/app/api/voice/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TEAM_LABELS } from "@/lib/request-model";
 import { IDLE, next, type VoiceState } from "@/lib/voice-model";
 
 /**
@@ -170,7 +169,15 @@ const subscribeNever = () => () => {};
  * the microphone, the recognizer and the synthesizer, and a text field feeds
  * the same reducer where the browser can't listen.
  */
-export function VoiceLine() {
+export function VoiceLine({
+  assistant,
+  teamLabels,
+}: {
+  /** The assistant's name, from the customer's file. */
+  assistant: string;
+  /** Each team's label by its id, from the customer's file. */
+  teamLabels: Record<string, string>;
+}) {
   const [voice, dispatch] = useReducer(next, IDLE);
   const [filed, setFiled] = useState<Filed>();
   const [notice, setNotice] = useState<string>();
@@ -238,7 +245,7 @@ export function VoiceLine() {
         const body: unknown = await response.json();
         if (!response.ok) {
           const error = (body as { error?: string }).error;
-          throw new Error(error ?? "WorkBot couldn't answer just now.");
+          throw new Error(error ?? `${assistant} couldn't answer just now.`);
         }
         const reply = PostResponse.parse(body);
         // A request filed after a hang-up still shows, so the caller
@@ -256,7 +263,7 @@ export function VoiceLine() {
     return () => {
       current = false;
     };
-  }, [state, turns]);
+  }, [state, turns, assistant]);
 
   // Speaking: say the last line. When the caller cuts in, the state leaves
   // speaking early, and the cleanup cancels the speech; current stops the
@@ -353,7 +360,8 @@ export function VoiceLine() {
       {filed && (
         <div className="flex flex-col items-start gap-3 rounded-xl border p-4 text-sm">
           <p>
-            Filed with the {TEAM_LABELS[filed.team].toLowerCase()} team as{" "}
+            Filed with the{" "}
+            {(teamLabels[filed.team] ?? filed.team).toLowerCase()} team as{" "}
             <span className="font-semibold">{filed.title}</span>
           </p>
           <Link

@@ -24,11 +24,12 @@ import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { getRecording, saveRecording } from "@/lib/recordings";
 import { saveReport } from "@/lib/reports";
 import { modelFor } from "@/lib/routing";
-import { RequestInput, RequestStatus } from "@/lib/request-model";
+import { RequestStatus } from "@/lib/request-model";
 import {
   createRequest,
   deleteRequest,
   getRequest,
+  RequestInput,
   updateRequest,
 } from "@/lib/requests";
 import {

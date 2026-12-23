@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { catalog } from "@/lib/catalog";
+import { catalogFor } from "@/lib/catalog";
+import { customer } from "@/lib/customer";
+
+const catalog = catalogFor(customer.teams);
 
 describe("catalog", () => {
   it("has at least 15 components", () => {

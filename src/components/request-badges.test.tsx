@@ -7,6 +7,9 @@ import {
   StatusBadge,
   TeamBadge,
 } from "@/components/request-badges";
+import { customer } from "@/lib/customer";
+
+const teams = customer.teams;
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>);
 
@@ -31,7 +34,7 @@ describe("TeamBadge", () => {
   ] as const)(
     "shows %s with its own color and icon",
     (team, label, color, icon) => {
-      const markup = html(<TeamBadge team={team} />);
+      const markup = html(<TeamBadge team={team} teams={teams} />);
       expect(markup).toContain(`data-team="${team}"`);
       expect(markup).toContain(`bg-${color}-50`);
       expect(markup).toMatch(
@@ -53,18 +56,18 @@ describe("StatusBadge", () => {
 
 describe("RequestValueBadge", () => {
   it("renders a priority, team or status by its label or value, ignoring case", () => {
-    expect(html(<RequestValueBadge text="High" />)).toContain(
+    expect(html(<RequestValueBadge text="High" teams={teams} />)).toContain(
       'data-priority="high"',
     );
-    expect(html(<RequestValueBadge text=" support " />)).toContain(
-      'data-team="support"',
-    );
-    expect(html(<RequestValueBadge text="in progress" />)).toContain(
-      'data-status="in_progress"',
-    );
+    expect(
+      html(<RequestValueBadge text=" support " teams={teams} />),
+    ).toContain('data-team="support"');
+    expect(
+      html(<RequestValueBadge text="in progress" teams={teams} />),
+    ).toContain('data-status="in_progress"');
   });
 
   it("renders nothing for any other text", () => {
-    expect(html(<RequestValueBadge text="Overdue" />)).toBe("");
+    expect(html(<RequestValueBadge text="Overdue" teams={teams} />)).toBe("");
   });
 });

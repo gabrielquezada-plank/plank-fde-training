@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 
 import { SiteHeader } from "@/components/site-header";
 import { VoiceLine } from "@/components/voice-line";
+import { customer } from "@/lib/customer";
+import { TEAM_LABELS } from "@/lib/requests";
 
 export const metadata: Metadata = {
   title: "Voice line",
-  description:
-    "Say what happened: WorkBot asks what it needs to know and files the request.",
+  description: `Say what happened: ${customer.assistant} asks what it needs to know and files the request.`,
 };
 
 export default function VoicePage() {
@@ -20,11 +21,12 @@ export default function VoicePage() {
               Voice line
             </h1>
             <p className="text-sm text-muted-foreground">
-              Say what happened. WorkBot asks what it needs to know, files the
-              request, and tells you where it went. You can talk over it.
+              Say what happened. {customer.assistant} asks what it needs to
+              know, files the request, and tells you where it went. You can talk
+              over it.
             </p>
           </div>
-          <VoiceLine />
+          <VoiceLine assistant={customer.assistant} teamLabels={TEAM_LABELS} />
         </div>
       </main>
     </>

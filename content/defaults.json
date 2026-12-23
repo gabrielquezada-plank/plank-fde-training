@@ -1,0 +1,13 @@
+{
+  "routes": {
+    "chat": ["anthropic/small"],
+    "generate": ["anthropic/small"],
+    "research": ["anthropic/small"],
+    "summarize": ["anthropic/small"],
+    "extract": ["anthropic/small"],
+    "triage": ["anthropic/small"],
+    "read": ["anthropic/small"],
+    "judge": ["anthropic/small"]
+  },
+  "pageAgeMinutes": 60
+}

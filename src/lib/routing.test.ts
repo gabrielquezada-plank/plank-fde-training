@@ -12,7 +12,6 @@ import {
   modelIdOf,
   routes,
   TASKS,
-  withOverrides,
 } from "@/lib/routing";
 import { anthropic } from "@/lib/providers";
 
@@ -241,39 +240,5 @@ describe("routes", () => {
     expect(allRoutes).toEqual(["anthropic/small", "anthropic/large"]);
     expect(modelIdOf("anthropic/small")).toBe("claude-haiku-5-5");
     expect(modelIdOf("anthropic/large")).toBe("claude-sonnet-5-5");
-  });
-});
-
-describe("withOverrides", () => {
-  const table = {
-    ...routes,
-    chat: ["anthropic/small", "anthropic/large"],
-  } satisfies typeof routes;
-
-  it("replaces a task's first route and keeps the rest behind it", () => {
-    const result = withOverrides(
-      table,
-      "chat=anthropic/large, judge=anthropic/large",
-    );
-
-    expect(result.chat).toEqual(["anthropic/large", "anthropic/large"]);
-    expect(result.judge).toEqual(["anthropic/large"]);
-    expect(result.extract).toEqual(table.extract);
-  });
-
-  it.each([[undefined], [""], [" , "]])("treats %j as no override", (raw) => {
-    expect(withOverrides(table, raw)).toEqual(table);
-  });
-
-  it.each([
-    ["chat=anthropic/medium"],
-    ["titles=anthropic/small"],
-    ["chat"],
-    ["chat=anthropic/small=x"],
-    ["chat=anthropic/small,chat=anthropic/large"],
-  ])("throws on %s, listing the tasks and routes", (raw) => {
-    expect(() => withOverrides(table, raw)).toThrow(
-      /Tasks: chat, generate, research, summarize, extract, triage, read, judge\. Routes: anthropic\/small, anthropic\/large\./,
-    );
   });
 });

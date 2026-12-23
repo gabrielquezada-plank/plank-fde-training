@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { customer } from "@/lib/customer";
 import type { SortColumn, SortDirection } from "@/lib/request-filters";
 import type { WorkRequest } from "@/lib/request-model";
 
@@ -133,7 +134,7 @@ export function RequestTable({
                 </Link>
               </TableCell>
               <TableCell>
-                <TeamBadge team={request.team} />
+                <TeamBadge team={request.team} teams={customer.teams} />
               </TableCell>
               <TableCell>
                 <PriorityBadge priority={request.priority} />

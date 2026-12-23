@@ -22,6 +22,10 @@ stay provider-specific. The terminal chat keeps the raw SDK (`anthropic()` in
 
 ## The table
 
+The routes are configuration, in [`content/defaults.json`](../content/defaults.json); the
+table below is what they say. `routing.ts` reads the resolved routes (see Overriding) and
+nothing else.
+
 | Task        | Used by                                                            | Route             |
 | ----------- | ------------------------------------------------------------------ | ----------------- |
 | `chat`      | the web chat's answer, the voice line, the golden set's answers    | `anthropic/small` |
@@ -223,12 +227,25 @@ missed a fact (`damaged-item` 0.45, `return-window` 0.75).
 
 ## Overriding
 
-`ROUTES` holds comma-separated `task=route` pairs, such as
-`ROUTES=chat=anthropic/large,judge=anthropic/large`. Each pair replaces its task's first
-route and keeps the rest behind it. The table is checked when `routing.ts` loads, which in
-`next dev` is the first request that needs a model: a pair that names an unknown task or
-route, or a task twice, throws with the lists of both. Nothing falls back to a default, and
-an empty `ROUTES` is no override.
+A task's routes come from 3 levels, in one order, resolved once at start by `resolve` in
+[`src/lib/settings.ts`](../src/lib/settings.ts):
+
+1. **The product's defaults,** `content/defaults.json`: every task's routes, and how long a
+   cached page is kept (`pageAgeMinutes`).
+2. **The customer's overrides,** `settings` in `content/customers/<CUSTOMER>.json`. A
+   customer's value replaces the default's, field by field, and a task's routes as a whole.
+   Harbor Dental sets `"chat": ["anthropic/small", "anthropic/large"]`: it still answers on
+   Haiku, and Sonnet runs only when Haiku fails.
+3. **The environment,** `ROUTES`: comma-separated `task=route` pairs, such as
+   `ROUTES=chat=anthropic/large,judge=anthropic/large`. Each pair's route goes first among
+   its task's routes, and the rest stay behind it without a repeat.
+
+A fourth level, a user's preferences, isn't built: WorkBot has no users yet.
+
+Every level is parsed at start, so a wrong file or variable stops the app, naming the
+field or the pair: an unknown task or route in a customer's file, or a ROUTES pair that names
+an unknown task or route, or a task twice, throws with the lists of both. Nothing falls back
+to a default, and an empty `ROUTES` is no override.
 
 ## When a model fails
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { MAX_PROMPT_LENGTH } from "@/app/api/generate/types";
 import { GeneratedUI } from "@/components/generated-ui";
+import type { TeamLook } from "@/components/request-badges";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -16,7 +17,7 @@ export const EXAMPLES = [
 ];
 
 /** A prompt box, 3 examples, and the generated page drawn as it streams. */
-export function Generator() {
+export function Generator({ teams }: { teams: readonly TeamLook[] }) {
   const [prompt, setPrompt] = useState("");
   const [sent, setSent] = useState(false);
   // A new key per fresh page, so its state store starts empty.
@@ -134,7 +135,12 @@ export function Generator() {
         </p>
       )}
       {spec?.root && (
-        <GeneratedUI key={page} spec={spec} loading={isStreaming} />
+        <GeneratedUI
+          key={page}
+          spec={spec}
+          loading={isStreaming}
+          teams={teams}
+        />
       )}
     </div>
   );

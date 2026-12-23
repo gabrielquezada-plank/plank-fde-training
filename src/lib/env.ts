@@ -158,11 +158,28 @@ export const GITHUB_WEBHOOK_SECRET = readOptional("GITHUB_WEBHOOK_SECRET");
 export const INNGEST_EVENT_KEY = readOptional("INNGEST_EVENT_KEY");
 export const INNGEST_SIGNING_KEY = readOptional("INNGEST_SIGNING_KEY");
 
+function readCustomer(): string {
+  const value = readOptional("CUSTOMER") ?? "fieldstone-supply";
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)) {
+    throw new Error(
+      `CUSTOMER names a file in content/customers/, such as fieldstone-supply; got "${value}"`,
+    );
+  }
+  return value;
+}
+
 /**
- * Overrides of the routing table (src/lib/routing.ts), as comma-separated
- * task=provider/size pairs such as chat=anthropic/large. Optional: empty
- * means the table as written. A bad pair fails the first call that needs a
- * model.
+ * The customer this deployment serves: content/customers/<CUSTOMER>.json.
+ * Optional: fieldstone-supply by default. Read at start, so a build carries
+ * its customer into every page it prerenders.
+ */
+export const CUSTOMER = readCustomer();
+
+/**
+ * Overrides of the models each task tries, as comma-separated
+ * task=provider/size pairs such as chat=anthropic/large. Each pair's route
+ * goes first among its task's routes (src/lib/settings.ts). Optional: empty
+ * means no override. A bad pair stops the app at start.
  */
 export const ROUTES = readOptional("ROUTES");
 

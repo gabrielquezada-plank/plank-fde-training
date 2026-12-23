@@ -11,6 +11,7 @@ import {
 } from "@/components/request-badges";
 import { track } from "@/lib/analytics";
 import { listDocuments } from "@/lib/documents";
+import { customer } from "@/lib/customer";
 import { listRecordings } from "@/lib/recordings";
 import { latestReport } from "@/lib/reports";
 import { getRequest } from "@/lib/requests";
@@ -42,7 +43,7 @@ export async function RequestDetail({ id }: { id: string }) {
     <article>
       <h1 className="text-3xl font-bold tracking-tight">{request.title}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <TeamBadge team={request.team} />
+        <TeamBadge team={request.team} teams={customer.teams} />
         <PriorityBadge priority={request.priority} />
         <StatusBadge status={request.status} />
       </div>

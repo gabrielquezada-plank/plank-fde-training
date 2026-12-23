@@ -357,3 +357,26 @@ paths, cleaned by rules before the model, and cache what isn't copied with its a
   without `GITHUB_WEBHOOK_SECRET`). Empty `content/rules.json`'s `rules` to stop the rules.
   Call `readPage` directly in `read_url` (`src/lib/tools.ts`) to stop caching pages.
 - **Date:** 2026-12-23. [`docs/data-layer.md`](../../docs/data-layer.md)
+
+## D22
+
+**Configuration comes in levels, resolved in one place, and a tenant is a build.**
+
+- **Context:** a second customer needed a code change wherever the first one's teams were
+  imported, including the browser's bundle, and the routes lived in a table in code.
+- **Decision:**
+  - The product's defaults are `content/defaults.json` (the routes, a cached page's age). A
+    customer's file, `content/customers/<id>.json`, overrides them in `settings`, and
+    `ROUTES` goes last. `resolve` in `src/lib/settings.ts` holds that order; every level is
+    parsed at start.
+  - `CUSTOMER` names the customer's file. The server reads it; a Client Component gets the
+    assistant's name or the teams as props, and the API checks a team the browser sent.
+  - The product's rules name no team; a customer's go beside its file.
+- **Why:** what varies between deployments is configuration (principle 6). Harbor Dental, a
+  second made-up customer, starts from 2 files and no code.
+- **Cost:** a page prerendered at build carries the build's customer, so serving a second
+  customer means a second build with its own `CUSTOMER`. User preferences, a fourth level,
+  aren't built: WorkBot has no users yet.
+- **To reverse:** inline the defaults into `src/lib/routing.ts` and import one customer file
+  statically, as before.
+- **Date:** 2026-12-23. [`docs/routing.md`](../../docs/routing.md)

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import file from "../../content/customer.json";
+import file from "../../content/customers/fieldstone-supply.json";
 import { Customer, customer, teamList } from "@/lib/customer";
 import { SYSTEM_PROMPT, systemPromptFor } from "@/lib/system-prompt";
 
@@ -11,7 +11,7 @@ const issues = (input: unknown) => {
 };
 
 describe("the customer configuration", () => {
-  it("parses content/customer.json", () => {
+  it("parses content/customers/fieldstone-supply.json", () => {
     expect(customer.teams.map((t) => t.id)).toEqual([
       "operations",
       "support",
@@ -70,5 +70,25 @@ describe("systemPromptFor", () => {
     expect(prompt).toContain("to the right team: Billing or Facilities.");
     expect(prompt).toContain("Send incidents to Facilities,");
     expect(prompt).not.toMatch(/WorkBot|Operations|Finance/);
+  });
+});
+
+describe("loadCustomer", () => {
+  it("names the file and the field when a route is wrong", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const dir = mkdtempSync(path.join(tmpdir(), "customers-"));
+    writeFileSync(
+      path.join(dir, "bad.json"),
+      JSON.stringify({
+        ...file,
+        settings: { routes: { chat: ["anthropic/xl"] } },
+      }),
+    );
+    const { loadCustomer } = await import("@/lib/customer");
+    expect(() => loadCustomer("bad", dir)).toThrow(
+      /content\/customers\/bad\.json is invalid:[\s\S]*"anthropic\/xl" is no route[\s\S]*settings\.routes\.chat/,
+    );
   });
 });

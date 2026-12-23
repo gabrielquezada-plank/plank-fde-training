@@ -10,13 +10,22 @@ import {
   useStateStore,
   type Spec,
 } from "@json-render/react";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   isRequestValue,
   RequestValueBadge,
   requestValueColor,
+  type TeamLook,
 } from "@/components/request-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +53,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { catalog } from "@/lib/catalog";
+import { catalogFor } from "@/lib/catalog";
 import { submitRequest } from "@/lib/submit-request";
 import { cn } from "cn";
 
@@ -86,15 +95,35 @@ const CHART_COLORS = [
  * A point's color: its badge's color for a priority, team or status, so the
  * chart matches the request pages, otherwise the next color in the palette.
  */
-const colorOf = (label: string, i: number) =>
-  requestValueColor(label) ?? CHART_COLORS[i % CHART_COLORS.length];
+function useColorOf() {
+  const teams = useContext(Teams);
+  return (label: string, i: number) =>
+    requestValueColor(label, teams) ?? CHART_COLORS[i % CHART_COLORS.length];
+}
+
+/**
+ * The customer's teams, from the server through GeneratedUI's props, so a
+ * team's name gets its badge: the browser can't read the customer's file.
+ */
+const Teams = createContext<readonly TeamLook[]>([]);
+
+/** A text that names a priority, team or status as its badge, else fallback. */
+function ValueBadge({ text, fallback }: { text: string; fallback: ReactNode }) {
+  const teams = useContext(Teams);
+  return isRequestValue(text, teams) ? (
+    <RequestValueBadge text={text} teams={teams} />
+  ) : (
+    fallback
+  );
+}
 
 /** A chart label: the shared badge for a known value, otherwise text. */
 function PointLabel({ label }: { label: string }) {
-  return isRequestValue(label) ? (
-    <RequestValueBadge text={label} />
-  ) : (
-    <span className="truncate text-muted-foreground">{label}</span>
+  return (
+    <ValueBadge
+      text={label}
+      fallback={<span className="truncate text-muted-foreground">{label}</span>}
+    />
   );
 }
 
@@ -127,6 +156,7 @@ function BarChart({
   data?: Point[];
   unit?: string | null;
 }) {
+  const colorOf = useColorOf();
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <div className="grid gap-3.5" role="list">
@@ -196,6 +226,7 @@ function LineChart({
 }
 
 function PieChart({ data = [] }: { data?: Point[] }) {
+  const colorOf = useColorOf();
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const circumference = 2 * Math.PI * 15.915;
   let offset = 0;
@@ -250,7 +281,7 @@ function PieChart({ data = [] }: { data?: Point[] }) {
   );
 }
 
-export const { registry } = defineRegistry(catalog, {
+export const { registry } = defineRegistry(catalogFor(), {
   components: {
     Page: ({ props, children }) => (
       <section className="grid gap-6">
@@ -345,14 +376,16 @@ export const { registry } = defineRegistry(catalog, {
 
     // A priority, team or status gets WorkBot's own badge, so it looks the
     // same as on every other page; any other text takes the model's tone.
-    Badge: ({ props }) =>
-      isRequestValue(props.text) ? (
-        <RequestValueBadge text={props.text} />
-      ) : (
-        <Badge variant="outline" className={toneClass(props.tone)}>
-          {props.text}
-        </Badge>
-      ),
+    Badge: ({ props }) => (
+      <ValueBadge
+        text={props.text}
+        fallback={
+          <Badge variant="outline" className={toneClass(props.tone)}>
+            {props.text}
+          </Badge>
+        }
+      />
+    ),
     Alert: ({ props }) => (
       <Alert className={toneClass(props.tone)}>
         <AlertTitle>{props.title}</AlertTitle>
@@ -399,8 +432,8 @@ export const { registry } = defineRegistry(catalog, {
                       const cell = row?.[c.key] ?? "";
                       return (
                         <TableCell key={c.key} className="px-3">
-                          {typeof cell === "string" && isRequestValue(cell) ? (
-                            <RequestValueBadge text={cell} />
+                          {typeof cell === "string" ? (
+                            <ValueBadge text={cell} fallback={cell} />
                           ) : (
                             cell
                           )}
@@ -604,9 +637,12 @@ const stateUpdates = (state: Record<string, unknown> | undefined) =>
 export function GeneratedUI({
   spec,
   loading = false,
+  teams,
 }: {
   spec: Spec | null;
   loading?: boolean;
+  /** The customer's teams, so their names show as badges. */
+  teams: readonly TeamLook[];
 }) {
   const [store] = useState(() =>
     createStateStore(structuredClone(spec?.state ?? {})),
@@ -617,10 +653,12 @@ export function GeneratedUI({
   }, [spec, store]);
 
   return (
-    <JSONUIProvider registry={registry} store={store}>
-      <Actions>
-        <Renderer spec={spec} registry={registry} loading={loading} />
-      </Actions>
-    </JSONUIProvider>
+    <Teams.Provider value={teams}>
+      <JSONUIProvider registry={registry} store={store}>
+        <Actions>
+          <Renderer spec={spec} registry={registry} loading={loading} />
+        </Actions>
+      </JSONUIProvider>
+    </Teams.Provider>
   );
 }

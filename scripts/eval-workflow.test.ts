@@ -68,6 +68,8 @@ describe("Eval workflow", () => {
       "src/lib/tools/**",
       "src/lib/knowledge*.ts",
       "src/lib/routing.ts",
+      "src/lib/settings.ts",
+      "src/lib/customer.ts",
       "src/lib/providers.ts",
       "src/lib/eval*.ts",
       "src/lib/scoreboard.ts",
@@ -75,6 +77,8 @@ describe("Eval workflow", () => {
       "src/lib/intake.ts",
       "cli/eval.ts",
       "content/knowledge/**",
+      "content/customers/**",
+      "content/defaults.json",
       "content/eval/**",
     ]) {
       expect(entries).toContain(path);

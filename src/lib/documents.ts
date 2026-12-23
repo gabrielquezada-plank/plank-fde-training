@@ -20,10 +20,9 @@ import type { Usage } from "@/lib/providers";
 import {
   MAX_DETAILS_LENGTH,
   MAX_TITLE_LENGTH,
-  RequestInput,
   type WorkRequest,
 } from "@/lib/request-model";
-import { createRequest, deleteRequest } from "@/lib/requests";
+import { createRequest, deleteRequest, RequestInput } from "@/lib/requests";
 import type { WebOptions } from "@/lib/tools/web";
 
 /**

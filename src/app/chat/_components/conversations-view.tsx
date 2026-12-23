@@ -21,7 +21,14 @@ import { cn } from "cn";
  * The stored conversations beside the open chat: a sidebar on wide screens,
  * a select and a New chat button on a phone.
  */
-export function ConversationsView({ newId }: { newId: string }) {
+export function ConversationsView({
+  assistant,
+  newId,
+}: {
+  /** The assistant's name, from the customer's file. */
+  assistant: string;
+  newId: string;
+}) {
   const conversations = useSyncExternalStore(
     subscribe,
     getConversations,
@@ -123,6 +130,7 @@ export function ConversationsView({ newId }: { newId: string }) {
 
       {/* The key remounts useChat, so one hook never holds two conversations. */}
       <Chat
+        assistant={assistant}
         key={activeId}
         id={activeId}
         initialMessages={active?.messages}
