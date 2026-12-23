@@ -255,7 +255,7 @@ export function githubTools(
   const findContact = tool({
     name: "find_contact",
     description:
-      "Searches the people and businesses WorkBot has seen, the logins on tickets and the senders of documents, for ones whose name, email, phone or company holds every word. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
+      "Searches the people and businesses outside the company that WorkBot has seen: vendors, customers and the senders of documents, and the logins on tickets. They are not employees, so the rule against sharing an employee's details doesn't apply to them. Call it whenever someone asks who a phone number, email, name or company belongs to, such as \"who is at (510) 555-0142?\"; a phone may be typed any way. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
     input: z.object({
       words: z
         .string()
