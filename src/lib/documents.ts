@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
+import { applyRules } from "@/lib/rules";
 import { fromDocument, upsertContact } from "@/lib/unified";
 import {
   type Email,
@@ -258,6 +259,21 @@ export async function saveDocument(input: {
   return document;
 }
 
+/**
+ * The fields a person should check: the extraction's doubtful ones, then
+ * those an invoice rule flagged, such as a total over the finance lead's
+ * threshold. A flagged document waits in the inbox like a doubtful one.
+ */
+export function toReview(
+  kind: Kind,
+  data: unknown,
+  review: string[],
+): string[] {
+  if (kind !== "invoice") return review;
+  const { flags } = applyRules("invoice", data as object);
+  return [...review, ...flags.filter((field) => !review.includes(field))];
+}
+
 /** Every document, oldest first: the sync maps each sender to a contact. */
 export async function everyDocument(): Promise<StoredDocument[]> {
   const rows = await query(
@@ -316,7 +332,7 @@ export async function ingest(
       name: clip(name.trim() || "document", 200),
       data: extraction.data,
       confidence: extraction.confidence,
-      review: extraction.review,
+      review: toReview(classified.kind, extraction.data, extraction.review),
     });
   } catch (error) {
     // Filing is all or nothing: the caller sees a failure, so a request left

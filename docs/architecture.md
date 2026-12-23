@@ -19,7 +19,7 @@ flowchart LR
     Routes["Route handlers and<br>Server Actions"]
     Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
-    Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/customer.json,<br>content/knowledge, content/eval"]
+    Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/customer.json,<br>content/rules.json, content/knowledge, content/eval"]
   end
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]

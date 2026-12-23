@@ -68,7 +68,7 @@ describe("pullTickets", () => {
       link: "https://github.com/fieldstone/tickets/issues/1",
       raw: expect.objectContaining({ number: 1 }),
       applied: [
-        { rule: "team-from-label", field: "team", from: null, to: "support" },
+        { rule: "label-support", field: "team", from: null, to: "support" },
       ],
       updatedAt: "2026-12-20T10:00:00.000Z",
     });
@@ -197,6 +197,11 @@ describe("findTickets", () => {
       `${REPO}#2`,
     ]);
     expect(await findTickets("forklift")).toEqual([]);
+    for (const typed of ["#2", "2", "ticket 2", "Ticket #2"])
+      expect((await findTickets(typed)).map((t) => t.key)).toEqual([
+        `${REPO}#2`,
+      ]);
+    expect(await findTickets("#12")).toEqual([]);
     expect(await findTickets("  ")).toEqual([]);
   });
 });

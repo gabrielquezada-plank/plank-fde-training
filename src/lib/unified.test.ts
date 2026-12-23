@@ -237,9 +237,50 @@ describe("upsertContact", () => {
     expect(rows[0]).toMatchObject({
       name: "Tamarack Fleet Services LLC",
       email: "billing@tamarackfleet.example",
-      phone: "(510) 555-0142",
+      phone: "+15105550142",
+      // The first sighting's company, derived from the domain, stays: the
+      // upsert keeps what the row already has.
+      company: "Tamarackfleet",
       raw: { from: "billing@tamarackfleet.example" },
+      applied: [
+        {
+          rule: "company-from-email",
+          field: "company",
+          from: null,
+          to: "Tamarackfleet",
+        },
+        // The phone came with the second sighting, so its rule joins.
+        {
+          rule: "phone-e164",
+          field: "phone",
+          from: "(510) 555-0142",
+          to: "+15105550142",
+        },
+      ],
     });
+  });
+
+  it("finds a contact by a phone typed differently from its document", async () => {
+    await upsertContact(
+      fromDocument({
+        id: "a1b2c3d4-0000-4000-8000-000000000003",
+        type: "invoice",
+        data: {
+          vendor: {
+            name: "Tamarack Fleet Services LLC",
+            address: null,
+            email: null,
+            phone: "(510) 555-0142",
+          },
+        },
+      })!,
+    );
+
+    for (const typed of ["510.555.0142", "510 555 0142", "+1 510-555-0142"])
+      expect((await findContacts(typed)).map((c) => c.phone)).toEqual([
+        "+15105550142",
+      ]);
+    expect(await findContacts("510 555 9999")).toEqual([]);
   });
 
   it("never merges a login with a sender of the same key", async () => {
@@ -262,7 +303,7 @@ describe("upsertTicket", () => {
       team: "operations",
       applied: [
         {
-          rule: "team-from-label",
+          rule: "label-operations",
           field: "team",
           from: null,
           to: "operations",

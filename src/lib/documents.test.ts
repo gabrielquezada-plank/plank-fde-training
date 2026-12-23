@@ -10,6 +10,7 @@ import {
   ingest,
   listDocuments,
   saveDocument,
+  toReview,
   toRequest,
 } from "@/lib/documents";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
@@ -292,6 +293,17 @@ describe("the documents table", () => {
     await deleteRequest(request.id);
     expect(await listDocuments(request.id)).toEqual([]);
     expect(await listDocuments("not-a-uuid")).toEqual([]);
+  });
+});
+
+describe("toReview", () => {
+  it("adds an invoice's flagged total to the fields to check, once", () => {
+    const over = { ...INVOICE, currency: "USD", total: 7200 };
+
+    expect(toReview("invoice", over, ["terms"])).toEqual(["terms", "total"]);
+    expect(toReview("invoice", over, ["total"])).toEqual(["total"]);
+    expect(toReview("invoice", { ...over, total: 1200 }, [])).toEqual([]);
+    expect(toReview("email", { total: 9000 }, [])).toEqual([]);
   });
 });
 

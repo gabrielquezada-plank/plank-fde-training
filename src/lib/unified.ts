@@ -1,15 +1,15 @@
 import { z } from "zod";
 
-import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
 import type { Email, Invoice, Kind, Letter } from "@/lib/document-model";
 import type { WorkRequest } from "@/lib/request-model";
+import { applyRules } from "@/lib/rules";
 
 /**
  * One shape per concept, whatever system a record comes from. Each source has
  * a mapping here, and the provider's record stays whole in raw; a field only
  * one provider has stays in raw until a second one needs it. The upserts run
- * the rules and keep what they changed in applied.
+ * the rules of content/rules.json and keep what they changed in applied.
  */
 
 /** A ticket, from GitHub or a WorkBot request. Its id is source#key. */
@@ -42,14 +42,6 @@ export type Contact = {
   phone: string | null;
   company: string | null;
   raw: unknown;
-};
-
-/** What one rule changed on a record, kept on the row. */
-type Change = {
-  rule: string;
-  field: string;
-  from: unknown;
-  to: unknown;
 };
 
 /** A name, or an object that carries it: GitHub sends both. */
@@ -220,28 +212,12 @@ export function fromDocument(document: {
 }
 
 /**
- * The rules a ticket runs through before it's stored: one today, a team from
- * a label that names a configured team, for a ticket with none.
- */
-function ticketRules(ticket: Ticket): { ticket: Ticket; applied: Change[] } {
-  if (ticket.team !== null) return { ticket, applied: [] };
-  const teams = new Set(customer.teams.map((t) => t.id));
-  const team = ticket.labels.find((label) => teams.has(label.toLowerCase()));
-  if (!team) return { ticket, applied: [] };
-  const to = team.toLowerCase();
-  return {
-    ticket: { ...ticket, team: to },
-    applied: [{ rule: "team-from-label", field: "team", from: null, to }],
-  };
-}
-
-/**
  * Stores a ticket after its rules. A version older than the stored row's is
  * dropped, so an old delivery loses to a newer pull; the same version again
  * writes the same row. Returns whether the row was written.
  */
 export async function upsertTicket(input: Ticket): Promise<boolean> {
-  const { ticket, applied } = ticketRules(input);
+  const { record: ticket, changes: applied } = applyRules("ticket", input);
   const rows = await query(
     `insert into tickets (id, source, key, title, body, state, assignee,
        labels, team, link, raw, applied, updated_at)
@@ -274,18 +250,26 @@ export async function upsertTicket(input: Ticket): Promise<boolean> {
 }
 
 /**
- * Stores a contact. A contact seen again fills the fields its row lacks from
- * the new sighting and keeps the rest, the first record in raw included.
+ * Stores a contact after its rules. A contact seen again fills the fields
+ * its row lacks from the new sighting and keeps the rest, the first record
+ * in raw included, so a company derived from a domain stays even when a
+ * later record names it. The audit keeps the entries that set the stored
+ * values: the new sighting's join only for the fields it fills.
  */
-export async function upsertContact(contact: Contact): Promise<void> {
+export async function upsertContact(input: Contact): Promise<void> {
+  const { record: contact, changes } = applyRules("contact", input);
   await query(
-    `insert into contacts (id, source, key, name, email, phone, company, raw)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb)
+    `insert into contacts (id, source, key, name, email, phone, company, raw,
+       applied)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9::text::jsonb)
      on conflict (id) do update set
        name = coalesce(contacts.name, excluded.name),
        email = coalesce(contacts.email, excluded.email),
        phone = coalesce(contacts.phone, excluded.phone),
        company = coalesce(contacts.company, excluded.company),
+       applied = contacts.applied || coalesce((
+         select jsonb_agg(change) from jsonb_array_elements(excluded.applied) change
+         where to_jsonb(contacts) ->> (change ->> 'field') is null), '[]'),
        updated_at = now()`,
     [
       contact.id,
@@ -296,6 +280,7 @@ export async function upsertContact(contact: Contact): Promise<void> {
       contact.phone,
       contact.company,
       JSON.stringify(contact.raw),
+      JSON.stringify(changes),
     ],
   );
 }

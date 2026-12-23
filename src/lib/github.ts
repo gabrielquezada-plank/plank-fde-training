@@ -5,6 +5,7 @@ import { connectMcp, remote, withMcp, type McpConnection } from "@/lib/mcp";
 import {
   findContacts,
   findTickets,
+  type StoredTicket,
   issuePages,
   once,
   type Once,
@@ -105,23 +106,31 @@ export function githubTools(
   if (!repository) throw new Error("GITHUB_REPO is not set.");
   const [owner, repo] = repository.split("/");
 
+  /** A ticket's team, and the rule that set it when one did. */
+  const team = (t: StoredTicket) => {
+    if (!t.team) return "";
+    const rule = t.applied.find((change) => change.field === "team")?.rule;
+    return ` (team ${t.team}${rule ? `, set by rule ${rule}` : ""})`;
+  };
+
   const findTicket = tool({
     name: "find_ticket",
     description:
-      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number (or \"request\" for a WorkBot request), state, title, team when known, and link, or says nothing matched.",
+      'Searches the customer\'s tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word, or for one by its number ("#3"). Call it before filing, to see whether the problem already has a ticket. Returns each match\'s number (or "request" for a WorkBot request), state, title, team when known (with the rule that set it), and link, or says nothing matched.',
     input: z.object({
       words: z
         .string()
         .min(1)
-        .describe("A few words from the problem, such as 'warehouse lighting'"),
+        .describe(
+          "A few words from the problem, such as 'warehouse lighting', or a ticket's number, such as '#3'",
+        ),
     }),
     run: async ({ words }) => {
       const found = await findTickets(words);
       if (found.length === 0) return `No ticket matches "${words}".`;
       return found
         .map(
-          (t) =>
-            `${ticketRef(t)} [${t.state}] ${t.title}${t.team ? ` (team ${t.team})` : ""}: ${t.link}`,
+          (t) => `${ticketRef(t)} [${t.state}] ${t.title}${team(t)}: ${t.link}`,
         )
         .join("\n");
     },
@@ -246,12 +255,14 @@ export function githubTools(
   const findContact = tool({
     name: "find_contact",
     description:
-      "Searches the people and businesses WorkBot has seen, the logins on tickets and the senders of documents, for ones whose name, email, phone or company holds every word. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
+      "Searches the people and businesses outside the company that WorkBot has seen: vendors, customers and the senders of documents, and the logins on tickets. They are not employees, so the rule against sharing an employee's details doesn't apply to them. Call it whenever someone asks who a phone number, email, name or company belongs to, such as \"who is at (510) 555-0142?\"; a phone may be typed any way. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
     input: z.object({
       words: z
         .string()
         .min(1)
-        .describe("A name, an email, a phone number or a company"),
+        .describe(
+          "A name, an email, a company, or a phone number typed any way, such as (510) 555-0142",
+        ),
     }),
     run: async ({ words }) => {
       const found = await findContacts(words);

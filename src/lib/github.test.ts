@@ -52,7 +52,7 @@ describe("find_ticket", () => {
     await withMcp(github.connect, (mcp) => pullTickets(mcp, REPO));
 
     expect(await find.run({ words: "warehouse lights" })).toBe(
-      "#1 [open] Warehouse lights out: https://github.com/fieldstone/tickets/issues/1",
+      "#1 [open] Warehouse lights out (team operations, set by rule route-operations): https://github.com/fieldstone/tickets/issues/1",
     );
     expect(await find.run({ words: "forklift" })).toBe(
       'No ticket matches "forklift".',

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { query } from "@/lib/db";
 import { lagSince, logSync } from "@/lib/freshness";
+import { e164 } from "@/lib/rules";
 import { McpToolError, type McpConnection } from "@/lib/mcp";
 import {
   fromIssue,
@@ -10,7 +11,6 @@ import {
   issueLogins,
   upsertContact,
   upsertTicket,
-  type Contact,
 } from "@/lib/unified";
 
 /**
@@ -181,6 +181,16 @@ async function versions(repository: string): Promise<Map<string, string>> {
   );
 }
 
+/** What the rules changed on a stored record. */
+const Applied = z.array(
+  z.object({
+    rule: z.string(),
+    field: z.string(),
+    from: z.unknown(),
+    to: z.unknown(),
+  }),
+);
+
 const TicketRow = z
   .object({
     id: z.string(),
@@ -195,14 +205,7 @@ const TicketRow = z
     team: z.string().nullable(),
     link: z.string(),
     raw: z.unknown(),
-    applied: z.array(
-      z.object({
-        rule: z.string(),
-        field: z.string(),
-        from: z.unknown(),
-        to: z.unknown(),
-      }),
-    ),
+    applied: Applied,
     updated_at: Timestamp,
   })
   .transform(({ updated_at, ...row }) => ({ ...row, updatedAt: updated_at }));
@@ -240,9 +243,19 @@ function everyWord(
 
 /**
  * The tickets whose title or body holds every word, the latest change first.
- * No words, no tickets.
+ * No words, no tickets. A question that is a ticket's number, such as "#3"
+ * or "ticket 3", finds the issue of that number instead.
  */
 export async function findTickets(words: string): Promise<StoredTicket[]> {
+  const number = words.trim().match(/^(?:ticket\s*)?#?(\d+)$/i)?.[1];
+  if (number) {
+    const rows = await query(
+      `select * from tickets where source = $1 and key like '%' || $2::text
+       order by updated_at desc, id`,
+      [SOURCE, `#${Number(number)}`],
+    );
+    return z.array(TicketRow).parse(rows);
+  }
   const match = everyWord(words, ["title", "body"]);
   if (!match) return [];
   const rows = await query(
@@ -262,14 +275,34 @@ const ContactRow = z.object({
   phone: z.string().nullable(),
   company: z.string().nullable(),
   raw: z.unknown(),
+  applied: Applied,
 });
+/** A stored contact: the one shape, plus what the rules changed. */
+export type StoredContact = z.output<typeof ContactRow>;
+
+/** Every contact, the latest seen first. */
+export async function listContacts(): Promise<StoredContact[]> {
+  await io();
+  const rows = await query(
+    `select * from contacts order by updated_at desc, id`,
+  );
+  return z.array(ContactRow).parse(rows);
+}
 
 /**
  * The contacts whose name, email, phone or company holds every word, the
- * latest seen first. No words, no contacts.
+ * latest seen first. No words, no contacts. A question that is a phone
+ * number, typed with spaces, dots or brackets, is matched in E.164, the form
+ * the rules store phones in.
  */
-export async function findContacts(words: string): Promise<Contact[]> {
-  const match = everyWord(words, ["name", "email", "phone", "company"]);
+export async function findContacts(words: string): Promise<StoredContact[]> {
+  const phone = /^[\d\s()+.-]+$/.test(words.trim()) ? e164(words) : null;
+  const match = everyWord(phone ?? words, [
+    "name",
+    "email",
+    "phone",
+    "company",
+  ]);
   if (!match) return [];
   const rows = await query(
     `select * from contacts where ${match.where}

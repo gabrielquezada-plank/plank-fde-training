@@ -137,6 +137,16 @@ Ticketing, end to end, on the route chosen above:
   Ids are `source#key`, such as `github#owner/repo#164`; a contact from a document is keyed by
   its email, lower-cased, so a sender seen twice is one row, and the upsert fills only what the
   row lacked. A ticket's version older than the row's is dropped.
+- **Rules before the model** (`content/rules.json`, run by `applyRules` in `src/lib/rules.ts`):
+  an ordered table of conditions (`matches` a pattern, `missing`, `over` a number) and actions
+  (`set`, `normalizePhone`, `companyFromEmail`, `flag`), each rule seeing the record as the
+  ones before it left it. Its 9 rules normalize a phone to E.164, derive a company from an
+  email's domain, route a ticket without a team to finance, support or operations by a label
+  naming the team and then by its **title's** words (not its body's), and flag a USD invoice over $5,000 for a person. Every
+  change leaves `{rule, field, from, to}` in the row's `applied`, and a rule that changes
+  nothing writes nothing. The file is checked at load: a duplicate id or a team that isn't in
+  `content/customer.json` stops the app. The routing keywords restate the customer's filing
+  rules in a second form; one configuration both read is Day 29's work.
 - **4 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
   whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. The web chat answers customers and
   doesn't get them.
