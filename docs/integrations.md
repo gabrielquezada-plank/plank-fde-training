@@ -147,6 +147,22 @@ Ticketing, end to end, on the route chosen above:
   nothing writes nothing. The file is checked at load: a duplicate id or a team that isn't in
   `content/customer.json` stops the app. The routing keywords restate the customer's filing
   rules in a second form; one configuration both read is Day 29's work.
+- **A cache with a stated age** (`cached` in `src/lib/cache.ts`) for reads of sources WorkBot
+  doesn't copy. `read_url` keeps a page for an hour and starts its answer `As of 14:02 UTC:`,
+  so the model and the person reading know how old the page is. An entry is keyed by the
+  current trace's tenant and the key, so one tenant never gets another's value; the terminal
+  runs every turn as `terminal`. A read is a `hit`, `stale` (served at once, replaced behind
+  the read through Next's `after()` in a route) or `miss`, and every read lands in
+  `cache_reads` with the age it served; the fourth card on `/admin/tickets` shows the hit
+  rate and the median age. Two stale reads at once may both refetch, which is accepted.
+- **Freshness is set per source today, and belongs to the field.** A page lasts an hour; the
+  ticket copy is up to 15 minutes behind by pull and seconds behind by webhook. A CRM would
+  want ages per field (an email rarely changes, a deal's stage hourly): the same `cache`
+  table keyed by field, which isn't built. Pick the age from what a wrong cached answer
+  costs, measured by the card's hit rate and age. The copy is **invalidated by
+  replacement**: a webhook or a pull replaces a ticket's row, so it follows the system's own
+  events, and a ticket WorkBot files reaches the copy the same way rather than by a
+  write-through.
 - **4 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
   whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. The web chat answers customers and
   doesn't get them.

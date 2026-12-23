@@ -261,4 +261,21 @@ export const SCHEMA: readonly string[] = [
     at timestamptz not null default now()
   )`,
   `create index if not exists sync_log_at_idx on sync_log (at desc)`,
+  // Reads of sources WorkBot doesn't copy, such as web pages, one row per
+  // tenant and key, so one tenant never gets another's value.
+  `create table if not exists cache (
+    tenant text not null,
+    key text not null,
+    value text not null,
+    fetched_at timestamptz not null,
+    primary key (tenant, key)
+  )`,
+  // Every read and how it went, with the age of what it served in seconds.
+  `create table if not exists cache_reads (
+    id bigint generated always as identity primary key,
+    outcome text not null check (outcome in ('hit', 'stale', 'miss')),
+    age_seconds integer not null,
+    at timestamptz not null default now()
+  )`,
+  `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
 ];
