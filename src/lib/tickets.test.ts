@@ -64,12 +64,11 @@ describe("pullTickets", () => {
       state: "open",
       assignee: "dana",
       labels: ["support"],
-      team: "support",
+      // No rule routes "Ticket 1": labels don't set a team, a title's words do.
+      team: null,
       link: "https://github.com/fieldstone/tickets/issues/1",
       raw: expect.objectContaining({ number: 1 }),
-      applied: [
-        { rule: "team-from-label", field: "team", from: null, to: "support" },
-      ],
+      applied: [],
       updatedAt: "2026-12-20T10:00:00.000Z",
     });
   });

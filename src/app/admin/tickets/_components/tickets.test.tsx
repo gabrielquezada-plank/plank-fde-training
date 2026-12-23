@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { Tickets } from "@/app/admin/tickets/_components/tickets";
 import { query } from "@/lib/db";
+import { fromIssue, upsertTicket } from "@/lib/unified";
 
 beforeEach(async () => {
   await query("delete from tickets");
@@ -40,5 +41,24 @@ describe("Tickets", () => {
     expect(html).toContain(">dana<");
     expect(html).toContain(">finance<");
     expect(html).toContain(">22 Dec 2026, 16:39<");
+  });
+
+  it("shows a ticket's team and the rule that set it", async () => {
+    await upsertTicket(
+      fromIssue(
+        {
+          number: 4,
+          title: "Warehouse aisle 4 lights out",
+          state: "OPEN",
+          updated_at: "2026-12-22T16:39:00Z",
+        },
+        "acme/t",
+      ),
+    );
+
+    const html = renderToStaticMarkup(await Tickets());
+
+    expect(html).toContain(">operations<");
+    expect(html).toContain(">route-operations<");
   });
 });

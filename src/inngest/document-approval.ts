@@ -8,6 +8,7 @@ import {
   listDocuments,
   saveDocument,
   toRequest,
+  toReview,
 } from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
 import { extract, type Source } from "@/lib/extract";
@@ -128,10 +129,12 @@ export const documentApproval = inngest.createFunction(
       const source = await sourceOf(id);
       // Traced inside the step: a step may run on a later request than the
       // one that started the run.
-      const { data, confidence, review } = await withTrace(
+      const extracted = await withTrace(
         { tenant: "workflow", name: "extract" },
         () => extract(source, schemas[kind], modelFor("extract")),
       );
+      const { data, confidence } = extracted;
+      const review = toReview(kind, data, extracted.review);
       await updateItem(id, {
         status: "extracted",
         kind,

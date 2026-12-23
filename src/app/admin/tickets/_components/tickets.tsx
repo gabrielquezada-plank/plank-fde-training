@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { lastSync, listTickets } from "@/lib/tickets";
+import { lastSync, listTickets, type StoredTicket } from "@/lib/tickets";
 import { ticketRef } from "@/lib/unified";
 
 /** A day and time in UTC, such as 22 Dec 2026, 16:39. */
@@ -22,6 +22,26 @@ const when = (iso: string) =>
   }).format(new Date(iso));
 
 const head = "px-3";
+
+/** A ticket's team, and the rule that set it when one did. */
+function Applied({
+  team,
+  applied,
+}: {
+  team: string | null;
+  applied: StoredTicket["applied"];
+}) {
+  if (!team) return <>—</>;
+  const rule = applied.find((change) => change.field === "team")?.rule;
+  return (
+    <span>
+      {team}
+      {rule && (
+        <span className="block text-xs text-muted-foreground">{rule}</span>
+      )}
+    </span>
+  );
+}
 
 /** The local copy of the tickets, and when it was last pulled. */
 export async function Tickets() {
@@ -45,6 +65,7 @@ export async function Tickets() {
               <TableHead className={head}>State</TableHead>
               <TableHead className={head}>Assignee</TableHead>
               <TableHead className={head}>Labels</TableHead>
+              <TableHead className={head}>Team (rule)</TableHead>
               <TableHead className={head}>Changed (UTC)</TableHead>
             </TableRow>
           </TableHeader>
@@ -75,6 +96,9 @@ export async function Tickets() {
                       </Badge>
                     ))}
                   </div>
+                </TableCell>
+                <TableCell className={head}>
+                  <Applied team={ticket.team} applied={ticket.applied} />
                 </TableCell>
                 <TableCell className={head}>{when(ticket.updatedAt)}</TableCell>
               </TableRow>

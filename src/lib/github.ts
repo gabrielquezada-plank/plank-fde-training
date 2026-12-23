@@ -251,7 +251,9 @@ export function githubTools(
       words: z
         .string()
         .min(1)
-        .describe("A name, an email, a phone number or a company"),
+        .describe(
+          "A name, an email, a company, or a phone number typed any way, such as (510) 555-0142",
+        ),
     }),
     run: async ({ words }) => {
       const found = await findContacts(words);

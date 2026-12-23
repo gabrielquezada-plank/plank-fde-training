@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Contacts } from "@/app/admin/tickets/_components/contacts";
 import { Freshness } from "@/app/admin/tickets/_components/freshness";
 import {
   ReconcileButton,
@@ -50,6 +51,22 @@ export default function AdminTicketsPage() {
           }
         >
           <Tickets />
+        </Suspense>
+      </div>
+      <h2 className="mt-10 text-xl font-semibold tracking-tight">Contacts</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        The people and businesses on tickets and documents, after the rules in
+        content/rules.json: each row lists what a rule changed.
+      </p>
+      <div className="mt-4">
+        <Suspense
+          fallback={
+            <p className="text-sm text-muted-foreground">
+              Loading the contacts…
+            </p>
+          }
+        >
+          <Contacts />
         </Suspense>
       </div>
     </>
