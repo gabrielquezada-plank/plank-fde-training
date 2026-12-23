@@ -291,3 +291,11 @@ marked as measured on WorkBot, taken from the platform's own pages, or unknown, 
 the next system can pick its way in from evidence. The rule it settles: use the
 vendor's own connection when there is one, and a platform when each person must
 sign in for themselves, or when keeping a copy in sync is more work than it's worth.
+
+**One shape for every source (one form for every visitor).** A ticket now looks the
+same to WorkBot whether it came from GitHub or from WorkBot's own requests, and a
+person looks the same whether they showed up on a ticket or sent a document. The
+original record is kept beside the tidy version. A sender who writes twice is one
+contact, and the second sighting only fills in what was missing. The assistant can
+now look people up by name, email, phone or company, and a ticket labelled with a
+team's name is given that team.

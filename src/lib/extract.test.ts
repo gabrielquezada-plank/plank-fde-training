@@ -41,7 +41,12 @@ function scripted(...replies: string[]) {
 }
 
 const INVOICE = {
-  vendor: { name: "Acme Supplies Co.", address: null },
+  vendor: {
+    name: "Acme Supplies Co.",
+    address: null,
+    email: null,
+    phone: null,
+  },
   number: "INV-4471",
   issued: "2026-10-01",
   due: "2026-10-31",

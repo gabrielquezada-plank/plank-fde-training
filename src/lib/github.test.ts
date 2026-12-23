@@ -38,6 +38,7 @@ beforeEach(async () => {
   await query("delete from tickets");
   await query("delete from syncs");
   await query("delete from filings");
+  await query("delete from contacts");
 });
 
 describe("find_ticket", () => {
@@ -55,6 +56,25 @@ describe("find_ticket", () => {
     );
     expect(await find.run({ words: "forklift" })).toBe(
       'No ticket matches "forklift".',
+    );
+  });
+});
+
+describe("find_contact", () => {
+  it("finds a contact by any of its fields, and says when nothing matches", async () => {
+    const { github } = setup([
+      fakeIssue(1, "2026-12-20T10:00:00Z", { assignees: ["dana"] }),
+    ]);
+    await withMcp(github.connect, (mcp) => pullTickets(mcp, REPO));
+    const findContact = githubTools(github.connect, REPO).find(
+      (t) => t.name === "find_contact",
+    )!;
+
+    expect(await findContact.run({ words: "dana" })).toBe(
+      "dana | seen in tickets",
+    );
+    expect(await findContact.run({ words: "nobody" })).toBe(
+      'No contact matches "nobody".',
     );
   });
 });

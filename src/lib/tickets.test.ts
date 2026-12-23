@@ -45,20 +45,25 @@ describe("pullTickets", () => {
     expect(lists(github)[1]).toMatchObject({ after: "2" });
     const tickets = await listTickets();
     expect(tickets.map((t) => t.id)).toEqual([
-      "fieldstone/tickets#3",
-      "fieldstone/tickets#2",
-      "fieldstone/tickets#1",
+      "github#fieldstone/tickets#3",
+      "github#fieldstone/tickets#2",
+      "github#fieldstone/tickets#1",
     ]);
     expect(tickets[2]).toEqual({
-      id: "fieldstone/tickets#1",
+      id: "github#fieldstone/tickets#1",
       source: "github",
-      number: 1,
+      key: "fieldstone/tickets#1",
       title: "Ticket 1",
       body: "Body of ticket 1",
       state: "open",
       assignee: "dana",
       labels: ["support"],
+      team: "support",
       link: "https://github.com/fieldstone/tickets/issues/1",
+      raw: expect.objectContaining({ number: 1 }),
+      applied: [
+        { rule: "team-from-label", field: "team", from: null, to: "support" },
+      ],
       updatedAt: "2026-12-20T10:00:00.000Z",
     });
   });
@@ -87,7 +92,7 @@ describe("pullTickets", () => {
     const tickets = await listTickets();
     expect(tickets).toHaveLength(3);
     expect(tickets[0]).toMatchObject({
-      number: 1,
+      key: "fieldstone/tickets#1",
       state: "closed",
       updatedAt: "2026-12-22T12:00:00.000Z",
     });
@@ -106,7 +111,7 @@ describe("pullTickets", () => {
     expect(result).toEqual({ since: null, count: 1 });
     expect(lists(other)[0]).not.toHaveProperty("since");
     expect((await listTickets()).map((t) => t.id)).toContain(
-      "fieldstone/other#1",
+      "github#fieldstone/other#1",
     );
   });
 
@@ -145,8 +150,12 @@ describe("findTickets", () => {
       ]),
     );
 
-    expect((await findTickets("paid ach")).map((t) => t.number)).toEqual([1]);
-    expect((await findTickets("LABEL")).map((t) => t.number)).toEqual([2]);
+    expect((await findTickets("paid ach")).map((t) => t.key)).toEqual([
+      `${REPO}#1`,
+    ]);
+    expect((await findTickets("LABEL")).map((t) => t.key)).toEqual([
+      `${REPO}#2`,
+    ]);
     expect(await findTickets("forklift")).toEqual([]);
     expect(await findTickets("  ")).toEqual([]);
   });

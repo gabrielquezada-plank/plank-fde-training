@@ -3,6 +3,7 @@ import { z } from "zod";
 import { GITHUB_REPO, GITHUB_TOKEN } from "@/lib/env";
 import { connectMcp, remote, withMcp, type McpConnection } from "@/lib/mcp";
 import {
+  findContacts,
   findTickets,
   issuePages,
   once,
@@ -10,6 +11,7 @@ import {
   type Written,
 } from "@/lib/tickets";
 import { tool, type Tool } from "@/lib/tool";
+import { GitHubIssue, ticketRef } from "@/lib/unified";
 
 /**
  * The customer's ticketing system: GitHub issues in one repository, through
@@ -91,8 +93,8 @@ function told(result: Once, key: string, what: string): string {
 }
 
 /**
- * The model's 3 ticket tools, in WorkBot's words rather than the vendor's:
- * find_ticket reads the local copy; file_ticket and comment_on_ticket write
+ * The model's 4 ticket tools, in WorkBot's words rather than the vendor's:
+ * find_ticket and find_contact read the local copy; file_ticket and comment_on_ticket write
  * through GitHub's server, once per key, each signed with its key. None
  * closes, reassigns or deletes a ticket.
  */
@@ -106,7 +108,7 @@ export function githubTools(
   const findTicket = tool({
     name: "find_ticket",
     description:
-      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number, state, title and link, or says nothing matched.",
+      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number (or \"request\" for a WorkBot request), state, title, team when known, and link, or says nothing matched.",
     input: z.object({
       words: z
         .string()
@@ -117,7 +119,10 @@ export function githubTools(
       const found = await findTickets(words);
       if (found.length === 0) return `No ticket matches "${words}".`;
       return found
-        .map((t) => `#${t.number} [${t.state}] ${t.title}: ${t.link}`)
+        .map(
+          (t) =>
+            `${ticketRef(t)} [${t.state}] ${t.title}${t.team ? ` (team ${t.team})` : ""}: ${t.link}`,
+        )
         .join("\n");
     },
   });
@@ -166,7 +171,9 @@ export function githubTools(
             for await (const issues of issuePages(mcp, repository, {
               since: since.toISOString(),
             })) {
-              const issue = issues.find((i) => signedWith(i.body, line));
+              const issue = issues
+                .map((raw) => GitHubIssue.parse(raw))
+                .find((i) => signedWith(i.body, line));
               if (issue) {
                 return {
                   number: issue.number,
@@ -236,5 +243,34 @@ export function githubTools(
     },
   });
 
-  return [findTicket, fileTicket, commentOnTicket];
+  const findContact = tool({
+    name: "find_contact",
+    description:
+      "Searches the people and businesses WorkBot has seen, the logins on tickets and the senders of documents, for ones whose name, email, phone or company holds every word. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
+    input: z.object({
+      words: z
+        .string()
+        .min(1)
+        .describe("A name, an email, a phone number or a company"),
+    }),
+    run: async ({ words }) => {
+      const found = await findContacts(words);
+      if (found.length === 0) return `No contact matches "${words}".`;
+      return found
+        .map((c) =>
+          [
+            c.name ?? "(no name)",
+            c.company,
+            c.email,
+            c.phone,
+            `seen in ${c.source === "github" ? "tickets" : "documents"}`,
+          ]
+            .filter(Boolean)
+            .join(" | "),
+        )
+        .join("\n");
+    },
+  });
+
+  return [findTicket, fileTicket, commentOnTicket, findContact];
 }

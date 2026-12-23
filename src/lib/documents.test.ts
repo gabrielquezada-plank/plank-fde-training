@@ -51,7 +51,12 @@ function scripted(...replies: unknown[]) {
 }
 
 const INVOICE: Invoice = {
-  vendor: { name: "Acme Supplies Co.", address: "120 Harbor Road, Oakland" },
+  vendor: {
+    name: "Acme Supplies Co.",
+    address: "120 Harbor Road, Oakland",
+    email: null,
+    phone: null,
+  },
   number: "INV-4471",
   issued: "2026-10-01",
   due: "2026-10-31",
@@ -235,7 +240,12 @@ describe("ingest when the record can't be saved", () => {
       {
         data: {
           ...INVOICE,
-          vendor: { name: "Acme Supplies Co.", address: "Pier\u0000 9" },
+          vendor: {
+            name: "Acme Supplies Co.",
+            address: "Pier\u0000 9",
+            email: null,
+            phone: null,
+          },
         },
         confidence: scores(INVOICE),
       },

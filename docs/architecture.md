@@ -85,8 +85,9 @@ single calls against a Zod schema, not agents.
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces` and `prompts`, plus `tickets` (the copy of the customer's tickets),
-   `syncs` (each pull) and `filings` (one write per key). Tests and local runs use PGlite
+   `notifications`, `traces` and `prompts`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `contacts` (logins on tickets and document senders, in one shape), `syncs` (each pull) and
+   `filings` (one write per key). Tests and local runs use PGlite
    (`lib/db.ts`).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
