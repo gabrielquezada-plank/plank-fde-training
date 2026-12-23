@@ -82,6 +82,22 @@ describe("cached", () => {
     error.mockRestore();
   });
 
+  it("serves the read when its log can't be written", async () => {
+    await read("acme", async () => "v1");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await query("alter table cache_reads rename to cache_reads_away");
+    try {
+      expect(await read("acme", counter())).toMatchObject({
+        value: "v1",
+        outcome: "hit",
+      });
+      expect(error).toHaveBeenCalled();
+    } finally {
+      await query("alter table cache_reads_away rename to cache_reads");
+      error.mockRestore();
+    }
+  });
+
   it("keeps each tenant's copy apart: another tenant misses", async () => {
     await read("acme", async () => "acme's page");
 

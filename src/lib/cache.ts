@@ -73,11 +73,16 @@ async function store(tenant: string, key: string, value: string) {
   return fetchedAt;
 }
 
+/** Logs one read for the card. Best-effort, like the traces: a failed log never fails the read. */
 async function logRead(outcome: CacheOutcome, ageSeconds: number) {
-  await query(
-    `insert into cache_reads (outcome, age_seconds) values ($1, $2)`,
-    [outcome, ageSeconds],
-  );
+  try {
+    await query(
+      `insert into cache_reads (outcome, age_seconds) values ($1, $2)`,
+      [outcome, ageSeconds],
+    );
+  } catch (error) {
+    console.error("cache_reads:", error);
+  }
 }
 
 /**
