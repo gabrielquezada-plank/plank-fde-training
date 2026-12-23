@@ -35,6 +35,7 @@ describe("Contacts", () => {
     expect(html).toContain("+15105550142");
     expect(html).toContain("phone-e164");
     expect(html).toContain("company-from-email");
-    expect(html).toContain("tickets");
+    expect(html).toContain("from tickets");
+    expect(html).toContain("phone: (510) 555-0142 → +15105550142");
   });
 });

@@ -21,34 +21,38 @@ export async function Contacts() {
         <TableRow>
           <TableHead className={head}>Contact</TableHead>
           <TableHead className={head}>Company</TableHead>
-          <TableHead className={head}>Email</TableHead>
-          <TableHead className={head}>Phone</TableHead>
-          <TableHead className={head}>Seen in</TableHead>
+          <TableHead className={head}>Email and phone</TableHead>
           <TableHead className={head}>Rules</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {contacts.map((contact) => (
           <TableRow key={contact.id}>
-            <TableCell className={`${head} font-medium`}>
-              {contact.name ?? "—"}
-            </TableCell>
-            <TableCell className={head}>{contact.company ?? "—"}</TableCell>
-            <TableCell className={head}>{contact.email ?? "—"}</TableCell>
-            <TableCell className={head}>{contact.phone ?? "—"}</TableCell>
             <TableCell className={head}>
-              {contact.source === "github" ? "tickets" : "documents"}
+              <span className="font-medium">{contact.name ?? "—"}</span>
+              <span className="block text-xs text-muted-foreground">
+                from {contact.source === "github" ? "tickets" : "documents"}
+              </span>
+            </TableCell>
+            <TableCell className={`${head} whitespace-normal`}>
+              {contact.company ?? "—"}
+            </TableCell>
+            <TableCell className={head}>
+              {contact.email ?? "—"}
+              <span className="block">{contact.phone ?? "—"}</span>
             </TableCell>
             <TableCell className={`${head} whitespace-normal`}>
               {contact.applied.length === 0 ? (
                 "—"
               ) : (
-                <ul className="space-y-1 text-xs">
+                <ul className="space-y-1">
                   {contact.applied.map((change) => (
                     <li key={`${change.rule}-${change.field}`}>
-                      <span className="font-medium">{change.rule}</span>:{" "}
-                      {change.field} {JSON.stringify(change.from)} →{" "}
-                      {JSON.stringify(change.to)}
+                      {change.rule}
+                      <span className="block text-xs text-muted-foreground">
+                        {change.field}: {String(change.from ?? "empty")} →{" "}
+                        {String(change.to)}
+                      </span>
                     </li>
                   ))}
                 </ul>

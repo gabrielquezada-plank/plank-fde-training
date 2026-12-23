@@ -116,12 +116,14 @@ export function githubTools(
   const findTicket = tool({
     name: "find_ticket",
     description:
-      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number (or \"request\" for a WorkBot request), state, title, team when known (with the rule that set it), and link, or says nothing matched.",
+      'Searches the customer\'s tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word, or for one by its number ("#3"). Call it before filing, to see whether the problem already has a ticket. Returns each match\'s number (or "request" for a WorkBot request), state, title, team when known (with the rule that set it), and link, or says nothing matched.',
     input: z.object({
       words: z
         .string()
         .min(1)
-        .describe("A few words from the problem, such as 'warehouse lighting'"),
+        .describe(
+          "A few words from the problem, such as 'warehouse lighting', or a ticket's number, such as '#3'",
+        ),
     }),
     run: async ({ words }) => {
       const found = await findTickets(words);

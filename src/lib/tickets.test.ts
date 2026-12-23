@@ -197,6 +197,11 @@ describe("findTickets", () => {
       `${REPO}#2`,
     ]);
     expect(await findTickets("forklift")).toEqual([]);
+    for (const typed of ["#2", "2", "ticket 2", "Ticket #2"])
+      expect((await findTickets(typed)).map((t) => t.key)).toEqual([
+        `${REPO}#2`,
+      ]);
+    expect(await findTickets("#12")).toEqual([]);
     expect(await findTickets("  ")).toEqual([]);
   });
 });

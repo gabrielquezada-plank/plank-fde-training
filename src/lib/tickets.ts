@@ -243,9 +243,19 @@ function everyWord(
 
 /**
  * The tickets whose title or body holds every word, the latest change first.
- * No words, no tickets.
+ * No words, no tickets. A question that is a ticket's number, such as "#3"
+ * or "ticket 3", finds the issue of that number instead.
  */
 export async function findTickets(words: string): Promise<StoredTicket[]> {
+  const number = words.trim().match(/^(?:ticket\s*)?#?(\d+)$/i)?.[1];
+  if (number) {
+    const rows = await query(
+      `select * from tickets where source = $1 and key like '%' || $2::text
+       order by updated_at desc, id`,
+      [SOURCE, `#${Number(number)}`],
+    );
+    return z.array(TicketRow).parse(rows);
+  }
   const match = everyWord(words, ["title", "body"]);
   if (!match) return [];
   const rows = await query(
