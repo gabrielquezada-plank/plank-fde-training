@@ -129,6 +129,8 @@ describe("reconcile", () => {
     const { result } = await runReconcile();
 
     expect(result).toMatchObject({ count: 2, missed: 1, gone: 1 });
+    // The last pull's record stays the 15-minute pull's.
+    expect(await query("select count from syncs")).toEqual([{ count: 3 }]);
     // Open and closed, each asked for by name.
     expect(
       fake.calls

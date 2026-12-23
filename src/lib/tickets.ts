@@ -154,12 +154,15 @@ export async function pullTickets(
     await logSync("gone", id);
     gone++;
   }
-  await query(
-    `insert into syncs (source, pulled_at, since, count) values ($1, now(), $2, $3)
+  // The last pull's record is the 15-minute pull's; a full pull logs its
+  // findings in sync_log instead.
+  if (!full)
+    await query(
+      `insert into syncs (source, pulled_at, since, count) values ($1, now(), $2, $3)
      on conflict (source) do update set
        pulled_at = excluded.pulled_at, since = excluded.since, count = excluded.count`,
-    [SOURCE, since, count],
-  );
+      [SOURCE, since, count],
+    );
   return { since, count, missed, gone };
 }
 
