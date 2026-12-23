@@ -22,7 +22,7 @@ flowchart LR
     Config["Configuration the code reads:<br>the routing table and ROUTES,<br>the prompt versions, content/customer.json,<br>content/knowledge, content/eval"]
   end
   subgraph Inngest["Inngest"]
-    Fns["document-approval,<br>reminders, watch"]
+    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]
   end
   DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications")]
   Claude["Anthropic API<br>Haiku on every route"]
@@ -42,7 +42,8 @@ flowchart LR
   Lib --> Outside
   MCP --> DB
   Lib -- "tickets: read, file, comment" --> GH
-  Fns -- "sync-tickets" --> GH
+  Fns -- "sync, reconcile" --> GH
+  GH -- "issues webhook" --> Routes
 ```
 
 The terminal calls `src/lib` directly. It can also answer through the `claude-cli` provider,
@@ -231,11 +232,9 @@ has a partial one; Voyage and Brave degrade:
   approve or reject a document, and reviewers are not identified.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
-- **An alert on a stale ticket copy:** `sync-tickets` runs its pull in one step that Inngest
-  retries, but a token that stays expired leaves the copy stale with no alert; only
-  `/admin/tickets` shows its age.
-- **A full pull of the tickets:** the sync only upserts what changed, so an issue deleted in
-  GitHub stays in the copy until a periodic full pull removes it.
+- **An alert on a stale ticket copy:** `sync` runs its pull in one step that Inngest retries,
+  but a token that stays expired leaves the copy stale with no alert; only `/admin/tickets`
+  shows its age and the median lags.
 
 ## Scored against the principles
 

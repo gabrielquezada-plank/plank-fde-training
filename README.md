@@ -59,9 +59,11 @@ money only where its description says.
 WorkBot reaches the customer's ticketing system through GitHub's own MCP server
 (`src/lib/mcp.ts`). With `GITHUB_TOKEN` (a fine-grained token for one repository,
 Issues read and write) and `GITHUB_REPO` set, an Inngest function copies the
-issues into Postgres every 15 minutes (`/admin/tickets`), and the terminal chat
-gets `find_ticket`, `file_ticket` and `comment_on_ticket`, each write once per
-key. Without them, all of it is off. Why this route, and what the others would
+issues into Postgres every 15 minutes and reconciles them in full each night,
+and with `GITHUB_WEBHOOK_SECRET` set, `POST /api/webhooks/github` takes GitHub's
+issues deliveries between pulls. `/admin/tickets` shows the copy and the median
+lag by each path. The terminal chat gets `find_ticket`, `find_contact`,
+`file_ticket` and `comment_on_ticket`, each write once per key. Without them, all of it is off. Why this route, and what the others would
 cost: [`docs/integrations.md`](docs/integrations.md).
 
 ## Deploy

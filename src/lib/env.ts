@@ -144,6 +144,12 @@ function readGithubRepo(): string | undefined {
 export const GITHUB_REPO = readGithubRepo();
 
 /**
+ * The secret GitHub signs each webhook delivery with. Optional: without it,
+ * /api/webhooks/github answers 503 and accepts nothing. Never print it.
+ */
+export const GITHUB_WEBHOOK_SECRET = readOptional("GITHUB_WEBHOOK_SECRET");
+
+/**
  * Inngest Cloud's keys, for the workflow engine (src/inngest/client.ts).
  * Optional: Inngest's Vercel integration sets both in production. Without a
  * signing key the client runs in dev mode, against the local dev server

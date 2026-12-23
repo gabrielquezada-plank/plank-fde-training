@@ -60,6 +60,7 @@ export function fakeGitHub(repository: string, issues: FakeIssue[] = []) {
           direction: z.string(),
           perPage: z.number(),
           since: z.string().optional(),
+          state: z.enum(["OPEN", "CLOSED"]).optional(),
           after: z.string().optional(),
         },
       },
@@ -67,6 +68,7 @@ export function fakeGitHub(repository: string, issues: FakeIssue[] = []) {
         calls.push({ tool: "list_issues", args });
         const matching = issues
           .filter((i) => !args.since || i.updated_at >= args.since)
+          .filter((i) => !args.state || i.state === args.state)
           .sort((a, b) => a.updated_at.localeCompare(b.updated_at));
         const start = Number(args.after ?? 0);
         const page = matching.slice(start, start + args.perPage);

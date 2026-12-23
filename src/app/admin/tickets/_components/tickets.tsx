@@ -33,9 +33,7 @@ export async function Tickets() {
           ? `Last pulled ${when(sync.pulledAt)} UTC: ${sync.count} changed ${
               sync.since ? `since ${when(sync.since)} UTC` : "in the first pull"
             }.`
-          : "Never pulled."}{" "}
-        A ticket deleted in GitHub stays here until a full pull, which
-        isn&apos;t built.
+          : "Never pulled."}
       </p>
       {tickets.length === 0 ? (
         <p className="text-sm text-muted-foreground">No tickets in the copy.</p>
