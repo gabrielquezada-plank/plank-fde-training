@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 
 import { ConversationsView } from "@/app/chat/_components/conversations-view";
+import { customer } from "@/lib/customer";
 
 /**
  * The conversation list and the open chat. io() comes before the new id, so
@@ -9,5 +10,10 @@ import { ConversationsView } from "@/app/chat/_components/conversations-view";
  */
 export async function Conversations() {
   await io();
-  return <ConversationsView newId={crypto.randomUUID()} />;
+  return (
+    <ConversationsView
+      assistant={customer.assistant}
+      newId={crypto.randomUUID()}
+    />
+  );
 }

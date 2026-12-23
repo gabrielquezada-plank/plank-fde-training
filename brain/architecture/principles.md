@@ -32,8 +32,8 @@ The audit that scored WorkBot against them, with every count, is in
    - **Test:** does this add an agent, a subagent or a hand-off? Is there an eval, with the
      detectable change, that shows the second agent scores better, or as well for less?
 6. **Configuration for what varies, never for logic.** What changes by customer, route or
-   version lives in a typed file or table (`content/customer.json`, `routes` in
-   `src/lib/routing.ts`, the prompt versions); the logic that reads it stays code.
+   version lives in a typed file or table (`content/customers/<id>.json`,
+   `content/defaults.json`, the prompt versions); the logic that reads it stays code.
    - **Test:** does this hard-code a customer's name, team, rule or wording, or a model id,
      in code? Does any configuration hold a condition, a loop or a step order?
 7. **Boring technology.** Choose what the team already runs (Next.js, Postgres, Inngest, the

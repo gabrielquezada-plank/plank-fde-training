@@ -5,6 +5,7 @@ import {
   type BadRequest,
   type GenerateFailed,
 } from "@/app/api/generate/types";
+import { customer } from "@/lib/customer";
 import { generateInstructions } from "@/lib/generate";
 import { rateLimited } from "@/lib/rate-limit";
 import { requestSummary } from "@/lib/requests";
@@ -61,7 +62,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const system = generateInstructions(summary, body.data.currentSpec);
+  const system = generateInstructions(
+    summary,
+    customer.teams,
+    body.data.currentSpec,
+  );
   // The stream's calls start inside the trace and keep it to the end.
   const result = withTrace({ tenant: "api", name: "generate" }, () =>
     streamText({

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { PostResponse } from "@/app/api/requests/types";
-import { RequestInput } from "@/lib/request-model";
+import { RequestDraft } from "@/lib/request-model";
 
 /** What a generated page shows after its form's button runs submit_request. */
 export type Submission =
@@ -14,14 +14,15 @@ export type Submission =
 
 /**
  * The submit_request action: parses the form's values with the request
- * schema, posts them to /api/requests, and reports the outcome. Invalid
- * values never reach the API.
+ * draft, posts them to /api/requests, and reports the outcome. Invalid
+ * values never reach the API; the API checks the team, since the browser
+ * doesn't have the customer's teams.
  */
 export async function submitRequest(
   params: unknown,
   post: typeof fetch = fetch,
 ): Promise<Submission> {
-  const input = RequestInput.safeParse(params ?? {});
+  const input = RequestDraft.safeParse(params ?? {});
   if (!input.success) {
     return {
       status: "error",

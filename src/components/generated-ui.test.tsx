@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { GeneratedUI, registry } from "@/components/generated-ui";
-import { catalog } from "@/lib/catalog";
+import { catalogFor } from "@/lib/catalog";
+import { customer } from "@/lib/customer";
+
+const catalog = catalogFor();
+const teams = customer.teams;
 
 const dashboard: Spec = {
   root: "page",
@@ -64,7 +68,9 @@ describe("registry", () => {
 
 describe("GeneratedUI", () => {
   it("draws a dashboard's metrics, chart and table", () => {
-    const markup = renderToStaticMarkup(<GeneratedUI spec={dashboard} />);
+    const markup = renderToStaticMarkup(
+      <GeneratedUI spec={dashboard} teams={teams} />,
+    );
 
     expect(markup).toContain("Operations dashboard");
     expect(markup).toContain("Open requests");
@@ -88,7 +94,9 @@ describe("GeneratedUI", () => {
     };
 
     expect(
-      renderToStaticMarkup(<GeneratedUI spec={partial} loading />),
+      renderToStaticMarkup(
+        <GeneratedUI spec={partial} loading teams={teams} />,
+      ),
     ).toContain("Operations dashboard");
   });
 
@@ -119,7 +127,9 @@ describe("GeneratedUI", () => {
       },
     };
 
-    const markup = renderToStaticMarkup(<GeneratedUI spec={missing} />);
+    const markup = renderToStaticMarkup(
+      <GeneratedUI spec={missing} teams={teams} />,
+    );
     expect(markup).toContain("Lists");
     expect(markup).toContain("Nothing to show.");
   });
@@ -146,9 +156,9 @@ describe("GeneratedUI", () => {
       state: { form: { title: "New laptop" } },
     };
 
-    expect(renderToStaticMarkup(<GeneratedUI spec={form} />)).toContain(
-      'value="New laptop"',
-    );
+    expect(
+      renderToStaticMarkup(<GeneratedUI spec={form} teams={teams} />),
+    ).toContain('value="New laptop"');
   });
 
   it("links each form field's label to its control", () => {
@@ -181,7 +191,9 @@ describe("GeneratedUI", () => {
         },
       },
     };
-    const html = renderToStaticMarkup(<GeneratedUI spec={form} />);
+    const html = renderToStaticMarkup(
+      <GeneratedUI spec={form} teams={teams} />,
+    );
 
     for (const [label, tag] of [
       ["Title", "input"],
@@ -213,6 +225,7 @@ describe("charts and tables of requests", () => {
   it("colors a priority chart like the priority badges, with each label as its badge", () => {
     const html = renderToStaticMarkup(
       <GeneratedUI
+        teams={teams}
         spec={page({
           bars: {
             type: "BarChart",
@@ -238,6 +251,7 @@ describe("charts and tables of requests", () => {
   it("uses the palette for other labels, as plain text", () => {
     const html = renderToStaticMarkup(
       <GeneratedUI
+        teams={teams}
         spec={page({
           pie: {
             type: "PieChart",
@@ -255,6 +269,7 @@ describe("charts and tables of requests", () => {
   it("shows a team or status cell in a table as its badge", () => {
     const html = renderToStaticMarkup(
       <GeneratedUI
+        teams={teams}
         spec={page({
           table: {
             type: "Table",

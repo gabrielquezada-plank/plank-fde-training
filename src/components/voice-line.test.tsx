@@ -159,7 +159,9 @@ describe("Notice", () => {
 
 describe("VoiceLine", () => {
   it("renders idle, with Start the call and the text field", () => {
-    const html = renderToStaticMarkup(<VoiceLine />);
+    const html = renderToStaticMarkup(
+      <VoiceLine assistant="WorkBot" teamLabels={{ support: "Support" }} />,
+    );
 
     expect(html).toContain('role="status"');
     expect(html).not.toContain('role="alert"');

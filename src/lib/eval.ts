@@ -2,7 +2,8 @@ import { generateText, isStepCount, type LanguageModel, Output } from "ai";
 import { z } from "zod";
 
 import { chatTools } from "@/lib/chat";
-import { PRIORITIES, TEAMS } from "@/lib/request-model";
+import { PRIORITIES } from "@/lib/request-model";
+import { TEAMS } from "@/lib/requests";
 
 /**
  * The golden set: the regression suite for prompt changes. Each case is a

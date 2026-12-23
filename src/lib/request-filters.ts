@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { STATUSES, TEAMS } from "@/lib/request-model";
+import { customer } from "@/lib/customer";
+import { STATUSES } from "@/lib/request-model";
+
+const TEAMS = customer.teams.map((t) => t.id) as [string, ...string[]];
 
 export const SORT_COLUMNS = [
   "title",

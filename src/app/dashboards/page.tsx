@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { Generator } from "@/components/generator";
 import { SiteHeader } from "@/components/site-header";
+import { customer } from "@/lib/customer";
 
 export const metadata: Metadata = {
   title: "Dashboards",
@@ -18,7 +19,7 @@ export default function DashboardsPage() {
           Describe a page, and WorkBot builds it from the live requests.
         </p>
         <div className="mt-8">
-          <Generator />
+          <Generator teams={customer.teams} />
         </div>
       </main>
     </>

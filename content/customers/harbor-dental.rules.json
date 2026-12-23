@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "label-billing",
+      "on": "ticket",
+      "when": [
+        { "field": "team", "missing": true },
+        { "field": "labels", "matches": "^billing$" }
+      ],
+      "do": [{ "set": { "team": "billing" } }]
+    },
+    {
+      "id": "label-frontdesk",
+      "on": "ticket",
+      "when": [
+        { "field": "team", "missing": true },
+        { "field": "labels", "matches": "^front ?desk$" }
+      ],
+      "do": [{ "set": { "team": "frontdesk" } }]
+    }
+  ]
+}

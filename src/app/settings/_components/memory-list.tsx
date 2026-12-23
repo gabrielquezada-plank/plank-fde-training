@@ -2,6 +2,7 @@ import { XIcon } from "lucide-react";
 
 import { ConfirmButton } from "@/components/confirm-button";
 import { PendingButton } from "@/components/pending-button";
+import { customer } from "@/lib/customer";
 import { MEMORY_KIND_LABELS, MEMORY_KINDS, type Memory } from "@/lib/memory";
 import { forgetAllMemories, forgetMemory } from "@/lib/memory-actions";
 
@@ -18,7 +19,7 @@ export function MemoryList({
   if (memories.length === 0) {
     return (
       <p className="rounded-xl border border-dashed px-6 py-8 text-center text-muted-foreground">
-        WorkBot hasn&apos;t kept anything about you yet.
+        {customer.assistant} hasn&apos;t kept anything about you yet.
       </p>
     );
   }
@@ -63,7 +64,7 @@ export function MemoryList({
         <ConfirmButton
           action={forgetAllMemories}
           title="Forget everything?"
-          description={`WorkBot will forget all ${memories.length} things it remembers about you. This can't be undone.`}
+          description={`${customer.assistant} will forget all ${memories.length} things it remembers about you. This can't be undone.`}
           confirmLabel="Forget everything"
           size="default"
         >

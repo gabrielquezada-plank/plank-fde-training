@@ -37,11 +37,14 @@ const transport = new DefaultChatTransport({ api: "/api/chat" });
  * while the reader is at the bottom, and stops following when they scroll up.
  */
 export function Chat({
+  assistant,
   id,
   initialMessages,
   onMessages,
   className,
 }: {
+  /** The assistant's name, from the customer's file, passed by the server. */
+  assistant: string;
   id?: string;
   initialMessages?: UIMessage[];
   /** Called with the whole conversation each time a reply finishes. */
@@ -129,7 +132,7 @@ export function Chat({
         {status === "submitted" && (
           <span
             className="inline-block size-2.5 animate-pulse rounded-full bg-muted-foreground"
-            aria-label="WorkBot is thinking"
+            aria-label={`${assistant} is thinking`}
           />
         )}
         {error && (
@@ -167,7 +170,7 @@ export function Chat({
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Message WorkBot"
+          placeholder={`Message ${assistant}`}
           maxLength={MAX_MESSAGE_LENGTH}
           aria-label="Message"
           rows={1}

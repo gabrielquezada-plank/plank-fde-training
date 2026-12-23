@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 import {
   MAX_DETAILS_LENGTH,
   MAX_TITLE_LENGTH,
-  RequestInput,
   WorkRequest,
 } from "@/lib/request-model";
 import {
@@ -12,6 +11,7 @@ import {
   getRequest,
   hasRequest,
   listRequests,
+  RequestInput,
   updateRequest,
 } from "@/lib/requests";
 import { query } from "@/lib/db";

@@ -43,7 +43,9 @@ describe("submitRequest", () => {
     const post = vi.fn<typeof fetch>();
 
     const outcome = await submitRequest(
-      { ...form, title: " ", team: "design" },
+      // An empty team; whether a named team is the customer's is the API's
+      // check, since the browser doesn't have the customer's teams.
+      { ...form, title: " ", team: "" },
       post,
     );
 

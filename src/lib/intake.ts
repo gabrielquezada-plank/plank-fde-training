@@ -5,10 +5,9 @@ import { customer } from "@/lib/customer";
 import {
   MAX_TITLE_LENGTH,
   PRIORITIES,
-  TEAMS,
   type WorkRequest,
 } from "@/lib/request-model";
-import { createRequest } from "@/lib/requests";
+import { createRequest, TEAMS } from "@/lib/requests";
 
 /**
  * What the small model returns for a message. The descriptions are the

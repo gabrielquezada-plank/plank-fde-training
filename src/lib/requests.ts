@@ -3,14 +3,24 @@ import { z } from "zod";
 
 import { query } from "@/lib/db";
 import { sortOf, type RequestFilters } from "@/lib/request-filters";
+import { customer } from "@/lib/customer";
 import {
   PRIORITIES,
-  RequestInput,
+  requestModel,
   RequestStatus,
   STATUSES,
-  TEAMS,
   WorkRequest,
 } from "@/lib/request-model";
+
+/**
+ * The customer's teams and the request input that checks them, built on the
+ * server from the customer's file. Client Components get what they need as
+ * props, or compose a RequestDraft and let the API check the team.
+ */
+export const { TEAMS, TEAM_LABELS, RequestInput } = requestModel(
+  customer.teams,
+);
+export type RequestInput = z.input<typeof RequestInput>;
 
 // The columns every query returns, named the way WorkRequest expects them.
 const COLUMNS = `id, title, details, team, priority, status,

@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import file from "../../content/rules.json";
 import { customer } from "@/lib/customer";
-import { applyRules, companyFromEmail, e164, RULES, Rules } from "@/lib/rules";
+import {
+  applyRules,
+  companyFromEmail,
+  e164,
+  loadRules,
+  RULES,
+  Rules,
+} from "@/lib/rules";
 
 const ticket = (title: string, team: string | null = null) => ({
   title,
@@ -11,17 +18,17 @@ const ticket = (title: string, team: string | null = null) => ({
 });
 
 describe("the table", () => {
-  it("has 9 rules with unique ids, and sets only real teams", () => {
+  it("has 9 rules, the product's then the customer's, setting only real teams", () => {
     expect(RULES.map((r) => r.id)).toEqual([
       "phone-e164",
       "company-from-email",
+      "invoice-over-5000",
       "label-finance",
       "label-support",
       "label-operations",
       "route-finance",
       "route-support",
       "route-operations",
-      "invoice-over-5000",
     ]);
     const teams = customer.teams.map((t) => t.id);
     for (const rule of RULES)
@@ -34,6 +41,25 @@ describe("the table", () => {
     const twice = { rules: [file.rules[0], file.rules[0]] };
 
     expect(() => Rules.parse(twice)).toThrow(/phone-e164.*appears twice/);
+  });
+
+  it("refuses a product rule that names a team, and an id the customer's rules reuse", () => {
+    const team = {
+      id: "route-legal",
+      on: "ticket",
+      when: [{ field: "team", missing: true }],
+      do: [{ set: { team: "support" } }],
+    };
+    expect(() => loadRules({ rules: [team] })).toThrow(
+      /rule "route-legal" sets a team\. The product's rules name no team/,
+    );
+    expect(() =>
+      loadRules(file, { rules: [{ ...team, id: "phone-e164" }] }),
+    ).toThrow(/phone-e164.*appears twice/);
+    expect(loadRules(file, { rules: [team] }).map((r) => r.id)).toEqual([
+      ...file.rules.map((r) => r.id),
+      "route-legal",
+    ]);
   });
 
   it("refuses a team that isn't the customer's, naming the rule", () => {

@@ -334,3 +334,14 @@ how far behind each one left it, the 9 cleaning rules, and the page cache. Every
 number says which run it came from, so anyone can check it. The page also says
 plainly what isn't built yet, such as an alert when the copy stops updating, so the
 next person knows where the gaps are.
+
+## Setting up a customer from files
+
+**Configuration in levels (a settings sheet with layers).** WorkBot can now serve a
+different company by changing one setting, `CUSTOMER`, with no change to its code. Each
+company has its own file with its name, its assistant's name, its teams and anything it
+wants different from the product's defaults, such as which AI models answer its chat.
+A second made-up company, Harbor Dental, proves it: its assistant is called Molly, it has
+a Front Desk and a Billing team, and its chat falls back to a bigger model only if the
+usual one fails. Each company is its own build, so a page built for one never shows the
+other's name.

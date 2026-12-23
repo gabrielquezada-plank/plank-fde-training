@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// Only pure modules: the voice line, a Client Component, reads these too.
-import { TEAMS } from "@/lib/request-model";
+// Only pure modules: the voice line, a Client Component, reads these too, so
+// a team is any id here; the server picked it from the customer's teams.
 import { MAX_LINE } from "@/lib/voice-model";
 
 /** The most turns a call sends, and the longest turn. */
@@ -29,7 +29,7 @@ export type PostRequest = z.infer<typeof PostRequest>;
 export const PostResponse = z.object({
   say: z.string().max(MAX_LINE),
   request: z
-    .object({ id: z.string(), title: z.string(), team: z.enum(TEAMS) })
+    .object({ id: z.string(), title: z.string(), team: z.string() })
     .optional(),
 });
 export type PostResponse = z.infer<typeof PostResponse>;

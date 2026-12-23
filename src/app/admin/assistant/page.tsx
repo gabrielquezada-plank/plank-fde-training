@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Chat } from "@/components/chat/chat";
+import { customer } from "@/lib/customer";
 
 export const metadata: Metadata = {
   title: "Assistant",
@@ -15,7 +16,11 @@ export default function AssistantPage() {
   return (
     <>
       <h1 className="text-3xl font-bold tracking-tight">Assistant</h1>
-      <Chat id="admin-assistant" className="mt-6 h-[32rem] rounded-lg border" />
+      <Chat
+        assistant={customer.assistant}
+        id="admin-assistant"
+        className="mt-6 h-[32rem] rounded-lg border"
+      />
     </>
   );
 }

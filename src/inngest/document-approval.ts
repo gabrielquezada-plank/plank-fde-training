@@ -14,8 +14,7 @@ import type { ExtractedDocument } from "@/lib/documents";
 import { extract, type Source } from "@/lib/extract";
 import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
-import { RequestInput } from "@/lib/request-model";
-import { createRequest } from "@/lib/requests";
+import { createRequest, RequestInput } from "@/lib/requests";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 

@@ -6,12 +6,8 @@ import { FileUpload } from "@/components/file-upload";
 import { SiteHeader } from "@/components/site-header";
 import { Track } from "@/lib/analytics";
 import { submitDocument } from "@/lib/request-actions";
-import {
-  PRIORITIES,
-  PRIORITY_LABELS,
-  TEAM_LABELS,
-  TEAMS,
-} from "@/lib/request-model";
+import { PRIORITIES, PRIORITY_LABELS } from "@/lib/request-model";
+import { TEAM_LABELS, TEAMS } from "@/lib/requests";
 
 // Filing from a document classifies and extracts it: 2 model calls, more on
 // a retry. This sets the time limit for the page's Server Actions.

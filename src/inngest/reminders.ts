@@ -4,8 +4,7 @@ import { inngest } from "@/inngest/client";
 import { remindersRequested } from "@/inngest/events";
 import { waitingSince } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
-import { TEAM_LABELS } from "@/lib/request-model";
-import { staleRequests } from "@/lib/requests";
+import { staleRequests, TEAM_LABELS } from "@/lib/requests";
 
 /** A review waits this long before the reviewers are nudged. */
 export const REVIEW_HOURS = 24;

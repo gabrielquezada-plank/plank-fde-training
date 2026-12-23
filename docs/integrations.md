@@ -145,7 +145,7 @@ Ticketing, end to end, on the route chosen above:
   naming the team and then by its **title's** words (not its body's), and flag a USD invoice over $5,000 for a person. Every
   change leaves `{rule, field, from, to}` in the row's `applied`, and a rule that changes
   nothing writes nothing. The file is checked at load: a duplicate id or a team that isn't in
-  `content/customer.json` stops the app. The routing keywords restate the customer's filing
+  `content/customers/<id>.json` stops the app. The routing keywords restate the customer's filing
   rules in a second form; one configuration both read is Day 29's work.
 - **A cache with a stated age** (`cached` in `src/lib/cache.ts`) for reads of sources WorkBot
   doesn't copy. `read_url` keeps a page for an hour and starts its answer `As of 14:02 UTC:`,

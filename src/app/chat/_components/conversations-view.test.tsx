@@ -18,7 +18,9 @@ vi.mock("@/lib/conversations", () => ({
 describe("ConversationsView", () => {
   it("shows an empty state in the Conversations nav with no stored chats", () => {
     list.length = 0;
-    const markup = renderToStaticMarkup(<ConversationsView newId="new" />);
+    const markup = renderToStaticMarkup(
+      <ConversationsView assistant="WorkBot" newId="new" />,
+    );
 
     expect(markup).toMatch(
       /aria-label="Conversations"[\s\S]*No saved chats yet\./,
@@ -28,7 +30,9 @@ describe("ConversationsView", () => {
   it("lists the one stored conversation and drops the empty state", () => {
     list.length = 0;
     list.push({ id: "c1", title: "Leave policy", messages: [] });
-    const markup = renderToStaticMarkup(<ConversationsView newId="new" />);
+    const markup = renderToStaticMarkup(
+      <ConversationsView assistant="WorkBot" newId="new" />,
+    );
 
     expect(markup).toContain("Leave policy");
     expect(markup).toContain('aria-label="Delete conversation: Leave policy"');

@@ -1,10 +1,9 @@
 import {
-  PostRequest,
   type BadRequest,
   type GetResponse,
   type PostResponse,
 } from "@/app/api/requests/types";
-import { createRequest, listRequests } from "@/lib/requests";
+import { createRequest, listRequests, RequestInput } from "@/lib/requests";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
     ]);
   }
 
-  const result = PostRequest.safeParse(input);
+  const result = RequestInput.safeParse(input);
   if (!result.success) {
     return badRequest(
       result.error.issues.map(({ code, path, message }) => ({

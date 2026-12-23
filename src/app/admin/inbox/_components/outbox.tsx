@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { timeOf } from "@/app/admin/inbox/_components/inbox-table";
 import { listNotifications, REVIEWERS } from "@/lib/notify";
-import { TEAM_LABELS, TEAMS } from "@/lib/request-model";
+import { TEAM_LABELS, TEAMS } from "@/lib/requests";
 
 /** Reviewers, a team, or else the uploader the notice is for. */
 function recipientLabel(recipient: string): string {

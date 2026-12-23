@@ -12,13 +12,22 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { customer, type COLORS, type ICONS } from "@/lib/customer";
+import type { COLORS, Customer, ICONS } from "@/lib/customer";
 import {
   PRIORITY_LABELS,
   STATUS_LABELS,
-  TEAM_LABELS,
   type WorkRequest,
 } from "@/lib/request-model";
+
+/**
+ * A customer's team as a badge needs it. The teams come from the server as
+ * props, since the customer's file is chosen at start and the browser can't
+ * read it.
+ */
+export type TeamLook = Pick<
+  Customer["teams"][number],
+  "id" | "label" | "color" | "icon"
+>;
 
 /*
  * The badges for a request's priority, team and status, used on every page
@@ -83,17 +92,6 @@ const TEAM_ICONS: Record<(typeof ICONS)[number], LucideIcon> = {
   box: BoxIcon,
 };
 
-/** Each configured team's color and icon. */
-export const TEAM_STYLES: Record<
-  WorkRequest["team"],
-  { className: string; icon: LucideIcon }
-> = Object.fromEntries(
-  customer.teams.map((t) => [
-    t.id,
-    { className: TEAM_COLORS[t.color].className, icon: TEAM_ICONS[t.icon] },
-  ]),
-);
-
 const STATUS_STYLES: Record<
   WorkRequest["status"],
   { className: string; icon: LucideIcon }
@@ -134,12 +132,23 @@ export function PriorityBadge({
   );
 }
 
-export function TeamBadge({ team }: { team: WorkRequest["team"] }) {
-  const { className, icon: Icon } = TEAM_STYLES[team];
+/** A team's badge in its own color and icon; a team the list lacks shows plain. */
+export function TeamBadge({
+  team,
+  teams,
+}: {
+  team: WorkRequest["team"];
+  teams: readonly TeamLook[];
+}) {
+  const look = teams.find((t) => t.id === team);
+  const Icon = look ? TEAM_ICONS[look.icon] : undefined;
   return (
-    <Badge data-team={team} className={cn(base, className)}>
-      <Icon aria-hidden />
-      {TEAM_LABELS[team]}
+    <Badge
+      data-team={team}
+      className={cn(base, look && TEAM_COLORS[look.color].className)}
+    >
+      {Icon && <Icon aria-hidden />}
+      {look?.label ?? team}
     </Badge>
   );
 }
@@ -162,32 +171,42 @@ const byLabel = (labels: Record<string, string>) =>
     ]),
   );
 const PRIORITY_BY_LABEL = byLabel(PRIORITY_LABELS);
-const TEAM_BY_LABEL = byLabel(TEAM_LABELS);
 const STATUS_BY_LABEL = byLabel(STATUS_LABELS);
+const teamsByLabel = (teams: readonly TeamLook[]) =>
+  byLabel(Object.fromEntries(teams.map((t) => [t.id, t.label])));
 
 /**
  * The shared badge for a text that names a priority, team or status (such as
  * "High", "Support" or "In progress"), so a generated page shows them the
  * same as the rest of WorkBot. Undefined for any other text.
  */
-export function RequestValueBadge({ text }: { text: string }) {
+export function RequestValueBadge({
+  text,
+  teams,
+}: {
+  text: string;
+  teams: readonly TeamLook[];
+}) {
   const key = text.trim().toLowerCase();
   const priority = PRIORITY_BY_LABEL.get(key);
   if (priority)
     return <PriorityBadge priority={priority as WorkRequest["priority"]} />;
-  const team = TEAM_BY_LABEL.get(key);
-  if (team) return <TeamBadge team={team as WorkRequest["team"]} />;
+  const team = teamsByLabel(teams).get(key);
+  if (team) return <TeamBadge team={team} teams={teams} />;
   const status = STATUS_BY_LABEL.get(key);
   if (status) return <StatusBadge status={status as WorkRequest["status"]} />;
   return undefined;
 }
 
 /** Whether a text names a priority, team or status. */
-export function isRequestValue(text: string): boolean {
+export function isRequestValue(
+  text: string,
+  teams: readonly TeamLook[],
+): boolean {
   const key = text.trim().toLowerCase();
   return (
     PRIORITY_BY_LABEL.has(key) ||
-    TEAM_BY_LABEL.has(key) ||
+    teamsByLabel(teams).has(key) ||
     STATUS_BY_LABEL.has(key)
   );
 }
@@ -201,19 +220,20 @@ const VALUE_COLORS: Record<string, string> = {
   high: "#ef4444",
   normal: "#f59e0b",
   low: "#10b981",
-  ...Object.fromEntries(
-    customer.teams.map((t) => [t.id, TEAM_COLORS[t.color].hex]),
-  ),
   open: "#3b82f6",
   in_progress: "#f97316",
   done: "#a1a1aa",
 };
 
-export function requestValueColor(text: string): string | undefined {
+export function requestValueColor(
+  text: string,
+  teams: readonly TeamLook[],
+): string | undefined {
   const key = text.trim().toLowerCase();
-  const value =
-    PRIORITY_BY_LABEL.get(key) ??
-    TEAM_BY_LABEL.get(key) ??
-    STATUS_BY_LABEL.get(key);
-  return value && VALUE_COLORS[value];
+  const priority = PRIORITY_BY_LABEL.get(key);
+  if (priority) return VALUE_COLORS[priority];
+  const team = teams.find((t) => t.id === teamsByLabel(teams).get(key));
+  if (team) return TEAM_COLORS[team.color].hex;
+  const status = STATUS_BY_LABEL.get(key);
+  return status && VALUE_COLORS[status];
 }
