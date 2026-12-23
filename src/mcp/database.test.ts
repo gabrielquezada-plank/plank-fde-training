@@ -121,6 +121,8 @@ describe("databaseServer", () => {
     const { contents } = await client.readResource({ uri: "db://tables" });
     const [resource] = contents;
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
+      "cache",
+      "cache_reads",
       "chunks",
       "contacts",
       "documents",

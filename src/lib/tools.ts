@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { asOf, cached } from "@/lib/cache";
+
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
 import { githubEnabled, githubTools } from "@/lib/github";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
@@ -20,16 +22,24 @@ export const calculator = tool({
   run: ({ expression }) => String(calculate(expression)),
 });
 
+/** How long a page is kept: a public page rarely changes within the hour. */
+const PAGE_AGE_MS = 60 * 60 * 1000;
+
 export const readUrl = tool({
   name: "read_url",
   description:
     "Fetches a public web page and returns its title and text, cut to 8,000 " +
-    "characters. Call it when the person gives a link, or to read a search " +
-    "result before relying on it.",
+    "characters. A page read in the last hour comes from a copy, and the " +
+    "answer starts with the time it was fetched (As of 14:02 UTC); say that " +
+    "time when you answer from it. Call it when the person gives a link, or " +
+    "to read a search result before relying on it.",
   input: z.object({ url: z.url().describe("An http or https URL") }),
   run: async ({ url }) => {
-    const page = await readPage(url);
-    return `${page.title}\n${page.url}\n\n${page.text}`;
+    const page = await cached(`page:${url}`, PAGE_AGE_MS, async () => {
+      const read = await readPage(url);
+      return `${read.title}\n${read.url}\n\n${read.text}`;
+    });
+    return `As of ${asOf(page.fetchedAt)}: ${page.value}`;
   },
 });
 

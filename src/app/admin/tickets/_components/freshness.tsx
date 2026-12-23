@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cacheSummary } from "@/lib/cache";
 import { freshness } from "@/lib/freshness";
 
 /** A lag in seconds as people read it: 2 s, 80 s, 14 min, 3 h. */
@@ -20,11 +21,12 @@ const plural = (n: number, one: string, many = `${one}s`) =>
 
 /**
  * How fresh the copy is: its size, the median lag by webhook beside the
- * pull's, and what the nightly reconciliation found. The fourth column is
- * kept for the page cache.
+ * pull's, what the nightly reconciliation found, and how the page cache
+ * did: a hit or a stale read is served from the cache.
  */
 export async function Freshness() {
-  const f = await freshness();
+  const [f, c] = await Promise.all([freshness(), cacheSummary()]);
+  const served = c.hits + c.stale;
   const cards = [
     {
       title: "The copy",
@@ -40,6 +42,14 @@ export async function Freshness() {
       title: "Reconciliation",
       value: `${f.missed} missed, ${f.gone} gone`,
       detail: "What the full pull fixed in the last day.",
+    },
+    {
+      title: "Page cache",
+      value:
+        c.reads === 0
+          ? "No reads"
+          : `${Math.round((served / c.reads) * 100)}% from cache`,
+      detail: `Last 7 days: ${plural(c.reads, "read")}, ${plural(c.hits, "hit")}, ${c.stale} stale, ${plural(c.misses, "miss", "misses")}. Median age served ${lag(c.age)}.`,
     },
   ];
   return (

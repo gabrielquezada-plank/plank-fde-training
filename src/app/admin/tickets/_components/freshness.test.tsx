@@ -8,6 +8,7 @@ beforeEach(async () => {
   await query("delete from tickets");
   await query("delete from contacts");
   await query("delete from sync_log");
+  await query("delete from cache_reads");
 });
 
 describe("Freshness", () => {
@@ -17,6 +18,20 @@ describe("Freshness", () => {
     expect(html).toContain("0 tickets");
     expect(html).toContain("— by webhook");
     expect(html).toContain("0 missed, 0 gone");
+    expect(html).toContain("No reads");
+  });
+
+  it("shows the page cache's reads, how they went and the median age served", async () => {
+    await query(
+      `insert into cache_reads (outcome, age_seconds) values
+         ('miss', 0), ('hit', 120), ('stale', 4000), ('hit', 300)`,
+    );
+
+    const html = renderToStaticMarkup(await Freshness());
+
+    expect(html).toContain("75% from cache");
+    expect(html).toContain("4 reads, 2 hits, 1 stale, 1 miss");
+    expect(html).toContain("Median age served 4 min");
   });
 
   it("reports the median lag by path and what the last day's reconciliation found", async () => {

@@ -318,3 +318,11 @@ its title. An invoice over $5,000
 waits for a person to check. Every change a rule makes is written down next to
 the record, with the rule's name, so anyone can see why a ticket landed where it
 did.
+
+**Cache with a stated age (a dated photocopy).** When WorkBot reads a public web
+page, it now keeps a copy for an hour, so asking about the same page again doesn't
+fetch it twice. Every answer from a page starts with the time the page was read,
+such as "As of 14:02 UTC", so the AI and the person reading know how old it is. An
+older copy is still answered at once while a fresh one is fetched in the
+background, and each customer's copies are kept apart. The tickets page shows how
+many reads came from the copy and how old the copies served were.

@@ -303,7 +303,9 @@ function fail(message: string): never {
 
 // tsx runs this file as CommonJS, so there is no top-level await. Exit when
 // the input ends: the database pool would otherwise keep the process alive.
-main().then(
+// Every turn, its tools included, runs under a tenant of its own, so the
+// terminal's cached pages and traces are kept apart from the web's visitors.
+withTrace({ tenant: "terminal" }, main).then(
   () => process.exit(0),
   (error) => fail((error as Error).message),
 );
