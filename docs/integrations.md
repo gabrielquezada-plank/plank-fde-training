@@ -113,7 +113,15 @@ Ticketing, end to end, on the route chosen above:
 - **The sync** (`src/inngest/sync-tickets.ts`, `pullTickets` in `src/lib/tickets.ts`): every
   15 minutes, and on **Sync now** at `/admin/tickets`, it pulls what changed since the newest
   change in the copy, 100 issues a page, into `tickets`, and records the pull in `syncs`.
-- **3 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
+- **One shape per concept** (`src/lib/unified.ts`): a ticket or a contact looks the same
+  whatever its source. `fromIssue` reads GitHub's list and webhook shapes alike, `fromLogin`
+  the people on an issue, `fromRequest` a WorkBot request (its team already set), and
+  `fromDocument` a document's sender (a job posting names nobody). The provider's record stays
+  whole in `raw`, and a field only one provider has stays there until a second one needs it.
+  Ids are `source#key`, such as `github#owner/repo#164`; a contact from a document is keyed by
+  its email, lower-cased, so a sender seen twice is one row, and the upsert fills only what the
+  row lacked. A ticket's version older than the row's is dropped.
+- **4 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
   whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. The web chat answers customers and
   doesn't get them.
 
@@ -122,8 +130,9 @@ Ticketing, end to end, on the route chosen above:
 | `find_ticket`       | `words`                            | none: it reads the local copy, never GitHub                                                | nothing; says when no ticket holds every word                                                                                                    |
 | `file_ticket`       | `title`, `body`, `key`, `dry_run`  | one new issue, readable by everyone with access, its body ending `Filed by WorkBot (KEY).` | a second issue under a key already used (returns the first); a write while the key's first is in flight; a malformed key; any write on `dry_run` |
 | `comment_on_ticket` | `number`, `text`, `key`, `dry_run` | one comment, ending `Commented by WorkBot (KEY).`                                          | the same as `file_ticket`, per key, apart from filings                                                                                           |
+| `find_contact`      | `words`                            | none: it reads `contacts`                                                                  | nothing; says when no contact holds every word; its description says the details are for replying, never for a ticket                            |
 
-No tool closes, reassigns, labels or deletes a ticket; GitHub's other issue tools are never
+No tool closes, reassigns, labels or deletes a ticket. `find_ticket` prints a ticket's team when a rule set one; GitHub's other issue tools are never
 shown to the model.
 
 ## The 3 routes compared

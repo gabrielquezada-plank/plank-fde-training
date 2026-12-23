@@ -20,8 +20,8 @@ describe("Tickets", () => {
   it("shows each ticket with its state, assignee, labels and link, and the last pull", async () => {
     await query(
       `insert into tickets
-         (id, source, number, title, body, state, assignee, labels, link, updated_at)
-       values ('acme/t#3', 'github', 3, 'Invoice paid twice', '', 'closed', 'dana',
+         (id, source, key, title, body, state, assignee, labels, link, updated_at)
+       values ('github#acme/t#3', 'github', 'acme/t#3', 'Invoice paid twice', '', 'closed', 'dana',
                '["finance"]', 'https://github.com/acme/t/issues/3', '2026-12-22T16:39:00Z')`,
     );
     await query(

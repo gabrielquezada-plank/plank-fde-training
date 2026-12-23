@@ -122,6 +122,7 @@ describe("databaseServer", () => {
     const [resource] = contents;
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
       "chunks",
+      "contacts",
       "documents",
       "filings",
       "inbox",

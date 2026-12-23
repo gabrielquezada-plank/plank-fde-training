@@ -300,7 +300,7 @@ describe("the generator", () => {
 
   it("writes documents of each kind in turn, numbered after the existing ones", async () => {
     const invoice = {
-      vendor: { name: "Acme", address: null },
+      vendor: { name: "Acme", address: null, email: null, phone: null },
       number: "INV-9",
       issued: "2026-10-01",
       due: null,

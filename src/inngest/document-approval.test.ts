@@ -22,7 +22,12 @@ vi.mock("@/lib/routing", async (original) => ({
 }));
 
 const INVOICE: Invoice = {
-  vendor: { name: "Acme Supplies Co.", address: "120 Harbor Road, Oakland" },
+  vendor: {
+    name: "Acme Supplies Co.",
+    address: "120 Harbor Road, Oakland",
+    email: null,
+    phone: null,
+  },
   number: "INV-4471",
   issued: "2026-10-01",
   due: "2026-10-31",

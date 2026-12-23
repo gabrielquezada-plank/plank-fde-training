@@ -3,11 +3,20 @@ import { z } from "zod";
 
 import { query } from "@/lib/db";
 import { McpToolError, type McpConnection } from "@/lib/mcp";
+import {
+  fromIssue,
+  fromLogin,
+  issueLogins,
+  upsertContact,
+  upsertTicket,
+  type Contact,
+} from "@/lib/unified";
 
 /**
- * The local copy of the customer's tickets. sync-tickets pulls what changed
- * since the newest row already stored and upserts it, so a closure overwrites
- * its row; searches read the copy, never the vendor. An issue deleted at the
+ * The local copy of the customer's tickets, in the one shape of unified.ts.
+ * sync-tickets pulls what changed since the newest row already stored and
+ * upserts it, so a closure overwrites its row, and the people on each issue
+ * become contacts; searches read the copy, never the vendor. An issue deleted at the
  * vendor stays here until a full pull clears it, which isn't built.
  */
 
@@ -23,42 +32,14 @@ const Timestamp = z
 /** Where the tickets come from; a second system is a second source. */
 export const SOURCE = "github";
 
-/** One issue as GitHub's MCP server lists it, with only the fields we keep. */
-const Issue = z.object({
-  number: z.number().int().positive(),
-  title: z.string(),
-  body: z.string().default(""),
-  state: z
-    .string()
-    .transform((s) => s.toLowerCase())
-    .pipe(z.enum(["open", "closed"])),
-  assignees: z.array(z.string()).default([]),
-  labels: z.array(z.string()).default([]),
-  updated_at: z.iso.datetime({ offset: true }),
-});
-type Issue = z.infer<typeof Issue>;
-
+/** A page of list_issues: its issues stay raw, for fromIssue to read. */
 const IssuePage = z.object({
-  issues: z.array(Issue),
+  issues: z.array(z.unknown()),
   pageInfo: z.object({
     hasNextPage: z.boolean(),
     endCursor: z.string().nullish(),
   }),
 });
-
-/** A ticket in the copy, the one shape every source maps to. */
-export type Ticket = {
-  id: string;
-  source: string;
-  number: number;
-  title: string;
-  body: string;
-  state: "open" | "closed";
-  assignee: string | null;
-  labels: string[];
-  link: string;
-  updatedAt: string;
-};
 
 /** The most issues one page asks for: the server's limit. */
 const PER_PAGE = 100;
@@ -71,7 +52,7 @@ export async function* issuePages(
   mcp: McpConnection,
   repository: string,
   options: { since?: string; perPage?: number } = {},
-): AsyncGenerator<Issue[]> {
+): AsyncGenerator<unknown[]> {
   const [owner, repo] = repository.split("/");
   let after: string | undefined;
   do {
@@ -99,7 +80,7 @@ export async function* issuePages(
 async function newestChange(repository: string): Promise<string | null> {
   const rows = await query(
     `select max(updated_at) as newest from tickets
-     where source = $1 and starts_with(id, $2)`,
+     where source = $1 and starts_with(key, $2)`,
     [SOURCE, `${repository}#`],
   );
   return Timestamp.nullable().parse(rows[0].newest);
@@ -122,28 +103,11 @@ export async function pullTickets(
     since: since ?? undefined,
     perPage: options.perPage,
   })) {
-    for (const issue of issues) {
-      await query(
-        `insert into tickets
-           (id, source, number, title, body, state, assignee, labels, link, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9, $10)
-         on conflict (id) do update set
-           title = excluded.title, body = excluded.body, state = excluded.state,
-           assignee = excluded.assignee, labels = excluded.labels,
-           link = excluded.link, updated_at = excluded.updated_at`,
-        [
-          `${repository}#${issue.number}`,
-          SOURCE,
-          issue.number,
-          issue.title,
-          issue.body,
-          issue.state,
-          issue.assignees[0] ?? null,
-          JSON.stringify(issue.labels),
-          `https://github.com/${repository}/issues/${issue.number}`,
-          issue.updated_at,
-        ],
-      );
+    for (const raw of issues) {
+      await upsertTicket(fromIssue(raw, repository));
+      for (const login of issueLogins(raw)) {
+        await upsertContact(fromLogin(login));
+      }
       count++;
     }
   }
@@ -159,24 +123,33 @@ export async function pullTickets(
 const TicketRow = z
   .object({
     id: z.string(),
-    source: z.string(),
-    number: z.number().int(),
+    source: z.enum(["github", "workbot"]),
+    key: z.string(),
     title: z.string(),
     body: z.string(),
     state: z.enum(["open", "closed"]),
     assignee: z.string().nullable(),
     // jsonb: both drivers return it parsed, so this checks its shape only.
     labels: z.array(z.string()),
+    team: z.string().nullable(),
     link: z.string(),
+    raw: z.unknown(),
+    applied: z.array(
+      z.object({
+        rule: z.string(),
+        field: z.string(),
+        from: z.unknown(),
+        to: z.unknown(),
+      }),
+    ),
     updated_at: Timestamp,
   })
-  .transform(({ updated_at, ...row }): Ticket => ({
-    ...row,
-    updatedAt: updated_at,
-  }));
+  .transform(({ updated_at, ...row }) => ({ ...row, updatedAt: updated_at }));
+/** A stored ticket: the one shape, plus what the rules changed. */
+export type StoredTicket = z.output<typeof TicketRow>;
 
 /** Every ticket in the copy, the latest change first. */
-export async function listTickets(): Promise<Ticket[]> {
+export async function listTickets(): Promise<StoredTicket[]> {
   await io();
   const rows = await query(
     `select * from tickets order by updated_at desc, id`,
@@ -185,24 +158,64 @@ export async function listTickets(): Promise<Ticket[]> {
 }
 
 /**
- * The tickets whose title or body holds every word, the latest change first.
- * No words, no tickets.
+ * A where clause that every word matches in one of the columns, and its
+ * parameters, escaped for ilike. No words, no clause.
  */
-export async function findTickets(words: string): Promise<Ticket[]> {
+function everyWord(
+  words: string,
+  columns: string[],
+): { where: string; params: string[] } | null {
   const terms = words.split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [];
+  if (terms.length === 0) return null;
   const params = terms.map((t) => `%${t.replace(/[\\%_]/g, "\\$&")}%`);
   const where = params
     .map(
       (_, i) =>
-        `(title ilike $${i + 1} escape '\\' or body ilike $${i + 1} escape '\\')`,
+        `(${columns.map((c) => `${c} ilike $${i + 1} escape '\\'`).join(" or ")})`,
     )
     .join(" and ");
+  return { where, params };
+}
+
+/**
+ * The tickets whose title or body holds every word, the latest change first.
+ * No words, no tickets.
+ */
+export async function findTickets(words: string): Promise<StoredTicket[]> {
+  const match = everyWord(words, ["title", "body"]);
+  if (!match) return [];
   const rows = await query(
-    `select * from tickets where ${where} order by updated_at desc, id limit 20`,
-    params,
+    `select * from tickets where ${match.where}
+     order by updated_at desc, id limit 20`,
+    match.params,
   );
   return z.array(TicketRow).parse(rows);
+}
+
+const ContactRow = z.object({
+  id: z.string(),
+  source: z.enum(["github", "document"]),
+  key: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  company: z.string().nullable(),
+  raw: z.unknown(),
+});
+
+/**
+ * The contacts whose name, email, phone or company holds every word, the
+ * latest seen first. No words, no contacts.
+ */
+export async function findContacts(words: string): Promise<Contact[]> {
+  const match = everyWord(words, ["name", "email", "phone", "company"]);
+  if (!match) return [];
+  const rows = await query(
+    `select * from contacts where ${match.where}
+     order by updated_at desc, id limit 20`,
+    match.params,
+  );
+  return z.array(ContactRow).parse(rows);
 }
 
 /** The source's last pull: when, from which change, how many rows. */

@@ -175,7 +175,7 @@ export const SCHEMA: readonly string[] = [
     primary key (name, version)
   )`,
   // The customer's tickets, copied from its ticketing system by sync-tickets.
-  // The id is owner/repo#number; labels are JSONB, a list the vendor shapes.
+  // Labels are JSONB, a list the vendor shapes. Day 28 reshapes it below.
   `create table if not exists tickets (
     id text primary key,
     source text not null,
@@ -214,4 +214,40 @@ export const SCHEMA: readonly string[] = [
     created_at timestamptz not null default now()`,
   `alter table filings drop constraint if exists filings_pkey`,
   `create unique index if not exists filings_kind_key_idx on filings (kind, key)`,
+  // Day 28: tickets in one shape whatever their source. The id becomes
+  // source#key, the provider's record is kept in raw, and what the rules
+  // changed in applied.
+  `alter table tickets add column if not exists key text`,
+  `alter table tickets add column if not exists team text`,
+  `alter table tickets add column if not exists raw jsonb`,
+  `alter table tickets add column if not exists
+    applied jsonb not null default '[]'`,
+  // Once: rows keyed owner/repo#number move under their source, and the
+  // number, now in the key, goes.
+  `do $$ begin
+    if exists (select 1 from information_schema.columns
+               where table_name = 'tickets' and column_name = 'number') then
+      -- A row already under its new id wins over its old copy.
+      delete from tickets old where not starts_with(old.id, old.source || '#')
+        and exists (select 1 from tickets new
+                    where new.id = old.source || '#' || old.id);
+      update tickets set key = id, id = source || '#' || id
+        where not starts_with(id, source || '#');
+      alter table tickets drop column number;
+    end if;
+  end $$`,
+  // People and businesses in one shape: logins on tickets and the senders of
+  // documents. The id is source#key, so the 2 never merge.
+  `create table if not exists contacts (
+    id text primary key,
+    source text not null,
+    key text not null,
+    name text,
+    email text,
+    phone text,
+    company text,
+    raw jsonb,
+    applied jsonb not null default '[]',
+    updated_at timestamptz not null default now()
+  )`,
 ];

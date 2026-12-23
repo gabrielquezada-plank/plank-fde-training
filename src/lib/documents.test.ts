@@ -1,6 +1,8 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { findContacts } from "@/lib/tickets";
+
 import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
 import type { Email, Invoice, JobPosting, Letter } from "@/lib/document-model";
@@ -51,7 +53,12 @@ function scripted(...replies: unknown[]) {
 }
 
 const INVOICE: Invoice = {
-  vendor: { name: "Acme Supplies Co.", address: "120 Harbor Road, Oakland" },
+  vendor: {
+    name: "Acme Supplies Co.",
+    address: "120 Harbor Road, Oakland",
+    email: null,
+    phone: null,
+  },
   number: "INV-4471",
   issued: "2026-10-01",
   due: "2026-10-31",
@@ -235,7 +242,12 @@ describe("ingest when the record can't be saved", () => {
       {
         data: {
           ...INVOICE,
-          vendor: { name: "Acme Supplies Co.", address: "Pier\u0000 9" },
+          vendor: {
+            name: "Acme Supplies Co.",
+            address: "Pier\u0000 9",
+            email: null,
+            phone: null,
+          },
         },
         confidence: scores(INVOICE),
       },
@@ -280,6 +292,33 @@ describe("the documents table", () => {
     await deleteRequest(request.id);
     expect(await listDocuments(request.id)).toEqual([]);
     expect(await listDocuments("not-a-uuid")).toEqual([]);
+  });
+});
+
+describe("saveDocument", () => {
+  it("keeps the document's sender as a contact", async () => {
+    await query("delete from contacts");
+    const request = await createRequest({
+      title: "Doc",
+      details: "Doc",
+      team: "finance",
+    });
+    await saveDocument({
+      requestId: request.id,
+      type: "invoice",
+      name: "a.pdf",
+      data: INVOICE,
+      confidence: {},
+      review: [],
+    });
+
+    expect(await findContacts("Acme")).toEqual([
+      expect.objectContaining({
+        source: "document",
+        name: "Acme Supplies Co.",
+        company: "Acme Supplies Co.",
+      }),
+    ]);
   });
 });
 

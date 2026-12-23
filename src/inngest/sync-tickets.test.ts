@@ -69,6 +69,8 @@ describe("sync-tickets", () => {
     expect(github.connect).toHaveBeenCalledWith({ readOnly: true });
     expect(close).toHaveBeenCalledOnce();
     const rows = await query("select id, state from tickets");
-    expect(rows).toEqual([{ id: "fieldstone/tickets#7", state: "open" }]);
+    expect(rows).toEqual([
+      { id: "github#fieldstone/tickets#7", state: "open" },
+    ]);
   });
 });

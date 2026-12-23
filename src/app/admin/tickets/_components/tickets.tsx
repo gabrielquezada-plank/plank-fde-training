@@ -8,6 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { lastSync, listTickets } from "@/lib/tickets";
+import { ticketRef } from "@/lib/unified";
 
 /** A day and time in UTC, such as 22 Dec 2026, 16:39. */
 const when = (iso: string) =>
@@ -57,7 +58,7 @@ export async function Tickets() {
                     href={ticket.link}
                     className="font-medium underline-offset-4 hover:underline"
                   >
-                    #{ticket.number} {ticket.title}
+                    {ticketRef(ticket)} {ticket.title}
                   </a>
                 </TableCell>
                 <TableCell className={head}>

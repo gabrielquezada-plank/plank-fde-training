@@ -54,6 +54,14 @@ export const Invoice = z.object({
         .string()
         .nullable()
         .describe("The vendor's postal address on one line, or null."),
+      email: z
+        .string()
+        .nullable()
+        .describe("The vendor's email address as printed, or null."),
+      phone: z
+        .string()
+        .nullable()
+        .describe("The vendor's phone number as printed, or null."),
     })
     .describe("Who sent the invoice."),
   number: z
