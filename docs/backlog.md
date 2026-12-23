@@ -1605,3 +1605,76 @@ cell labelled, with the choice and D20. (PR #279)
 The code counts 147 lines of client, 283 of sync and 323 of tools (the course's run: 57, 70,
 140). The token's expiry and the time to make it stay unknown, since neither was recorded.
 Composio and Nango were not run; their cells cite their pages.
+
+## WB-110: Map sources to one shape
+
+A ticket and a contact have one shape whatever their source, so tools and rules are written
+once. (PR #281)
+
+- [x] src/lib/unified.ts: Ticket and Contact, fromIssue (list or webhook shape), fromLogin, fromRequest with its team already set
+- [x] fromDocument maps an invoice's vendor, an email's From and a letter's writer to a contact; a job posting maps to nothing
+- [x] upsertTicket and upsertContact run the rules and record what changed in applied
+- [x] A document contact is keyed by its email, lower-cased; a second sighting fills only what the row lacks, and the id carries the source
+- [x] The invoice schema gains the vendor's email and phone, both nullable
+- [x] The migration appends 4 columns to tickets and adds contacts; a guarded block re-keys Day 27's rows once
+- [x] find_ticket reads the one shape, and a new find_contact reads contacts
+- [x] Tests: the 2 issue shapes map equal, requests and documents map, a contact seen twice is one row, the team from the rules, older versions dropped
+
+A ticket's key keeps its repository (owner/repo#N), so the per-repository cursor still works.
+The routing sat behind a placeholder applyRules until WB-112 replaced it. No live calls.
+
+## WB-111: Keep the copy fresh
+
+A webhook and a nightly full pull join the 15-minute pull, and each path logs how far behind
+it left the copy. (PR #282)
+
+- [x] src/inngest/sync.ts: one sync every 15 minutes and on demand, pulling issues, then mapping every request and contact
+- [x] reconcile runs nightly as the same pull with full: true, asking for open and closed issues by name
+- [x] POST /api/webhooks/github checks X-Hub-Signature-256 in constant time and passes only issues events for GITHUB_REPO
+- [x] A deleted issue's row is dropped, any other action replaces it, each delivery logs its lag; 401, 204 and 400 as specified
+- [x] pullTickets(mcp, { full: true }) logs missed and gone, and drops what GitHub no longer lists
+- [x] /admin/tickets gains Reconcile now and 4 cards: size, median lag, reconciliation, and the page cache
+- [x] Tests: the sync's steps with and without a ticketing system, the reconciliation on a fake with a change and a deletion
+- [x] Tests of the webhook: good, deleted, labels both ways, wrong signature, another event or repository, malformed
+- [x] Live: a sandbox issue, signed as GitHub signs it, replaced its row; the reconciliation read the sandbox
+
+Without GITHUB_WEBHOOK_SECRET the route answers 503. The live webhook answered 200 stored,
+and Reconcile now read 7 issues with 0 missed and 0 gone. The live run caught the full pull
+overwriting the last pull's line, fixed in the PR. The page cache card shipped with WB-113.
+No model calls.
+
+## WB-112: Apply rules before the model
+
+content/rules.json holds 9 ordered rules that settle what has a right answer before the model
+reads it, and every change is recorded with its rule. (PR #283)
+
+- [x] content/rules.json: phones to E.164, a company from an email's domain, a team by label or by title, a USD invoice over $5,000 flagged
+- [x] src/lib/rules.ts: matches, missing and over; set, normalizePhone, companyFromEmail and flag; a duplicate id or unknown team refused at load
+- [x] The ticket and contact upserts apply their rules; an invoice's flag joins its review list in the inbox
+- [x] find_contact matches a phone typed any way against its E.164 form
+- [x] Tests: each rule, the routing order, a routed ticket left alone, the audit, ids unique and teams real
+- [x] Tried in the employee chat: a contact found by a differently typed phone, and ticket #3's team with the rule that set it
+- [x] /admin/tickets shows each ticket's team with its rule, and a contacts table with the rules beside each row
+
+There are 9 rules instead of 6: the review showed that without the 3 label rules, labelled
+tickets had no team. The invoice flag runs at extraction, since saveDocument runs after a
+person approves. The first chat ($0.0023) found the contact but not ticket #3, so find_ticket
+now takes a number. A later chat refused the phone lookup until find_contact's description
+said contacts are outside the company. The routing keywords restate the filing rules until
+Day 29.
+
+## WB-113: Cache with a stated age
+
+read_url keeps a page for an hour per tenant and starts its answer with the time the page was
+fetched. (PR #284)
+
+- [x] src/lib/cache.ts: cached(key, maxAgeMs, fetch), keyed by tenant and key, reads a hit, stale or miss
+- [x] A stale read returns at once and replaces the value behind the read; every read is logged with its outcome and age
+- [x] read_url keeps a page an hour and answers "As of 14:02 UTC: ..."
+- [x] The fourth card on /admin/tickets: the reads, the hit rate and the median age served
+- [x] Tests: a miss, a fresh hit, a stale read and its replacement, the new value, the summary, another tenant missing
+- [x] Tried live: example.com read twice was a miss and then a hit, the answers gave the fetch time, and the card showed it
+
+Times are in UTC, since customer.json has no timezone, and the terminal runs every turn as
+tenant terminal. Two stale reads at once may both refetch, which is accepted. The Codex
+review made the read log best-effort. The Haiku chat cost $0.0018.
