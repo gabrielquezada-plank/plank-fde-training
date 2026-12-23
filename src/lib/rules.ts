@@ -7,8 +7,8 @@ import { customer } from "@/lib/customer";
  * The rules that clean a record before the model reads it, as data: an
  * ordered table in content/rules.json, run in sequence, so each rule sees
  * the record as the rules before it left it. Anything with a right answer
- * (a phone's form, a company from a domain, a team from a title's words, a
- * threshold) is a rule; the model is for what needs judgment. The file is
+ * (a phone's form, a company from a domain, a team from a label or a title's
+ * words, a threshold) is a rule; the model is for what needs judgment. The file is
  * checked when this module loads, so a wrong table fails at start.
  */
 
@@ -98,9 +98,10 @@ function holds(condition: Condition, record: Record<string, unknown>) {
   if ("missing" in condition) return missing(value);
   if ("over" in condition)
     return typeof value === "number" && value > condition.over;
-  return (
-    typeof value === "string" && new RegExp(condition.matches, "i").test(value)
-  );
+  // A list, such as a ticket's labels, matches when one of its items does.
+  const values = Array.isArray(value) ? value : [value];
+  const pattern = new RegExp(condition.matches, "i");
+  return values.some((v) => typeof v === "string" && pattern.test(v));
 }
 
 /**

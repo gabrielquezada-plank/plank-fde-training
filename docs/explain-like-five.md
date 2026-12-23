@@ -313,7 +313,8 @@ answer, so WorkBot now does it with a short list of written rules instead of
 asking the AI. Phone numbers are stored the same way however they were typed, so
 "510.555.0142" finds a contact saved as "(510) 555-0142". A contact without a
 company gets one from their email address. A ticket without a team is sent to
-finance, support or operations by the words in its title. An invoice over $5,000
+finance, support or operations by a label naming the team, or else by the words in
+its title. An invoice over $5,000
 waits for a person to check. Every change a rule makes is written down next to
 the record, with the rule's name, so anyone can see why a ticket landed where it
 did.

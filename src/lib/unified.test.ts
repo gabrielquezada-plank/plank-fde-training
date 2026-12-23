@@ -303,7 +303,7 @@ describe("upsertTicket", () => {
       team: "operations",
       applied: [
         {
-          rule: "route-operations",
+          rule: "label-operations",
           field: "team",
           from: null,
           to: "operations",

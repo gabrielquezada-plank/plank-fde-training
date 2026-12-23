@@ -96,7 +96,7 @@ describe("POST /api/webhooks/github", () => {
 
     expect(response.status).toBe(200);
     expect(await query("select labels, team from tickets")).toEqual([
-      { labels: ["support"], team: "operations" },
+      { labels: ["support"], team: "support" },
     ]);
   });
 

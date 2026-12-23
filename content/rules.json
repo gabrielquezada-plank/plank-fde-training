@@ -3,62 +3,181 @@
     {
       "id": "phone-e164",
       "on": "contact",
-      "when": [{ "field": "phone", "matches": "(\\d\\D*){7,}" }],
-      "do": [{ "normalizePhone": "phone" }]
+      "when": [
+        {
+          "field": "phone",
+          "matches": "(\\d\\D*){7,}"
+        }
+      ],
+      "do": [
+        {
+          "normalizePhone": "phone"
+        }
+      ]
     },
     {
       "id": "company-from-email",
       "on": "contact",
       "when": [
-        { "field": "company", "missing": true },
-        { "field": "email", "matches": "@[^@]+\\.[a-z]+$" }
+        {
+          "field": "company",
+          "missing": true
+        },
+        {
+          "field": "email",
+          "matches": "@[^@]+\\.[a-z]+$"
+        }
       ],
-      "do": [{ "companyFromEmail": true }]
+      "do": [
+        {
+          "companyFromEmail": true
+        }
+      ]
+    },
+    {
+      "id": "label-finance",
+      "on": "ticket",
+      "when": [
+        {
+          "field": "team",
+          "missing": true
+        },
+        {
+          "field": "labels",
+          "matches": "^finance$"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "team": "finance"
+          }
+        }
+      ]
+    },
+    {
+      "id": "label-support",
+      "on": "ticket",
+      "when": [
+        {
+          "field": "team",
+          "missing": true
+        },
+        {
+          "field": "labels",
+          "matches": "^support$"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "team": "support"
+          }
+        }
+      ]
+    },
+    {
+      "id": "label-operations",
+      "on": "ticket",
+      "when": [
+        {
+          "field": "team",
+          "missing": true
+        },
+        {
+          "field": "labels",
+          "matches": "^operations$"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "team": "operations"
+          }
+        }
+      ]
     },
     {
       "id": "route-finance",
       "on": "ticket",
       "when": [
-        { "field": "team", "missing": true },
+        {
+          "field": "team",
+          "missing": true
+        },
         {
           "field": "title",
           "matches": "\\b(invoices?|refunds?|payments?|paid|charges?|billing|budget)\\b"
         }
       ],
-      "do": [{ "set": { "team": "finance" } }]
+      "do": [
+        {
+          "set": {
+            "team": "finance"
+          }
+        }
+      ]
     },
     {
       "id": "route-support",
       "on": "ticket",
       "when": [
-        { "field": "team", "missing": true },
+        {
+          "field": "team",
+          "missing": true
+        },
         {
           "field": "title",
           "matches": "\\b(customers?|returns?|labels?|orders?|accounts?|passwords?|help)\\b"
         }
       ],
-      "do": [{ "set": { "team": "support" } }]
+      "do": [
+        {
+          "set": {
+            "team": "support"
+          }
+        }
+      ]
     },
     {
       "id": "route-operations",
       "on": "ticket",
       "when": [
-        { "field": "team", "missing": true },
+        {
+          "field": "team",
+          "missing": true
+        },
         {
           "field": "title",
           "matches": "\\b(deliver(y|ies)|warehouse|dock|lights?|forklifts?|shipments?|site|printers?|laptops?)\\b"
         }
       ],
-      "do": [{ "set": { "team": "operations" } }]
+      "do": [
+        {
+          "set": {
+            "team": "operations"
+          }
+        }
+      ]
     },
     {
       "id": "invoice-over-5000",
       "on": "invoice",
       "when": [
-        { "field": "currency", "matches": "^USD$" },
-        { "field": "total", "over": 5000 }
+        {
+          "field": "currency",
+          "matches": "^USD$"
+        },
+        {
+          "field": "total",
+          "over": 5000
+        }
       ],
-      "do": [{ "flag": "total" }]
+      "do": [
+        {
+          "flag": "total"
+        }
+      ]
     }
   ]
 }

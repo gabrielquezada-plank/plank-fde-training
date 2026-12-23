@@ -11,10 +11,13 @@ const ticket = (title: string, team: string | null = null) => ({
 });
 
 describe("the table", () => {
-  it("has 6 rules with unique ids, and sets only real teams", () => {
+  it("has 9 rules with unique ids, and sets only real teams", () => {
     expect(RULES.map((r) => r.id)).toEqual([
       "phone-e164",
       "company-from-email",
+      "label-finance",
+      "label-support",
+      "label-operations",
       "route-finance",
       "route-support",
       "route-operations",
@@ -149,6 +152,18 @@ describe("ticket rules", () => {
     expect(record.team).toBe("finance");
     expect(changes).toEqual([
       { rule: "route-finance", field: "team", from: null, to: "finance" },
+    ]);
+  });
+
+  it("routes by a label naming a team before the title's words", () => {
+    const { record, changes } = applyRules("ticket", {
+      ...ticket("Invoice paid twice"),
+      labels: ["urgent", "Support"],
+    });
+
+    expect(record.team).toBe("support");
+    expect(changes).toEqual([
+      { rule: "label-support", field: "team", from: null, to: "support" },
     ]);
   });
 

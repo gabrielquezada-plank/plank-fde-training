@@ -5,6 +5,7 @@ import { connectMcp, remote, withMcp, type McpConnection } from "@/lib/mcp";
 import {
   findContacts,
   findTickets,
+  type StoredTicket,
   issuePages,
   once,
   type Once,
@@ -105,10 +106,17 @@ export function githubTools(
   if (!repository) throw new Error("GITHUB_REPO is not set.");
   const [owner, repo] = repository.split("/");
 
+  /** A ticket's team, and the rule that set it when one did. */
+  const team = (t: StoredTicket) => {
+    if (!t.team) return "";
+    const rule = t.applied.find((change) => change.field === "team")?.rule;
+    return ` (team ${t.team}${rule ? `, set by rule ${rule}` : ""})`;
+  };
+
   const findTicket = tool({
     name: "find_ticket",
     description:
-      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number (or \"request\" for a WorkBot request), state, title, team when known, and link, or says nothing matched.",
+      "Searches the customer's tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word. Call it before filing, to see whether the problem already has a ticket. Returns each match's number (or \"request\" for a WorkBot request), state, title, team when known (with the rule that set it), and link, or says nothing matched.",
     input: z.object({
       words: z
         .string()
@@ -120,8 +128,7 @@ export function githubTools(
       if (found.length === 0) return `No ticket matches "${words}".`;
       return found
         .map(
-          (t) =>
-            `${ticketRef(t)} [${t.state}] ${t.title}${t.team ? ` (team ${t.team})` : ""}: ${t.link}`,
+          (t) => `${ticketRef(t)} [${t.state}] ${t.title}${team(t)}: ${t.link}`,
         )
         .join("\n");
     },

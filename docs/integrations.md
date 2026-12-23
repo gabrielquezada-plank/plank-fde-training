@@ -140,9 +140,9 @@ Ticketing, end to end, on the route chosen above:
 - **Rules before the model** (`content/rules.json`, run by `applyRules` in `src/lib/rules.ts`):
   an ordered table of conditions (`matches` a pattern, `missing`, `over` a number) and actions
   (`set`, `normalizePhone`, `companyFromEmail`, `flag`), each rule seeing the record as the
-  ones before it left it. Its 6 rules normalize a phone to E.164, derive a company from an
-  email's domain, route a ticket without a team to finance, support or operations by its
-  **title's** words (not its body's), and flag a USD invoice over $5,000 for a person. Every
+  ones before it left it. Its 9 rules normalize a phone to E.164, derive a company from an
+  email's domain, route a ticket without a team to finance, support or operations by a label
+  naming the team and then by its **title's** words (not its body's), and flag a USD invoice over $5,000 for a person. Every
   change leaves `{rule, field, from, to}` in the row's `applied`, and a rule that changes
   nothing writes nothing. The file is checked at load: a duplicate id or a team that isn't in
   `content/customer.json` stops the app. The routing keywords restate the customer's filing
