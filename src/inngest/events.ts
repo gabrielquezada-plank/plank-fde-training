@@ -53,3 +53,14 @@ export const ticketsSyncRequested = eventType("tickets/sync-requested", {
     by: z.string().max(200).optional(),
   }),
 });
+
+/** Reconcile the tickets now, as the nightly schedule would. */
+export const ticketsReconcileRequested = eventType(
+  "tickets/reconcile-requested",
+  {
+    schema: z.object({
+      /** Who asked, for the log. */
+      by: z.string().max(200).optional(),
+    }),
+  },
+);

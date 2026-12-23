@@ -18,6 +18,7 @@ const pull = (github: ReturnType<typeof fakeGitHub>) =>
 beforeEach(async () => {
   await query("delete from tickets");
   await query("delete from syncs");
+  await query("delete from sync_log");
 });
 
 describe("pullTickets", () => {
@@ -31,7 +32,12 @@ describe("pullTickets", () => {
       issue(3, "2026-12-22T10:00:00Z"),
     ]);
 
-    expect(await pull(github)).toEqual({ since: null, count: 3 });
+    expect(await pull(github)).toEqual({
+      since: null,
+      count: 3,
+      missed: 0,
+      gone: 0,
+    });
 
     expect(lists(github)).toHaveLength(2);
     expect(lists(github)[0]).toMatchObject({
@@ -84,6 +90,8 @@ describe("pullTickets", () => {
     expect(await pull(github)).toEqual({
       since: "2026-12-22T10:00:00.000Z",
       count: 2,
+      missed: 0,
+      gone: 0,
     });
 
     expect(lists(github)).toEqual([
@@ -108,17 +116,49 @@ describe("pullTickets", () => {
       pullTickets(mcp, "fieldstone/other", { perPage: 2 }),
     );
 
-    expect(result).toEqual({ since: null, count: 1 });
+    expect(result).toEqual({ since: null, count: 1, missed: 0, gone: 0 });
     expect(lists(other)[0]).not.toHaveProperty("since");
     expect((await listTickets()).map((t) => t.id)).toContain(
       "github#fieldstone/other#1",
     );
   });
 
+  it("logs each change's lag, but neither the backfill nor the newest row seen again", async () => {
+    const issues = [
+      fakeIssue(1, "2026-12-20T10:00:00Z"),
+      fakeIssue(2, "2026-12-21T10:00:00Z"),
+    ];
+    const github = fakeGitHub(REPO, issues);
+    await pull(github);
+    expect(await query("select * from sync_log")).toEqual([]);
+    const changed = new Date(Date.now() - 75_000).toISOString();
+    issues[0] = fakeIssue(1, changed);
+
+    await pull(github);
+
+    const rows = await query<{
+      path: string;
+      ticket_id: string;
+      lag_seconds: number;
+    }>("select path, ticket_id, lag_seconds from sync_log");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      path: "pull",
+      ticket_id: `github#${REPO}#1`,
+    });
+    expect(rows[0].lag_seconds).toBeGreaterThanOrEqual(75);
+    expect(rows[0].lag_seconds).toBeLessThan(90);
+  });
+
   it("records the pull's time even when nothing came", async () => {
     const github = fakeGitHub(REPO, []);
 
-    expect(await pull(github)).toEqual({ since: null, count: 0 });
+    expect(await pull(github)).toEqual({
+      since: null,
+      count: 0,
+      missed: 0,
+      gone: 0,
+    });
 
     const sync = await lastSync();
     expect(sync).toMatchObject({ since: null, count: 0 });

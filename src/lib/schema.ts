@@ -174,7 +174,7 @@ export const SCHEMA: readonly string[] = [
     created_at timestamptz not null default now(),
     primary key (name, version)
   )`,
-  // The customer's tickets, copied from its ticketing system by sync-tickets.
+  // The customer's tickets, copied from its ticketing system by sync.
   // Labels are JSONB, a list the vendor shapes. Day 28 reshapes it below.
   `create table if not exists tickets (
     id text primary key,
@@ -250,4 +250,15 @@ export const SCHEMA: readonly string[] = [
     applied jsonb not null default '[]',
     updated_at timestamptz not null default now()
   )`,
+  // How far behind each path left the copy. pull and webhook carry a lag in
+  // seconds (a change's age when it landed); missed and gone are the rows a
+  // full pull had to fix, with no lag. Seconds fit an integer for 68 years.
+  `create table if not exists sync_log (
+    id bigint generated always as identity primary key,
+    path text not null check (path in ('pull', 'webhook', 'missed', 'gone')),
+    ticket_id text not null,
+    lag_seconds integer,
+    at timestamptz not null default now()
+  )`,
+  `create index if not exists sync_log_at_idx on sync_log (at desc)`,
 ];

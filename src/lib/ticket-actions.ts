@@ -7,30 +7,45 @@ import { githubConnect, githubEnabled } from "@/lib/github";
 import { withMcp } from "@/lib/mcp";
 import { pullTickets } from "@/lib/tickets";
 
-/** What Sync now returns for its form: what came, or an error. */
-export type SyncState = { error?: string; count?: number };
+/** What Sync now and Reconcile now return for their forms. */
+export type SyncState = {
+  error?: string;
+  count?: number;
+  missed?: number;
+  gone?: number;
+};
 
-/**
- * Pulls what changed since the last pull, as the 15-minute schedule does,
- * and refreshes the page. Its calls go to GitHub's server, not a model.
- */
-export async function syncNow(): Promise<SyncState> {
+/** Runs a pull, read-only, and refreshes the page; its calls go to GitHub. */
+async function run(full: boolean): Promise<SyncState> {
   if (!githubEnabled() || !GITHUB_REPO) {
     return { error: "Set GITHUB_TOKEN and GITHUB_REPO to sync the tickets." };
   }
   const repository = GITHUB_REPO;
   try {
-    const { count } = await withMcp(
+    const { count, missed, gone } = await withMcp(
       () => githubConnect({ readOnly: true }),
-      (mcp) => pullTickets(mcp, repository),
+      (mcp) => pullTickets(mcp, repository, { full }),
     );
     refresh();
-    return { count };
+    return full ? { count, missed, gone } : { count };
   } catch (error) {
-    console.error("syncNow:", error);
+    console.error(full ? "reconcileNow:" : "syncNow:", error);
     return {
       error:
         "The sync failed: GitHub refused the token or didn't answer. The copy below is the last one.",
     };
   }
+}
+
+/** Pulls what changed since the last pull, as the 15-minute schedule does. */
+export async function syncNow(): Promise<SyncState> {
+  return run(false);
+}
+
+/**
+ * Pulls every issue, as the nightly reconciliation does: it fixes what the
+ * other paths missed and drops what GitHub deleted.
+ */
+export async function reconcileNow(): Promise<SyncState> {
+  return run(true);
 }

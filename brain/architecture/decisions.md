@@ -327,6 +327,7 @@ tail, and a platform again when a sync is more than we want to own.**
 - **To turn it off:** unset `GITHUB_TOKEN` (or `GITHUB_REPO`): the 3 tools leave the chat and
   the sync skips. The copy stays in `tickets` until dropped.
 - **To remove it:** revert its code (`src/lib/mcp.ts`, `src/lib/github.ts`, `src/lib/tickets.ts`,
-  `src/inngest/sync-tickets.ts`, `/admin/tickets`) and drop the `tickets`, `syncs` and
-  `filings` tables.
+  `src/inngest/sync.ts`, `src/lib/freshness.ts`, `src/lib/github-webhook.ts`,
+  `src/app/api/webhooks/github/`, `/admin/tickets`) and drop the `tickets`, `syncs`,
+  `sync_log`, `contacts` and `filings` tables.
 - **Date:** 2026-12-22. [`docs/integrations.md`](../../docs/integrations.md)

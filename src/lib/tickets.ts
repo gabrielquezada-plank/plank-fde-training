@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
+import { lagSince, logSync } from "@/lib/freshness";
 import { McpToolError, type McpConnection } from "@/lib/mcp";
 import {
   fromIssue,
@@ -14,10 +15,11 @@ import {
 
 /**
  * The local copy of the customer's tickets, in the one shape of unified.ts.
- * sync-tickets pulls what changed since the newest row already stored and
+ * sync pulls what changed since the newest row already stored and
  * upserts it, so a closure overwrites its row, and the people on each issue
- * become contacts; searches read the copy, never the vendor. An issue deleted at the
- * vendor stays here until a full pull clears it, which isn't built.
+ * become contacts; searches read the copy, never the vendor. A webhook
+ * pushes changes between pulls, and the nightly full pull drops what the
+ * vendor deleted.
  */
 
 /** A timestamp as either driver returns it, as an ISO string. */
@@ -46,12 +48,13 @@ const PER_PAGE = 100;
 
 /**
  * The issues of owner/repo changed at or after since (all of them without
- * it), oldest change first, one page at a time, following the cursor.
+ * it), in one state or the server's default, oldest change first, one page
+ * at a time, following the cursor.
  */
 export async function* issuePages(
   mcp: McpConnection,
   repository: string,
-  options: { since?: string; perPage?: number } = {},
+  options: { since?: string; perPage?: number; state?: "OPEN" | "CLOSED" } = {},
 ): AsyncGenerator<unknown[]> {
   const [owner, repo] = repository.split("/");
   let after: string | undefined;
@@ -63,6 +66,7 @@ export async function* issuePages(
       direction: "ASC",
       perPage: options.perPage ?? PER_PAGE,
       ...(options.since ? { since: options.since } : {}),
+      ...(options.state ? { state: options.state } : {}),
       ...(after ? { after } : {}),
     });
     const page = IssuePage.parse(JSON.parse(text));
@@ -86,38 +90,95 @@ async function newestChange(repository: string): Promise<string | null> {
   return Timestamp.nullable().parse(rows[0].newest);
 }
 
+/** The states a full pull asks for by name, rather than trust a default. */
+const STATES = ["OPEN", "CLOSED"] as const;
+
 /**
  * Pulls what changed since the newest stored change (everything, the first
  * time), upserts each issue, and records the pull, even when nothing came.
  * since is inclusive, so the newest row comes again; the upsert makes that
- * harmless.
+ * harmless, and its lag isn't logged twice. Each change logs its lag, but the
+ * first pull (the backfill) doesn't: its lag is the age of old issues.
+ *
+ * full, the nightly reconciliation, pulls every issue, open and closed, and
+ * logs what the other paths missed instead of lags: missed for each issue
+ * the copy held an older version of (or none), gone for each row the system
+ * no longer lists, which it drops.
  */
 export async function pullTickets(
   mcp: McpConnection,
   repository: string,
-  options: { perPage?: number } = {},
-): Promise<{ since: string | null; count: number }> {
-  const since = await newestChange(repository);
+  options: { perPage?: number; full?: boolean } = {},
+): Promise<{
+  since: string | null;
+  count: number;
+  missed: number;
+  gone: number;
+}> {
+  const full = options.full ?? false;
+  const since = full ? null : await newestChange(repository);
+  const before = full ? await versions(repository) : new Map<string, string>();
+  const seen = new Set<string>();
   let count = 0;
-  for await (const issues of issuePages(mcp, repository, {
-    since: since ?? undefined,
-    perPage: options.perPage,
-  })) {
-    for (const raw of issues) {
-      await upsertTicket(fromIssue(raw, repository));
-      for (const login of issueLogins(raw)) {
-        await upsertContact(fromLogin(login));
+  let missed = 0;
+  for (const state of full ? STATES : [undefined]) {
+    for await (const issues of issuePages(mcp, repository, {
+      since: since ?? undefined,
+      perPage: options.perPage,
+      state,
+    })) {
+      for (const raw of issues) {
+        const ticket = fromIssue(raw, repository);
+        seen.add(ticket.id);
+        await upsertTicket(ticket);
+        for (const login of issueLogins(raw)) {
+          await upsertContact(fromLogin(login));
+        }
+        count++;
+        if (full) {
+          const stored = before.get(ticket.id);
+          if (stored === undefined || stored < ticket.updatedAt) {
+            await logSync("missed", ticket.id);
+            missed++;
+          }
+        } else if (since !== null && ticket.updatedAt !== since) {
+          await logSync("pull", ticket.id, lagSince(ticket.updatedAt));
+        }
       }
-      count++;
     }
   }
-  await query(
-    `insert into syncs (source, pulled_at, since, count) values ($1, now(), $2, $3)
+  let gone = 0;
+  for (const id of before.keys()) {
+    if (seen.has(id)) continue;
+    await query("delete from tickets where id = $1", [id]);
+    await logSync("gone", id);
+    gone++;
+  }
+  // The last pull's record is the 15-minute pull's; a full pull logs its
+  // findings in sync_log instead.
+  if (!full)
+    await query(
+      `insert into syncs (source, pulled_at, since, count) values ($1, now(), $2, $3)
      on conflict (source) do update set
        pulled_at = excluded.pulled_at, since = excluded.since, count = excluded.count`,
-    [SOURCE, since, count],
+      [SOURCE, since, count],
+    );
+  return { since, count, missed, gone };
+}
+
+/** Each stored ticket of the repository, by id, with its version. */
+async function versions(repository: string): Promise<Map<string, string>> {
+  const rows = await query(
+    `select id, updated_at from tickets
+     where source = $1 and starts_with(key, $2)`,
+    [SOURCE, `${repository}#`],
   );
-  return { since, count };
+  return new Map(
+    z
+      .array(z.object({ id: z.string(), updated_at: Timestamp }))
+      .parse(rows)
+      .map((row) => [row.id, row.updated_at]),
+  );
 }
 
 const TicketRow = z

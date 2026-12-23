@@ -258,6 +258,14 @@ export async function saveDocument(input: {
   return document;
 }
 
+/** Every document, oldest first: the sync maps each sender to a contact. */
+export async function everyDocument(): Promise<StoredDocument[]> {
+  const rows = await query(
+    `select ${COLUMNS} from documents order by created_at, id`,
+  );
+  return rows.map((row) => StoredDocument.parse(row));
+}
+
 /** A request's documents, newest first; none for an id that isn't a UUID. */
 export async function listDocuments(
   requestId: string,

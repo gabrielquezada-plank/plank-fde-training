@@ -152,6 +152,13 @@ export async function staleRequests(days: number): Promise<WorkRequest[]> {
   );
 }
 
+/** Every request, oldest first: the sync maps each into the tickets. */
+export async function everyRequest(): Promise<WorkRequest[]> {
+  return parse(
+    await query(`select ${COLUMNS} from requests order by created_at, seq`),
+  );
+}
+
 type Counts<K extends string> = Record<K, number>;
 
 export type RequestSummary = {

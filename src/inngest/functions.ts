@@ -2,7 +2,7 @@ import type { InngestFunction } from "inngest";
 
 import { documentApproval } from "@/inngest/document-approval";
 import { reminders } from "@/inngest/reminders";
-import { syncTickets } from "@/inngest/sync-tickets";
+import { reconcile, sync } from "@/inngest/sync";
 import { watch } from "@/inngest/watch";
 
 /**
@@ -12,6 +12,7 @@ import { watch } from "@/inngest/watch";
 export const functions: InngestFunction.Any[] = [
   documentApproval,
   reminders,
-  syncTickets,
+  reconcile,
+  sync,
   watch,
 ];

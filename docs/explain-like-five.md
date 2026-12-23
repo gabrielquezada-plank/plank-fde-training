@@ -299,3 +299,11 @@ original record is kept beside the tidy version. A sender who writes twice is on
 contact, and the second sighting only fills in what was missing. The assistant can
 now look people up by name, email, phone or company, and a ticket labelled with a
 team's name is given that team.
+
+**Keeping the copy fresh (a clock on the copy).** WorkBot's copy of the tickets now
+has 3 ways to stay current: it asks GitHub for changes every 15 minutes, GitHub
+tells it about a change the moment it happens, and once a night it reads every
+ticket to catch anything both missed, including tickets that were deleted. Each
+way writes down how old a change was when it arrived, so the tickets page shows
+the typical delay by each route instead of guessing, and what the nightly check
+had to fix.

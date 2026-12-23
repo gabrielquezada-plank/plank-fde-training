@@ -110,9 +110,25 @@ Ticketing, end to end, on the route chosen above:
 
 - **The MCP client** (`src/lib/mcp.ts`, with `githubConnect` in `src/lib/github.ts`): connect,
   list the tools, call one, close. Each call is cut off after a minute.
-- **The sync** (`src/inngest/sync-tickets.ts`, `pullTickets` in `src/lib/tickets.ts`): every
+- **The sync** (`sync` in `src/inngest/sync.ts`, `pullTickets` in `src/lib/tickets.ts`): every
   15 minutes, and on **Sync now** at `/admin/tickets`, it pulls what changed since the newest
-  change in the copy, 100 issues a page, into `tickets`, and records the pull in `syncs`.
+  change in the copy, 100 issues a page, into `tickets`, and records the pull in `syncs`. Then
+  it maps every WorkBot request into `tickets` and every document's sender into `contacts`.
+- **Freshness, measured** (`src/lib/freshness.ts`, the cards on `/admin/tickets`): 3 paths keep
+  the copy, and each logs how far behind it left it, in seconds, in `sync_log`.
+  - **The pull** logs each change's age when it lands. The backfill (the first pull) logs
+    nothing, since its lag is the age of old issues, and the newest row that `since` returns
+    again isn't logged twice.
+  - **The webhook** (`POST /api/webhooks/github`, `src/lib/github-webhook.ts`) checks
+    `X-Hub-Signature-256` against `GITHUB_WEBHOOK_SECRET` in constant time, takes only `issues`
+    events for `GITHUB_REPO`, and replaces the row through `fromIssue`, or drops it on
+    `deleted`. Without the secret it answers 503 and takes nothing; a wrong signature gets 401,
+    another event or repository 204, a body that isn't an issue 400. A redelivery is harmless
+    because of the upsert's version check, so `X-GitHub-Delivery` isn't stored.
+  - **The reconciliation** (`reconcile`, nightly at 03:00 UTC and on **Reconcile now**) pulls
+    every issue, asking for `OPEN` and then `CLOSED` by name. It logs `missed` for each issue
+    the copy held an older version of (or none), and `gone` for each row GitHub no longer
+    lists, which it drops.
 - **One shape per concept** (`src/lib/unified.ts`): a ticket or a contact looks the same
   whatever its source. `fromIssue` reads GitHub's list and webhook shapes alike, `fromLogin`
   the people on an issue, `fromRequest` a WorkBot request (its team already set), and
@@ -185,8 +201,8 @@ fine-grained token for that one repository with **Issues: read and write**. Put
    `LIVE_PROVIDER=anthropic pnpm exec vitest run --config vitest.live.config.mts src/lib/github.live.test.ts`
    files one issue, repeats it under the same key (and gets the first back), comments, and
    closes the issue. It writes to your repository.
-4. **The lines:** `wc -l src/lib/mcp.ts src/inngest/sync-tickets.ts`, and
-   `sed -n '1,44p' src/lib/github.ts | wc -l` with the other ranges in the table above.
+4. **The lines:** check out `521f5cf`, then `wc -l src/lib/mcp.ts src/inngest/sync-tickets.ts`,
+   and `sed -n '1,44p' src/lib/github.ts | wc -l` with the other ranges in the table above.
 
 ## The choice
 
@@ -218,7 +234,7 @@ flowchart LR
     MCP["GitHub's MCP server<br>toolset: issues"]
   end
   subgraph Inngest
-    Sync["sync-tickets<br>every 15 minutes,<br>since the newest change"]
+    Sync["sync<br>every 15 minutes,<br>since the newest change;<br>reconcile nightly, in full"]
   end
   subgraph App["WorkBot (src/lib)"]
     Client["MCP client<br>connect, list tools, call"]
