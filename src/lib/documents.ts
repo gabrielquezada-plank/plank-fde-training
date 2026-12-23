@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
+import { fromDocument, upsertContact } from "@/lib/unified";
 import {
   type Email,
   type Invoice,
@@ -224,7 +225,7 @@ const COLUMNS = `id, request_id as "requestId", type, name, data, confidence,
   review, created_at as "createdAt"`;
 
 /**
- * Keeps a document's record on its request. The jsonb values go in as JSON
+ * Keeps a document's record on its request, and its sender as a contact. The jsonb values go in as JSON
  * text cast through text, as saveReport does: postgres.js encodes a value
  * bound to a jsonb parameter itself, so text bound straight to jsonb would be
  * stored as one JSON string.
@@ -250,7 +251,11 @@ export async function saveDocument(input: {
       JSON.stringify(input.review),
     ],
   );
-  return StoredDocument.parse(rows[0]);
+  const document = StoredDocument.parse(rows[0]);
+  // The sender becomes a contact, or fills in the one already seen.
+  const contact = fromDocument(document);
+  if (contact) await upsertContact(contact);
+  return document;
 }
 
 /** A request's documents, newest first; none for an id that isn't a UUID. */

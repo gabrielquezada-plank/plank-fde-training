@@ -299,6 +299,12 @@ describe("the migration", () => {
     );
     for (const statement of SCHEMA.slice(0, day27 + 1))
       await db.query(statement);
+    // And one already under its new id, which wins over its old copy.
+    await db.query(
+      `insert into tickets (id, source, number, title, body, state, link, updated_at)
+       values ('github#acme/t#4', 'github', 4, 'New', '', 'open', 'x', now()),
+              ('acme/t#4', 'github', 4, 'Old', '', 'open', 'x', now())`,
+    );
     await db.query(
       `insert into tickets (id, source, number, title, body, state, link, updated_at)
        values ('acme/t#3', 'github', 3, 'Invoice paid twice', '', 'open',
@@ -310,10 +316,13 @@ describe("the migration", () => {
       for (const statement of SCHEMA) await db.query(statement);
     }
 
-    const { rows } = await db.query<{ id: string; key: string }>(
-      "select id, key from tickets",
+    const { rows } = await db.query<{ id: string; title: string }>(
+      "select id, title from tickets order by id",
     );
-    expect(rows).toEqual([{ id: "github#acme/t#3", key: "acme/t#3" }]);
+    expect(rows).toEqual([
+      { id: "github#acme/t#3", title: "Invoice paid twice" },
+      { id: "github#acme/t#4", title: "New" },
+    ]);
     const { rows: columns } = await db.query(
       `select 1 from information_schema.columns
        where table_name = 'tickets' and column_name = 'number'`,

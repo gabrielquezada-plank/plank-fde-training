@@ -227,7 +227,12 @@ export const SCHEMA: readonly string[] = [
   `do $$ begin
     if exists (select 1 from information_schema.columns
                where table_name = 'tickets' and column_name = 'number') then
-      update tickets set key = id, id = source || '#' || id;
+      -- A row already under its new id wins over its old copy.
+      delete from tickets old where not starts_with(old.id, old.source || '#')
+        and exists (select 1 from tickets new
+                    where new.id = old.source || '#' || old.id);
+      update tickets set key = id, id = source || '#' || id
+        where not starts_with(id, source || '#');
       alter table tickets drop column number;
     end if;
   end $$`,
