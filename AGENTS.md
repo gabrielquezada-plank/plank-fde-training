@@ -99,12 +99,15 @@ there picks the model, and `ROUTES` overrides it. Never put a model id in applic
 for tickets, with `GITHUB_TOKEN` and `GITHUB_REPO`). The model sees tools in WorkBot's words,
 never the vendor's; every write tool takes a key and a dry run and goes through `once` in
 `src/lib/tickets.ts`. `docs/integrations.md` compares the routes; D20 in the brain is the rule.
+Records from a source map into one shape in `src/lib/unified.ts`, rules go in
+`content/rules.json`, and a read of a source that isn't copied goes through `cached` and
+states its age; `docs/data-layer.md` holds the measurements, and D21 is the rule.
 
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.
 
-**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-113), one section of
+**Backlog:** `docs/backlog.md` copies the Linear tickets (WB-1 to WB-114), one section of
 acceptance criteria each. When a change implements a ticket, end the commit subject with
 its id, such as `(WB-6)`. Ticket ids go in commit subjects only, never in code.
 
