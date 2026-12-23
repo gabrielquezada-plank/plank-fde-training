@@ -94,8 +94,8 @@ code: a Client Component gets the assistant's name or the teams as props, and th
 schemas that check a team come from `src/lib/requests.ts`. A tenant is a build: build and
 start with the same `CUSTOMER`. The product's defaults are `content/defaults.json`, resolved
 with the customer's overrides and the environment in one place, `src/lib/settings.ts`. The
-product's rules (`content/rules.json`) name no team; a customer's go beside its file, as
-`<id>.rules.json`.
+product's rules (`content/rules.rules`) name no team; a customer's go beside its file, as
+`<id>.rules`. Rules are written in a small language, described in `docs/config.md`.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes
@@ -108,7 +108,7 @@ for tickets, with `GITHUB_TOKEN` and `GITHUB_REPO`). The model sees tools in Wor
 never the vendor's; every write tool takes a key and a dry run and goes through `once` in
 `src/lib/tickets.ts`. `docs/integrations.md` compares the routes; D20 in the brain is the rule.
 Records from a source map into one shape in `src/lib/unified.ts`, rules go in
-`content/rules.json`, and a read of a source that isn't copied goes through `cached` and
+`content/rules.rules` (or the customer's `.rules`), and a read of a source that isn't copied goes through `cached` and
 states its age; `docs/data-layer.md` holds the measurements, and D21 is the rule.
 
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the

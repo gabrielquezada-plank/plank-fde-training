@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import file from "../../content/rules.json";
+import { readFileSync } from "node:fs";
 import { customer } from "@/lib/customer";
 import {
   applyRules,
@@ -10,6 +10,12 @@ import {
   RULES,
   Rules,
 } from "@/lib/rules";
+import { parseRules } from "@/lib/rule-language";
+
+/** The product's rules, as the engine runs them. */
+const file = {
+  rules: parseRules(readFileSync("content/rules.rules", "utf8")),
+};
 
 const ticket = (title: string, team: string | null = null) => ({
   title,
@@ -50,13 +56,13 @@ describe("the table", () => {
       when: [{ field: "team", missing: true }],
       do: [{ set: { team: "support" } }],
     };
-    expect(() => loadRules({ rules: [team] })).toThrow(
+    expect(() => loadRules([team])).toThrow(
       /rule "route-legal" sets a team\. The product's rules name no team/,
     );
     expect(() =>
-      loadRules(file, { rules: [{ ...team, id: "phone-e164" }] }),
+      loadRules(file.rules, [{ ...team, id: "phone-e164" }]),
     ).toThrow(/phone-e164.*appears twice/);
-    expect(loadRules(file, { rules: [team] }).map((r) => r.id)).toEqual([
+    expect(loadRules(file.rules, [team]).map((r) => r.id)).toEqual([
       ...file.rules.map((r) => r.id),
       "route-legal",
     ]);
