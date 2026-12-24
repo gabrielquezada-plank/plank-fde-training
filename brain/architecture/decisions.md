@@ -354,7 +354,7 @@ paths, cleaned by rules before the model, and cache what isn't copied with its a
   deliveries need a public address, so the copy relies on the pull. Nothing alerts on a stale
   copy, and cache ages are per source, not per field.
 - **To turn it off:** unset `GITHUB_TOKEN` to stop the sync and the webhook (it answers 503
-  without `GITHUB_WEBHOOK_SECRET`). Empty `content/rules.json`'s `rules` to stop the rules.
+  without `GITHUB_WEBHOOK_SECRET`). Empty `content/rules.rules` and the customer's `.rules` to stop the rules.
   Call `readPage` directly in `read_url` (`src/lib/tools.ts`) to stop caching pages.
 - **Date:** 2026-12-23. [`docs/data-layer.md`](../../docs/data-layer.md)
 

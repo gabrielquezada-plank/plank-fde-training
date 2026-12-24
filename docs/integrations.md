@@ -137,7 +137,7 @@ Ticketing, end to end, on the route chosen above:
   Ids are `source#key`, such as `github#owner/repo#164`; a contact from a document is keyed by
   its email, lower-cased, so a sender seen twice is one row, and the upsert fills only what the
   row lacked. A ticket's version older than the row's is dropped.
-- **Rules before the model** (`content/rules.json`, run by `applyRules` in `src/lib/rules.ts`):
+- **Rules before the model** (`content/rules.rules` and the customer's, run by `applyRules` in `src/lib/rules.ts`):
   an ordered table of conditions (`matches` a pattern, `missing`, `over` a number) and actions
   (`set`, `normalizePhone`, `companyFromEmail`, `flag`), each rule seeing the record as the
   ones before it left it. Its 9 rules normalize a phone to E.164, derive a company from an

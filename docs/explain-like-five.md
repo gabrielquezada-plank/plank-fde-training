@@ -345,3 +345,10 @@ A second made-up company, Harbor Dental, proves it: its assistant is called Moll
 a Front Desk and a Billing team, and its chat falls back to a bigger model only if the
 usual one fails. Each company is its own build, so a page built for one never shows the
 other's name.
+
+**A language for the rules (writing rules as sentences).** The cleaning rules used to
+be a long JSON file that was hard to read. Now each rule reads almost like a sentence,
+such as "when team missing and title matches refund, do set team finance", in short
+files that are easy to compare when one changes. If someone, or later an AI, writes a
+rule with a typo, WorkBot refuses to start and points at the exact line and column, so a
+broken rule never runs. The same rules work exactly as before.

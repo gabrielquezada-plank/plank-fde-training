@@ -1,0 +1,27 @@
+# Fieldstone Supply's routing rules, run after the product's
+# (content/rules.rules). A ticket with no team goes by a label naming one,
+# then by its title's words.
+
+rule label-finance on ticket
+  when team missing and labels matches "^finance$"
+  do set team "finance"
+
+rule label-support on ticket
+  when team missing and labels matches "^support$"
+  do set team "support"
+
+rule label-operations on ticket
+  when team missing and labels matches "^operations$"
+  do set team "operations"
+
+rule route-finance on ticket
+  when team missing and title matches "\b(invoices?|refunds?|payments?|paid|charges?|billing|budget)\b"
+  do set team "finance"
+
+rule route-support on ticket
+  when team missing and title matches "\b(customers?|returns?|labels?|orders?|accounts?|passwords?|help)\b"
+  do set team "support"
+
+rule route-operations on ticket
+  when team missing and title matches "\b(deliver(y|ies)|warehouse|dock|lights?|forklifts?|shipments?|site|printers?|laptops?)\b"
+  do set team "operations"

@@ -19,7 +19,7 @@ flowchart LR
     Routes["Route handlers and<br>Server Actions"]
     Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
-    Config["Configuration the code reads:<br>content/defaults.json and ROUTES,<br>the prompt versions, content/customers/CUSTOMER.json,<br>content/rules.json, content/knowledge, content/eval"]
+    Config["Configuration the code reads:<br>content/defaults.json and ROUTES,<br>the prompt versions, content/customers/CUSTOMER.json,<br>content/rules.rules, content/knowledge, content/eval"]
   end
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]
@@ -83,6 +83,9 @@ crash or a deploy. Intake, voice and extraction have one fixed output shape, so 
 single calls against a Zod schema, not agents.
 
 ## The data in 5 lines
+
+What a deployment does (the defaults, the customer's file, the environment and the rules in
+their small language) is in [`config.md`](config.md).
 
 The customer's records (the ticket copy, contacts, the rules and the page cache) are written
 up with their measurements in [`data-layer.md`](data-layer.md).

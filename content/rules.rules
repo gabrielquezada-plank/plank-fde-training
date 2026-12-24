@@ -1,0 +1,19 @@
+# The product's rules: they clean a record before the model reads it, and
+# they name no team. A customer's routing rules sit beside its file, in
+# content/customers/<id>.rules, and run after these. The language is in
+# docs/config.md.
+
+# A phone with 7 or more digits, in any form, becomes E.164.
+rule phone-e164 on contact
+  when phone matches "(\d\D*){7,}"
+  do normalize phone
+
+# A contact with no company gets one from its email's domain.
+rule company-from-email on contact
+  when company missing and email matches "@[^@]+\.[a-z]+$"
+  do derive company from email
+
+# A USD invoice over 5,000 waits for a person.
+rule invoice-over-5000 on invoice
+  when currency matches "^USD$" and total over 5000
+  do flag total

@@ -9,7 +9,7 @@ import { applyRules } from "@/lib/rules";
  * One shape per concept, whatever system a record comes from. Each source has
  * a mapping here, and the provider's record stays whole in raw; a field only
  * one provider has stays in raw until a second one needs it. The upserts run
- * the rules of content/rules.json and keep what they changed in applied.
+ * the rules (content/rules.rules, then the customer's) and keep what they changed in applied.
  */
 
 /** A ticket, from GitHub or a WorkBot request. Its id is source#key. */

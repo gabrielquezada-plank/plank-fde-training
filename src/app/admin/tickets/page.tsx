@@ -56,7 +56,8 @@ export default function AdminTicketsPage() {
       <h2 className="mt-10 text-xl font-semibold tracking-tight">Contacts</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         The people and businesses on tickets and documents, after the rules in
-        content/rules.json: each row lists what a rule changed.
+        content/rules.rules and the customer&apos;s rules: each row lists what a
+        rule changed.
       </p>
       <div className="mt-4">
         <Suspense

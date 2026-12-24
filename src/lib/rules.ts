@@ -3,13 +3,14 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import product from "../../content/rules.json";
 import { customer, CUSTOMERS_DIR } from "@/lib/customer";
 import { CUSTOMER } from "@/lib/env";
+import { parseRules } from "@/lib/rule-language";
 
 /**
  * The rules that clean a record before the model reads it, as data: an
- * ordered table in content/rules.json, run in sequence, so each rule sees
+ * ordered table in the rules language (content/rules.rules, then the
+ * customer's), run in sequence, so each rule sees
  * the record as the rules before it left it. Anything with a right answer
  * (a phone's form, a company from a domain, a team from a label or a title's
  * words, a threshold) is a rule; the model is for what needs judgment. The file is
@@ -83,31 +84,39 @@ export const Rules = z
 export type Rules = z.infer<typeof Rules>;
 
 /**
- * The table WorkBot runs: the product's rules (content/rules.json), which
+ * The table WorkBot runs: the product's rules (content/rules.rules), which
  * name no team, then the customer's, beside its file
- * (content/customers/<id>.rules.json, optional). One table, so an id used in
- * both, or a team the customer lacks, stops the app at start.
+ * (content/customers/<id>.rules, optional). The grammar checks each file's
+ * form, with the line and column of a typo; this schema checks the meaning
+ * of the whole table, so an id used in both, or a team the customer lacks,
+ * stops the app at start.
  */
 export function loadRules(productFile: unknown, customerFile?: unknown) {
-  const own = Rules.parse(productFile).rules;
+  const own = Rules.parse({ rules: productFile }).rules;
   const named = own.find((rule) =>
     rule.do.some((action) => "set" in action && action.set.team !== undefined),
   );
   if (named)
     throw new Error(
-      `content/rules.json: rule "${named.id}" sets a team. The product's rules name no team; put it in the customer's rules, beside its file.`,
+      `content/rules.rules: rule "${named.id}" sets a team. The product's rules name no team; put it in the customer's rules, beside its file.`,
     );
   const theirs =
-    customerFile === undefined ? [] : Rules.parse(customerFile).rules;
+    customerFile === undefined
+      ? []
+      : Rules.parse({ rules: customerFile }).rules;
   return Rules.parse({ rules: [...own, ...theirs] }).rules;
 }
 
-const customerRules = path.join(CUSTOMERS_DIR, `${CUSTOMER}.rules.json`);
+const PRODUCT_RULES = path.join(process.cwd(), "content", "rules.rules");
+const customerRules = path.join(CUSTOMERS_DIR, `${CUSTOMER}.rules`);
 
 export const RULES = loadRules(
-  product,
+  parseRules(readFileSync(PRODUCT_RULES, "utf8"), "content/rules.rules"),
   existsSync(customerRules)
-    ? JSON.parse(readFileSync(customerRules, "utf8"))
+    ? parseRules(
+        readFileSync(customerRules, "utf8"),
+        `content/customers/${CUSTOMER}.rules`,
+      )
     : undefined,
 );
 

@@ -1,0 +1,10 @@
+# Harbor Dental's routing rules, run after the product's
+# (content/rules.rules): a ticket with no team goes by a label naming one.
+
+rule label-billing on ticket
+  when team missing and labels matches "^billing$"
+  do set team "billing"
+
+rule label-frontdesk on ticket
+  when team missing and labels matches "^front ?desk$"
+  do set team "frontdesk"

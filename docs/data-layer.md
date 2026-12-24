@@ -12,7 +12,7 @@ reached and why. The decision is D21 in
   the tools and the rules are written once.
 - **A copy in Postgres** answers the assistant. GitHub is read by 3 paths that each log how
   far behind they left the copy: a pull every 15 minutes, a webhook, and a nightly full read.
-- **Rules run before the model.** 9 rules (3 in `content/rules.json`, 6 beside the customer's file) normalize phones, derive
+- **Rules run before the model.** 9 rules (3 in `content/rules.rules`, 6 in `content/customers/fieldstone-supply.rules`) normalize phones, derive
   companies, route tickets and flag large invoices. Every change they make is recorded on the
   row.
 - **What isn't copied is cached**, and its age is stated. A web page is kept for an hour, and
@@ -56,8 +56,8 @@ cache.
 
 ## The rules
 
-The product's 3 rules, which name no team, are in `content/rules.json`; the customer's
-routing rules are beside its file, in `content/customers/<id>.rules.json`, read after the
+The product's 3 rules, which name no team, are in `content/rules.rules`; the customer's
+routing rules are beside its file, in `content/customers/<id>.rules`, read after the
 product's. Both are checked at load: a duplicate id, a product rule that sets a team, or a
 team that isn't in the customer's file stops the app. `applyRules` in `src/lib/rules.ts` runs the rules in
 order, and each rule sees the record as the rules before it left it. Every change leaves
