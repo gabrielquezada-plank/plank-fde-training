@@ -201,6 +201,70 @@ second entity needs only its description.
   those rows stay null and the generated read refuses them.
 - **Never edit a generated file.** Each starts with `// Generated from content/entities/`.
   `pnpm generate --check` regenerates them in memory and fails when a file differs, is
-  missing, or has no description. `pnpm check` runs it first, so CI catches a hand edit.
+  missing, or has no description. `pnpm check` runs it, so CI catches a hand edit.
 - **Keep the irregular parts in the generator.** When a description seems to need a
   condition of its own, the generator needs a new field type instead.
+
+## The check, as a task graph
+
+`pnpm check` runs 9 tasks through [Turborepo](https://turborepo.dev), as `turbo.json`
+declares them. They run in parallel, and a task whose inputs didn't change is restored from
+`.turbo/` instead of run.
+
+- **The root's 6:** `generate:check`, `lint`, `format:check`, `typecheck`, `test`, `build`.
+- **The site's 3:** `lint`, `typecheck`, `build`.
+- **One order matters:** each `build` waits for its `typecheck`, because `next typegen` and
+  `next build` both write `.next`. `generate:check` only reads, so it runs beside the rest: a
+  stale generated file still fails the check.
+
+| Run                                   | Time   |
+| ------------------------------------- | ------ |
+| The same work as a sequential chain   | 51.2 s |
+| Cold: every task runs (`--force`)     | 45.2 s |
+| Warm: nothing changed, all 9 restored | 0.11 s |
+
+One run each on an Apple M3 with 8 cores and 24 GB, with the Next.js compiler cache warm, so
+a machine's first build takes longer. Cold gains little because the test suite is most of
+the work: 35 s alone, 45 s when it shares the cores with the other tasks. The gain is in what
+doesn't run again.
+
+**What makes a task run again:**
+
+- **A file.** A root task reads every file git tracks or would track, docs and `site/`
+  included, because tests read the docs. So any edit reruns the root's tasks, and an edit
+  outside `site/` leaves the site's 3 restored, unless it changes `turbo.json` or a
+  dependency.
+- **`.env.local`,** for a build. Git ignores it but `next build` reads it, so `turbo.json`
+  names it. Only its hash is kept.
+- **A variable listed in `turbo.json`:** `CUSTOMER`, `DATABASE_URL`, `ROUTES` and `OUTAGE`, so
+  another tenant is another run. A task can't see a variable that isn't listed (strict mode),
+  so an unlisted one can't change a result that is then replayed.
+
+A failure is never cached. What the hash can't see is the machine: the ffmpeg and browser
+tests skip when the program is missing, and that pass is replayed after you install it. Run
+`pnpm check --force` then, and after changing Node. CI keeps a cache of its own, so a local
+skip never reaches it.
+
+## When to split the repository
+
+Not yet. WorkBot is one deployable, plus a small public site that shares no code with it.
+**A package with one reader is a layer, not a boundary**: it adds a manifest and a build
+order, and no one else gains.
+
+**The trigger** is a second app that needs WorkBot's code, or a second consumer of one of its
+modules. Then adopt this layout, in one move:
+
+```text
+apps/
+  web/        the Next.js app: today's src/app, src/components, src/inngest
+  site/       today's site/
+packages/
+  <name>/     only the module with 2 readers, such as the rules engine
+content/      stays at the root, read by every app
+turbo.json    stays; the root's tasks become apps/web's
+```
+
+- An app imports a package by its name (`@workbot/rules`), never by a path into it, and a
+  package never imports an app.
+- Each app and package has its own `AGENTS.md`, saying what it is for and what it may import.
+- There is still one lockfile, one `pnpm check` and one CI.

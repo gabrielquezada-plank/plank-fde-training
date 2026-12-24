@@ -24,7 +24,7 @@ Run them from the repository root, or drop `--filter workbot-site` inside `site/
 | `pnpm --filter workbot-site dev`   | Serve the site at http://localhost:3001 |
 | `pnpm --filter workbot-site check` | Lint, typecheck and build the site      |
 
-The root `pnpm check` runs the site's check last. This app has its own
+The root `pnpm check` runs the site's lint, typecheck and build. This app has its own
 `next.config.ts`, `tsconfig.json` and ESLint config; the root ones exclude `site/`.
 Prettier runs from the root for both apps.
 

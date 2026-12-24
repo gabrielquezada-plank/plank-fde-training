@@ -1,0 +1,33 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  // The graph pnpm check runs; docs/config.md explains it. //#name is a root
+  // task, and a plain name is the public site's (site/). Env mode is strict, the
+  // default: a task sees only the variables listed here, so one that isn't
+  // listed can't change a result the cache then replays.
+  // CI restores this cache and saves it again on every run, so it has a limit.
+  "cacheMaxSize": "500MB",
+  "tasks": {
+    "//#generate:check": {},
+    "//#lint": {},
+    "//#format:check": {},
+    "//#typecheck": {},
+    "//#test": {
+      "env": ["CI", "CUSTOMER", "DATABASE_URL", "OUTAGE", "ROUTES"]
+    },
+    // After typecheck: next typegen and next build both write .next. The
+    // .env files are ignored by git, so the hash has to name them.
+    "//#build": {
+      "dependsOn": ["//#typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["CUSTOMER", "DATABASE_URL", "OUTAGE", "ROUTES"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    },
+    "lint": {},
+    "typecheck": {},
+    "build": {
+      "dependsOn": ["typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    }
+  }
+}
