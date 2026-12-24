@@ -90,6 +90,19 @@ describe("proposeRule", () => {
     expect(calls[1].prompt).toContain("appears twice");
   });
 
+  it("refuses a field the kind doesn't have, read or written", async () => {
+    const { ask, calls } = scripted(
+      'rule route-x on ticket when amount over 5 do set team "finance"',
+      "rule route-x on ticket when team missing do derive company from email",
+    );
+    const refusal = proposeRule("x", ask);
+
+    await expect(refusal).rejects.toThrow(
+      /names amount, which a ticket doesn't have[\s\S]*names email, company, which a ticket doesn't have/,
+    );
+    expect(calls[1].prompt).toContain("A ticket has: title, body");
+  });
+
   it("refuses prose, a code fence or two rules as malformed, never repairing them", async () => {
     const { ask } = scripted(
       `\`\`\`\n${GOOD}\n\`\`\``,

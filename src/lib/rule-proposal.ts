@@ -89,10 +89,25 @@ ${printRules(rules)}
 Reply with the one rule alone, on one line: no prose, no code fence, no comment.`;
 }
 
+/** Every field a rule reads or writes. */
+function fieldsOf(rule: Rule): string[] {
+  const actions = rule.do.flatMap((a) =>
+    "set" in a
+      ? Object.keys(a.set)
+      : "normalizePhone" in a
+        ? [a.normalizePhone]
+        : "flag" in a
+          ? [a.flag]
+          : ["email", "company"],
+  );
+  return [...new Set([...rule.when.map((c) => c.field), ...actions])];
+}
+
 /**
  * The one rule a line holds, checked against the table it would join, or the
- * error that refuses it: the parser's (with its line and column) or the
- * schema's (a repeated id, a team the customer lacks, a bad pattern).
+ * error that refuses it: the parser's (with its line and column), the
+ * schema's (a repeated id, a team the customer lacks, a bad pattern), or a
+ * field its kind doesn't have.
  */
 function check(
   line: string,
@@ -102,7 +117,13 @@ function check(
     const parsed = parseRules(line, "the proposed rule");
     if (parsed.length !== 1)
       return { error: `Expected exactly one rule, got ${parsed.length}.` };
-    return { rule: loadRules([], [...rules, ...parsed]).at(-1)! };
+    const rule = loadRules([], [...rules, ...parsed]).at(-1)!;
+    const unknown = fieldsOf(rule).filter((f) => !FIELDS[rule.on].includes(f));
+    if (unknown.length)
+      return {
+        error: `Rule "${rule.id}" names ${unknown.join(", ")}, which a ${rule.on} doesn't have. A ${rule.on} has: ${FIELDS[rule.on].join(", ")}.`,
+      };
+    return { rule };
   } catch (error) {
     return { error: (error as Error).message };
   }
