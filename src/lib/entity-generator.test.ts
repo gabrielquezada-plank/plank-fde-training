@@ -114,7 +114,35 @@ describe("generate", () => {
     expect(tables).toContain("create table if not exists widgets (");
     expect(tables).toContain("title text not null,");
     expect(tables).toContain(
-      "alter table widgets add column if not exists title text",
+      "alter table widgets add column if not exists title text`",
+    );
+  });
+
+  it("fills the rows a new column finds with its default, quoted for SQL", () => {
+    const tables = generate([
+      Entity.parse({
+        ...base,
+        fields: [
+          ...base.fields,
+          {
+            name: "size",
+            label: "Size",
+            type: "choice",
+            options: ["s", "m"],
+            default: "m",
+          },
+          { name: "doors", label: "Doors", type: "number", default: 2 },
+          { name: "note", label: "Note", type: "text", default: "it's new" },
+        ],
+      }),
+    ])["src/lib/entities/tables.ts"];
+
+    expect(tables).toContain("add column if not exists size text default 'm'");
+    expect(tables).toContain(
+      "add column if not exists doors double precision default 2",
+    );
+    expect(tables).toContain(
+      "add column if not exists note text default 'it''s new'",
     );
   });
 });

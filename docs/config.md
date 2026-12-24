@@ -196,7 +196,9 @@ second entity needs only its description.
   - A `customer` entity's are at the root, `/<plural>` and `/api/<plural>`.
 - **Adding a field** touches one file, the description. The generator writes an
   `add column if not exists` for every field, so the new column reaches a database that
-  already has the table.
+  already has the table. A field with a `default` fills the rows already there with it.
+  **A required field added to an entity that has rows needs a default**: without one,
+  those rows stay null and the generated read refuses them.
 - **Never edit a generated file.** Each starts with `// Generated from content/entities/`.
   `pnpm generate --check` regenerates them in memory and fails when a file differs, is
   missing, or has no description. `pnpm check` runs it first, so CI catches a hand edit.

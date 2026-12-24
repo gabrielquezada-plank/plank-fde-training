@@ -17,7 +17,7 @@ export const ENTITY_TABLES: readonly string[] = [
   )`,
   `alter table locations add column if not exists name text`,
   `alter table locations add column if not exists city text`,
-  `alter table locations add column if not exists kind text`,
+  `alter table locations add column if not exists kind text default 'warehouse'`,
   `alter table locations add column if not exists dock_doors double precision`,
   `alter table locations add column if not exists notes text`,
   `create table if not exists vendors (
@@ -33,7 +33,7 @@ export const ENTITY_TABLES: readonly string[] = [
   `alter table vendors add column if not exists name text`,
   `alter table vendors add column if not exists contact_email text`,
   `alter table vendors add column if not exists phone text`,
-  `alter table vendors add column if not exists category text`,
-  `alter table vendors add column if not exists payment_terms_days double precision`,
+  `alter table vendors add column if not exists category text default 'supplies'`,
+  `alter table vendors add column if not exists payment_terms_days double precision default 30`,
   `alter table vendors add column if not exists notes text`,
 ];

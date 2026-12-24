@@ -68,13 +68,23 @@ function rowSchema(field: Field): string {
   return optional(field) ? `${schema}.nullable()` : schema;
 }
 
+/** A field's default as SQL, for the rows a new column finds. */
+const sqlDefault = (f: Field) =>
+  f.default === undefined
+    ? ""
+    : typeof f.default === "number"
+      ? ` default ${f.default}`
+      : ` default '${f.default.replace(/'/g, "''")}'`;
+
 const column = (f: Field) =>
   `${f.name} ${f.type === "number" ? "double precision" : "text"}`;
 
 /**
  * An entity's statements: the table, then one add column per field, so a
  * field added to a description reaches a database that already has the
- * table. An added column allows null there; the schema still requires it.
+ * table. A field with a default fills the rows already there with it; a
+ * required field without one would leave them null, which the read refuses,
+ * so a field added to an entity with rows needs a default (docs/config.md).
  */
 function tables(entity: Entity): string[] {
   const create = [
@@ -90,7 +100,7 @@ function tables(entity: Entity): string[] {
     create,
     ...entity.fields.map(
       (f) =>
-        `alter table ${entity.plural} add column if not exists ${column(f)}`,
+        `alter table ${entity.plural} add column if not exists ${column(f)}${sqlDefault(f)}`,
     ),
   ];
 }
@@ -440,7 +450,7 @@ export function generate(entities: readonly Entity[]): Record<string, string> {
 export const ENTITY_TABLES: readonly string[] = [
 ${entities
   .flatMap(tables)
-  .map((statement) => `  \`${statement}\`,`)
+  .map((statement) => `  \`${statement.replace(/[`\\]|\$\{/g, "\\$&")}\`,`)
   .join("\n")}
 ];
 `;
