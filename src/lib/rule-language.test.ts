@@ -201,14 +201,22 @@ describe("the files", () => {
 
   it("parses the examples in docs/config.md, which the schema accepts", () => {
     const doc = read("docs/config.md");
-    const example = doc.split("```text\n")[1].split("```")[0];
-    const table = parseRules(example, "docs/config.md");
-    expect(table.map((r) => r.id)).toEqual([
+    // The how-to's rule is indented inside its list; the reference's isn't.
+    const [howTo, reference] = [
+      "## How to add a rule",
+      "### Each production, by example",
+    ].map((heading) => {
+      const example = doc.split(`\n${heading}\n`)[1].split("```")[1];
+      return parseRules(example.replace(/^text\n/, ""), "docs/config.md");
+    });
+    expect(howTo.map((r) => r.id)).toEqual(["route-pallets"]);
+    expect(loadRules([], howTo)).toHaveLength(1);
+    expect(reference.map((r) => r.id)).toEqual([
       "phone-e164",
       "company-from-email",
       "invoice-over-5000",
       "route-finance",
     ]);
-    expect(loadRules([], table)).toHaveLength(4);
+    expect(loadRules([], reference)).toHaveLength(4);
   });
 });

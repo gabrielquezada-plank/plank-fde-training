@@ -100,7 +100,8 @@ schemas that check a team come from `src/lib/requests.ts`. A tenant is a build: 
 start with the same `CUSTOMER`. The product's defaults are `content/defaults.json`, resolved
 with the customer's overrides and the environment in one place, `src/lib/settings.ts`. The
 product's rules (`content/rules.rules`) name no team; a customer's go beside its file, as
-`<id>.rules`. Rules are written in a small language, described in `docs/config.md`.
+`<id>.rules`. Rules are written in a small language. `docs/config.md` has the steps to bring up a tenant,
+add a rule or add an entity.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes

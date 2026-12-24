@@ -320,7 +320,7 @@ Picked by cost, not by taste:
 
 1. **The customer into configuration (WB-102):** 11 files to edit for a second customer, the
    largest count, on the change most likely to come next. **After:** the customer lives in
-   `content/customer.json` (its name and what it is, the assistant's name, the teams with
+   `content/customers/<id>.json` (its name and what it is, the assistant's name, the teams with
    what each handles and their badge color and icon, where each kind of document is filed,
    the alert team, the departments, the sections customers may read, and the research desk's
    remit). `src/lib/customer.ts` parses it at load, and the 11 files read it, so a second
@@ -335,16 +335,16 @@ Picked by cost, not by taste:
 
 Before and after, measured:
 
-| Migration | Measure                                | Before (`e2779f3`) | After                           |
-| --------- | -------------------------------------- | ------------------ | ------------------------------- |
-| Customer  | Source files hard-coding this customer | 11                 | 0, plus `content/customer.json` |
-| Customer  | Files naming the company in code       | 1                  | 0                               |
-| Customer  | System prompt                          | sha256 `8d13488c…` | the same, byte for byte         |
-| Customer  | Smoke eval (chat, extraction, triage)  | not run            | 0.98, 1.00, 1.00, PASS          |
-| One agent | Lines in `lib/investigate.ts`          | 495                | 355                             |
-| One agent | Prompts, agents                        | 3, 3               | 1, 1                            |
-| One agent | Score on 17 knowledge cases            | 0.89               | 0.94 (same within 0.07)         |
-| One agent | Dollars, seconds per question          | $0.0039, 14.6 s    | $0.0020, 6.8 s                  |
+| Migration | Measure                                | Before (`e2779f3`) | After                   |
+| --------- | -------------------------------------- | ------------------ | ----------------------- |
+| Customer  | Source files hard-coding this customer | 11                 | 0, plus 1 customer file |
+| Customer  | Files naming the company in code       | 1                  | 0                       |
+| Customer  | System prompt                          | sha256 `8d13488c…` | the same, byte for byte |
+| Customer  | Smoke eval (chat, extraction, triage)  | not run            | 0.98, 1.00, 1.00, PASS  |
+| One agent | Lines in `lib/investigate.ts`          | 495                | 355                     |
+| One agent | Prompts, agents                        | 3, 3               | 1, 1                    |
+| One agent | Score on 17 knowledge cases            | 0.89               | 0.94 (same within 0.07) |
+| One agent | Dollars, seconds per question          | $0.0039, 14.6 s    | $0.0020, 6.8 s          |
 
 The decision record is D18 in [`brain/architecture/decisions.md`](../brain/architecture/decisions.md),
 and the principles, each with a test for a reviewer, are in

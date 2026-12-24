@@ -12,7 +12,8 @@ reached and why. The decision is D21 in
   the tools and the rules are written once.
 - **A copy in Postgres** answers the assistant. GitHub is read by 3 paths that each log how
   far behind they left the copy: a pull every 15 minutes, a webhook, and a nightly full read.
-- **Rules run before the model.** 9 rules (3 in `content/rules.rules`, 6 in `content/customers/fieldstone-supply.rules`) normalize phones, derive
+- **Rules run before the model.** 10 rules (3 in `content/rules.rules`, 7 in
+  `content/customers/fieldstone-supply.rules`) normalize phones, derive
   companies, route tickets and flag large invoices. Every change they make is recorded on the
   row.
 - **What isn't copied is cached**, and its age is stated. A web page is kept for an hour, and
@@ -63,17 +64,18 @@ team that isn't in the customer's file stops the app. `applyRules` in `src/lib/r
 order, and each rule sees the record as the rules before it left it. Every change leaves
 `{rule, field, from, to}` in the row's `applied`. A rule that changes nothing writes nothing.
 
-| Rule                 | On      | When                                                           | Does                               |
-| -------------------- | ------- | -------------------------------------------------------------- | ---------------------------------- |
-| `phone-e164`         | contact | the phone has 7 or more digits                                 | normalizes it to E.164             |
-| `company-from-email` | contact | no company, and the email has a domain                         | names the company after the domain |
-| `label-finance`      | ticket  | no team, and a label `finance`                                 | team: finance                      |
-| `label-support`      | ticket  | no team, and a label `support`                                 | team: support                      |
-| `label-operations`   | ticket  | no team, and a label `operations`                              | team: operations                   |
-| `route-finance`      | ticket  | no team, and the title says invoice, refund, payment, billing… | team: finance                      |
-| `route-support`      | ticket  | no team, and the title says customer, return, order, password… | team: support                      |
-| `route-operations`   | ticket  | no team, and the title says delivery, warehouse, dock, laptop… | team: operations                   |
-| `invoice-over-5000`  | invoice | USD and a total over 5,000                                     | flags the total for a person       |
+| Rule                       | On      | When                                                           | Does                               |
+| -------------------------- | ------- | -------------------------------------------------------------- | ---------------------------------- |
+| `phone-e164`               | contact | the phone has 7 or more digits                                 | normalizes it to E.164             |
+| `company-from-email`       | contact | no company, and the email has a domain                         | names the company after the domain |
+| `label-finance`            | ticket  | no team, and a label `finance`                                 | team: finance                      |
+| `label-support`            | ticket  | no team, and a label `support`                                 | team: support                      |
+| `label-operations`         | ticket  | no team, and a label `operations`                              | team: operations                   |
+| `route-finance`            | ticket  | no team, and the title says invoice, refund, payment, billing… | team: finance                      |
+| `route-support`            | ticket  | no team, and the title says customer, return, order, password… | team: support                      |
+| `route-operations`         | ticket  | no team, and the title says delivery, warehouse, dock, laptop… | team: operations                   |
+| `finance-duplicate-charge` | ticket  | the title says duplicate charge, charged twice, paid twice     | team: finance                      |
+| `invoice-over-5000`        | invoice | USD and a total over 5,000                                     | flags the total for a person       |
 
 **Measured** (PR #283, 2026-12-23):
 
@@ -101,7 +103,7 @@ uses it today: a page is kept for an hour, per tenant, and the answer starts `As
 - The unified shape for tickets and contacts, from 2 sources each.
 - The pull, the reconciliation and the webhook route, each logging its lag, and the 4 cards on
   `/admin/tickets`.
-- The 9 rules, checked at load, with their trail on every row.
+- The 10 rules, checked at load, with their trail on every row.
 - The page cache with a stated age, per tenant, with its hit rate on the card.
 
 ## Not built
