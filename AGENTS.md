@@ -22,7 +22,8 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm eval:generate`  | Candidate eval cases to review (API key, costs money)            |
 | `pnpm routes`         | Chat, extraction and triage evals per model size (API key)       |
 | `pnpm frameworks`     | Research agent on LangGraph, Claude or OpenAI SDK (paid)         |
-| `pnpm check`          | lint, Prettier check, typecheck, tests and build; CI runs this   |
+| `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
+| `pnpm check`          | generate --check, lint, Prettier, typecheck, tests and build; CI |
 
 **Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
 workspace (one lockfile). It has its own configs and `site/AGENTS.md`, and the root
@@ -134,6 +135,9 @@ Every change must follow these.
 - `src/inngest/` holds the workflow engine's client, events and functions, served at
   `/api/inngest`.
 - Import through the `@/` alias (`@/components/...`), not long relative paths.
+- Files that start with `// Generated from content/entities/` come from a description in
+  `content/entities/`. Never edit one: change the description and run `pnpm generate`.
+  `pnpm check` fails on a hand edit. `docs/config.md` describes the descriptions.
 
 **Server Components by default**
 

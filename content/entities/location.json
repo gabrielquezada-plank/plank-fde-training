@@ -1,0 +1,37 @@
+{
+  "name": "location",
+  "plural": "locations",
+  "label": "Locations",
+  "access": "employee",
+  "fields": [
+    {
+      "name": "name",
+      "label": "Name",
+      "type": "text",
+      "required": true,
+      "max": 120
+    },
+    {
+      "name": "city",
+      "label": "City",
+      "type": "text",
+      "required": true,
+      "max": 80
+    },
+    {
+      "name": "kind",
+      "label": "Kind",
+      "type": "choice",
+      "options": ["warehouse", "store", "office"],
+      "default": "warehouse"
+    },
+    { "name": "dock_doors", "label": "Dock doors", "type": "number" },
+    {
+      "name": "notes",
+      "label": "Notes",
+      "type": "text",
+      "multiline": true,
+      "max": 2000
+    }
+  ]
+}

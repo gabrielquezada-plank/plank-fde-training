@@ -1,8 +1,11 @@
+import { ENTITY_TABLES } from "@/lib/entities/tables";
+
 /**
  * The database schema, as statements that run in order on every start. Each
  * one is idempotent, so the list is safe against a new database or one that
  * already ran it. Never edit an earlier statement: a database that ran it
  * would not see the change. Add each change as a new statement at the end.
+ * The generated entities' tables (content/entities/) come last.
  */
 export const SCHEMA: readonly string[] = [
   `create table if not exists requests (
@@ -278,4 +281,5 @@ export const SCHEMA: readonly string[] = [
     at timestamptz not null default now()
   )`,
   `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
+  ...ENTITY_TABLES,
 ];

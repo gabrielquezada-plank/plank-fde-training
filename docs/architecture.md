@@ -294,6 +294,12 @@ Zod schema), `lib/requests.ts` (the insert and the columns read), `app/api/reque
 `components/request-table.tsx` (the list), `lib/intake.ts` (when triage fills it) and
 `lib/requests.test.ts`. No field was added, so this is the count, not a timed change.
 
+**A field on a generated entity: 1 file.** Vendors and locations are generated from
+descriptions in `content/entities/` (`pnpm generate`, [`config.md`](config.md)). A field is a
+line in the description, and the generator rewrites the table, the module, the page and the
+test. The location description is 37 lines and becomes 359 lines in 6 files, plus its
+statements in the tables index. Requests stay hand-written.
+
 **The public site's configuration: 13 files** for a page of 46 lines: `package.json`,
 `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `.gitignore`, `AGENTS.md`,
 `CLAUDE.md`, `src/app/layout.tsx`, `globals.css`, `icon.svg`, `not-found.tsx` and its test,

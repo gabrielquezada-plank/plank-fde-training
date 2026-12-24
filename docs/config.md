@@ -141,3 +141,66 @@ pnpm rule "..." --approve
 
 It runs on the Claude Code CLI (the subscription) by default. `--provider anthropic` runs
 the `generate` task's route on the API key, which is one or two Haiku calls.
+
+## Entities from descriptions
+
+A new kind of record, such as a vendor, is a short description in `content/entities/`,
+not code written by hand. `pnpm generate` turns each description into its files, so a
+second entity needs only its description.
+
+```json
+{
+  "name": "location",
+  "plural": "locations",
+  "label": "Locations",
+  "access": "employee",
+  "fields": [
+    {
+      "name": "name",
+      "label": "Name",
+      "type": "text",
+      "required": true,
+      "max": 120
+    },
+    {
+      "name": "kind",
+      "label": "Kind",
+      "type": "choice",
+      "options": ["warehouse", "store"],
+      "default": "warehouse"
+    },
+    { "name": "dock_doors", "label": "Dock doors", "type": "number" }
+  ]
+}
+```
+
+- **The schema:** `Entity` in `src/lib/entity-model.ts`.
+  - A field is `text` (with an optional `max` and `multiline`), `number` or `choice`
+    (with `options`). It may be `required` or have a `default`.
+  - The schema refuses what the generator can't handle: no required field, a name that
+    repeats, a field named `id` or `created_at`, a choice's default outside its options,
+    and a key it doesn't know.
+- **What it writes** for an entity, such as `vendor`:
+  - `src/lib/entities/vendor.ts`: the Zod schemas and the queries;
+  - `vendor-actions.ts` beside it: the form's action;
+  - the API route with its `types.ts` and a test. The test creates a record from the
+    required fields and is refused without the first one, naming it;
+  - the page, with the list and a form.
+- **Two indexes** the hand-written code imports:
+  - `src/lib/entities/tables.ts`, which `src/lib/schema.ts` runs last. It imports
+    nothing, because an entity's module imports the database, which imports the schema;
+  - `src/lib/entities/pages.ts`, which the admin and main navigation read.
+- **Where files go:** `access` decides.
+  - An `employee` entity's page is `/admin/<plural>` and its API `/api/admin/<plural>`,
+    so one check on the admin prefixes covers them.
+  - A `customer` entity's are at the root, `/<plural>` and `/api/<plural>`.
+- **Adding a field** touches one file, the description. The generator writes an
+  `add column if not exists` for every field, so the new column reaches a database that
+  already has the table. A field with a `default` fills the rows already there with it.
+  **A required field added to an entity that has rows needs a default**: without one,
+  those rows stay null and the generated read refuses them.
+- **Never edit a generated file.** Each starts with `// Generated from content/entities/`.
+  `pnpm generate --check` regenerates them in memory and fails when a file differs, is
+  missing, or has no description. `pnpm check` runs it first, so CI catches a hand edit.
+- **Keep the irregular parts in the generator.** When a description seems to need a
+  condition of its own, the generator needs a new field type instead.
