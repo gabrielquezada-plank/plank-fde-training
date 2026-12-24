@@ -1,14 +1,15 @@
 # Routing models by task
 
-Every call to a model names a **task**, and one table in
-[`src/lib/routing.ts`](../src/lib/routing.ts) picks the model for it. Model ids and prices
+Every call to a model names a **task**, and the routes in configuration pick the model for it:
+[`content/defaults.json`](../content/defaults.json), which a customer's file and `ROUTES` can
+override. [`src/lib/routing.ts`](../src/lib/routing.ts) reads the result. Model ids and prices
 stay in [`src/lib/providers.ts`](../src/lib/providers.ts); application code never names one.
 
 ## The layer
 
 - **A route** is a provider and a size, `anthropic/small` or `anthropic/large`. The sizes
   are places in the provider's model list: small is the first (Haiku), large the second
-  (Sonnet). The type is `` `${ProviderName}/${Size}` ``, so the compiler checks the table.
+  (Sonnet). The type is `` `${ProviderName}/${Size}` ``, and the files are checked against it at start.
 - **`modelFor(task)`** returns the task's routes as one model, a chain: each route answers
   when the one before fails with a retryable error (429, 5xx, a lost connection) before it
   returns. A chain of one route is that model. Every call is traced.

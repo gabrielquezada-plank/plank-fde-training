@@ -375,3 +375,10 @@ the app. They used to run one after another, every time. Now they run side by si
 WorkBot remembers the ones it already did: if nothing a check looks at has changed, it
 reuses the last answer. Doing all of it again takes about 45 seconds, only a little faster
 than before, but asking again when nothing changed takes a tenth of a second.
+
+**Write up config-first (the instruction booklet in the box).** Setting WorkBot up for a new
+company, adding a cleaning rule or adding a new kind of record no longer needs the person who
+built it. One page gives the numbered steps for each, and how to check that it worked. Each
+set of steps was followed once, which turned up things the page had left out, such as that
+every company needs its own database. The page also says plainly what isn't built yet, such as
+signing in, and when it would make sense to split the project into several.

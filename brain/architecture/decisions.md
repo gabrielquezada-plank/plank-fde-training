@@ -239,7 +239,7 @@ configuration, and the investigation became one agent.** Supersedes D7.
   2 largest costs became the 2 migrations. The principles are in
   [`principles.md`](principles.md).
 - **Decision:**
-  - What varies by customer lives in `content/customer.json`, parsed at load by
+  - What varies by customer lives in one file (`content/customers/<id>.json` since D22), parsed at load by
     `src/lib/customer.ts`. The tools, the document schemas, the workflow and the request's
     columns stay code.
   - An investigation is one agent with the knowledge tools, the web tools, `save_finding` and
@@ -268,7 +268,7 @@ configuration, and the investigation became one agent.** Supersedes D7.
   - One agent holds one context and one budget for documents and web pages alike, so a long
     web search can now spend the budget the documents needed.
 - **To reverse:**
-  - Customer: move a field from `content/customer.json` back into the file that reads it;
+  - Customer: move a field from the customer's file back into the file that reads it;
     the 11 readers are listed in `docs/architecture.md` (The counts), and
     `grep -rn "@/lib/customer" src` finds them.
   - Agents: restore the specialists from the commit before `918eafe`, with an eval that shows
@@ -344,7 +344,8 @@ paths, cleaned by rules before the model, and cache what isn't copied with its a
     record stays in `raw`.
   - The copy is kept by a 15-minute pull, a signed webhook and a nightly reconciliation, and
     each logs its lag in `sync_log`.
-  - `content/rules.json` runs before the model, and every change leaves a trail in `applied`.
+  - The rules (`.rules` files since D23) run before the model, and every change leaves a trail in
+    `applied`.
   - Reads of sources not copied go through `cached`, and the answer says how old they are.
 - **Evidence:** the pull's median lag was 72 s on the dev database. The reconciliation found
   0 missed and 0 gone across 7 sandbox issues (PR #282). The rules routed all 6 sandbox issues
@@ -380,3 +381,28 @@ paths, cleaned by rules before the model, and cache what isn't copied with its a
 - **To reverse:** inline the defaults into `src/lib/routing.ts` and import one customer file
   statically, as before.
 - **Date:** 2026-12-23. [`docs/routing.md`](../../docs/routing.md)
+
+## D23
+
+**Config-first: a tenant, a rule and an entity are each a file, checked at start or by the
+check, and the repository stays one app until a second one needs its code.**
+
+- **Context:** Day 29 moved what still needed code into files. It extends D22 (the levels) and
+  the rules of D21, and applies principles 1, 6 and 7 ([`principles.md`](principles.md)).
+- **Decision:**
+  - Rules are a small language with one grammar (`src/lib/rule-language.ts`), for a person's
+    line and a model's. A model may propose a rule; only a person's `--approve` writes it.
+  - An entity is a description in `content/entities/`. Its generated files are never edited:
+    `pnpm generate --check` fails on a hand edit.
+  - `pnpm check` is a Turborepo task graph with a cache, instead of a split into packages.
+- **Evidence:** each how-to in `docs/config.md` was followed once from the page. The location
+  entity is 37 lines of description for 359 generated. An unchanged check takes 0.11 s,
+  against 51.2 s for the old chain (PR #291).
+- **Kept, with its cost:** a grammar, a generator and `turbo.json` are ours to maintain. A test
+  names every rule and another every table, so adding one means updating a list. Each tenant
+  needs its own build and database.
+- **To revisit:** split into `apps/` and `packages/` when a second app needs WorkBot's code, or
+  a module gains a second consumer.
+- **To reverse:** delete a description's header check and edit its files by hand; put the chain
+  back in `package.json`'s `check`; write the rules as objects in `src/lib/rules.ts`.
+- **Date:** 2026-12-24. [`docs/config.md`](../../docs/config.md)

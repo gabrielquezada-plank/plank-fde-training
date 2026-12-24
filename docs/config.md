@@ -1,8 +1,111 @@
 # Configuration
 
-What a deployment does lives in files the code reads at start, not in code.
+What a deployment does lives in files the code reads at start, not in code. This page is
+for the person making the next change. Start with the how-to you need; the reference below
+explains each part. The decision is D23 in
+[`brain/architecture/decisions.md`](../brain/architecture/decisions.md).
 
-## The files, and the order they're read
+**Three kinds of thing, kept apart:**
+
+- **Schemas** say what can exist: `Customer` in `src/lib/customer.ts`, `Settings` in
+  `src/lib/settings.ts`, the rules' grammar, `Entity` in `src/lib/entity-model.ts`.
+- **Configuration** says what this deployment does: the files in `content/`.
+- **Code** says how to carry the configuration out. It names no customer and no team.
+
+| To do this                | Change                                  | Then run                   |
+| ------------------------- | --------------------------------------- | -------------------------- |
+| Bring up a tenant         | `content/customers/<id>.json`, `.rules` | `CUSTOMER=<id> pnpm build` |
+| Add a rule                | a `.rules` file, by hand or `pnpm rule` | `pnpm test src/lib/rules`  |
+| Add an entity, or a field | `content/entities/<name>.json`          | `pnpm generate`            |
+
+## How to bring up a tenant
+
+A tenant is a build: pages prerendered at build carry its name, so each tenant is built and
+started with its own `CUSTOMER`.
+
+1. Copy `content/customers/harbor-dental.json` to `content/customers/<id>.json`. The id is
+   lowercase words joined by hyphens, such as `alder-print`.
+2. Change every value. The ones that are easy to get wrong:
+   - **`filing.kinds`** names a team for all 4 kinds: `invoice`, `email`, `letter` and `job`.
+   - **`departments`** keeps Finance, IT, Operations, People and Support beside the tenant's
+     own. They own the documents in `content/knowledge/`, which every tenant shares today.
+   - **`color` and `icon`** come from the lists in `src/lib/customer.ts`.
+   - **`settings`** holds only what differs from `content/defaults.json`. Leave it out if
+     nothing does.
+3. Optional: write its routing rules in `content/customers/<id>.rules`
+   ([how to add a rule](#how-to-add-a-rule)).
+4. Give it its own database. `requests` and most tables don't record a tenant, so 2 tenants on one
+   `DATABASE_URL` would see each other's requests. To try it, use memory:
+
+   ```sh
+   CUSTOMER=<id> DATABASE_URL=memory:// pnpm build
+   CUSTOMER=<id> DATABASE_URL=memory:// pnpm start
+   ```
+
+5. **Check it worked:** the home page's button says "Ask" and the assistant's name, and
+   `/requests/new` offers the tenant's teams. A wrong value stops the build and names the
+   field, or the rule and the teams it could have used.
+6. To deploy it, make a second deployment with its own `CUSTOMER` and `DATABASE_URL`, and its
+   own `GITHUB_REPO` and `GITHUB_TOKEN` if it has tickets.
+
+## How to add a rule
+
+**By hand:**
+
+1. Pick the file: `content/rules.rules` if the rule names no team, or the customer's
+   `.rules` file if it routes to one of its teams.
+2. Add the rule at the end. Rules run in order, so a later rule sees what the earlier ones
+   changed. [Each production, by example](#each-production-by-example) shows the forms.
+
+   ```text
+   rule route-pallets on ticket
+     when team missing and title matches "\bpallets?\b"
+     do set team "operations"
+   ```
+
+3. For a product rule or one of Fieldstone's, add its id to the lists in `src/lib/rules.test.ts`
+   and `src/lib/rule-language.test.ts`. They name every rule, so none is added or lost by
+   accident.
+4. **Check it worked:** run `pnpm test src/lib/rules src/lib/rule-language`. A typo fails with the
+   file, the line and the column. For another tenant's rules, run its build instead.
+5. Restart the app. Rules are read at start, and they run on a record when it is next read
+   from its source.
+
+**Let the model write it:**
+
+1. Run `pnpm rule "<what the rule should do>"`. It prints the rule and the stored records it
+   would change, and writes nothing.
+2. If both look right, run it again with `--approve`. The model writes the rule anew, so
+   read the line it prints this time too. It goes in the customer's file.
+3. Do steps 3 to 5 above, then review the diff and commit it.
+
+It uses the Claude Code subscription by default. [Proposing a rule](#proposing-a-rule) says
+how it is checked.
+
+## How to add an entity
+
+1. Copy `content/entities/location.json` to `content/entities/<name>.json` and describe the
+   record. At least one field is `required`.
+2. Run `pnpm generate`. It writes the table, the queries, the API, a test and the page, and
+   adds the page to the navigation.
+3. Add the new table's name to the list in `src/mcp/database.test.ts`.
+4. **Check it worked:**
+
+   ```sh
+   pnpm generate --check
+   pnpm test src/app/api/admin/<plural> src/mcp/database
+   ```
+
+   A `customer` entity's test is in `src/app/api/<plural>`. With `pnpm dev`, add a record at
+   `/admin/<plural>`, or at `/<plural>` for a `customer` entity.
+
+5. Commit the description and the generated files together.
+
+To add a field, edit the description and do steps 2, 4 and 5. A required field on an entity that
+already has rows needs a `default`. Deleting a description removes its files at the next
+`pnpm generate`, but not its table or its rows.
+
+## The levels, and the order they're read
 
 1. **`content/defaults.json`:** the product's defaults, which are every task's routes and
    how long a cached page is kept.
@@ -15,6 +118,8 @@ What a deployment does lives in files the code reads at start, not in code.
 4. **`content/rules.rules`:** the product's rules, which name no team.
 5. **`content/customers/<CUSTOMER>.rules`:** the customer's rules, read after the product's.
    This file is optional.
+
+A user's preferences would be the next level; they aren't built (see [Not built](#not-built)).
 
 Every file is parsed at start. A wrong file stops the app with the file, then the field or
 the line and column.
@@ -104,24 +209,11 @@ rule route-finance on ticket
 A rule may span as many lines as it likes. The files keep one rule to a block: the first
 line names it, then a `when` line and a `do` line.
 
-## Adding a rule
-
-1. Write it in `content/rules.rules` if it names no team, or in the customer's `.rules`
-   file if it routes to one of its teams.
-2. Run `pnpm test src/lib/rule-language src/lib/rules`. The files are parsed there, as
-   they are at start.
-3. Start the app. A typo stops it with the file, the line and the column.
-
 ## Proposing a rule
 
 A model can write a rule too, because the language is short and the parser checks it.
 Configuration then becomes a place where the agent does safe work: it proposes, WorkBot
-checks, and a person approves.
-
-```sh
-pnpm rule "Tickets whose title mentions a duplicate charge belong to finance"
-pnpm rule "..." --approve
-```
+checks, and a person approves. This is what `pnpm rule` does:
 
 1. **The model proposes one line.** `proposeRule` in `src/lib/rule-proposal.ts` sends the
    model the grammar, the fields of each kind of record, the customer's teams and the
@@ -186,6 +278,9 @@ second entity needs only its description.
   - the API route with its `types.ts` and a test. The test creates a record from the
     required fields and is refused without the first one, naming it;
   - the page, with the list and a form.
+- **How much it writes:** `location.json` is 37 lines and becomes 359 lines in 6 files, plus its
+  statements in the tables index. A new field touches 1 file, against 10 for a field on the
+  hand-written `requests`.
 - **Two indexes** the hand-written code imports:
   - `src/lib/entities/tables.ts`, which `src/lib/schema.ts` runs last. It imports
     nothing, because an entity's module imports the database, which imports the schema;
@@ -268,3 +363,20 @@ turbo.json    stays; the root's tasks become apps/web's
   package never imports an app.
 - Each app and package has its own `AGENTS.md`, saying what it is for and what it may import.
 - There is still one lockfile, one `pnpm check` and one CI.
+
+## Not built
+
+- **A user's preferences,** the level after the environment. WorkBot has no user accounts
+  yet, only a visitor cookie.
+- **Sign-in.** Anyone who opens `/admin` or calls its API can use it, the generated pages
+  included. `access` in a description only decides where the files go.
+- **Several tenants in one deployment.** Each has its own build and its own database.
+- **Knowledge per tenant.** Every tenant reads the same `content/knowledge/`, and Harbor Dental
+  answers from Fieldstone's documents.
+- **Merging the routing words.** The title rules in a customer's `.rules` file repeat in
+  keywords what its teams' `handles` say in prose. Change one, and check the other.
+- **Editing or deleting a record of a generated entity,** or dropping a column. The generator
+  lists, creates and adds columns.
+- **The `apps/` and `packages/` layout,** until the trigger above.
+- **In the data layer:** real webhook deliveries, an alert on a stale copy and cache ages per
+  field ([`data-layer.md`](data-layer.md)).
