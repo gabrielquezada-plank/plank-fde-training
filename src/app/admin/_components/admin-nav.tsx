@@ -4,6 +4,8 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 
+import { ENTITY_PAGES } from "@/lib/entities/pages";
+
 const links = [
   { href: "/admin", label: "Overview", segment: null },
   { href: "/admin/inbox", label: "Inbox", segment: "inbox" },
@@ -14,7 +16,11 @@ const links = [
   { href: "/admin/tickets", label: "Tickets", segment: "tickets" },
   { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
   { href: "/admin/settings", label: "Settings", segment: "settings" },
-] as const;
+  // The generated entities' pages (content/entities/), by their folder.
+  ...ENTITY_PAGES.filter((page) => page.access === "employee").map(
+    ({ href, label }) => ({ href, label, segment: href.split("/")[2] }),
+  ),
+];
 
 /** The admin side navigation. The link for the current page is highlighted. */
 export function AdminNav() {

@@ -21,6 +21,7 @@
     "browse": "node --env-file-if-exists=.env.local --import tsx cli/browse.ts",
     "scrape": "node --env-file-if-exists=.env.local --import tsx cli/scrape.ts",
     "rule": "node --env-file-if-exists=.env.local --import tsx cli/rule.ts",
+    "generate": "node --import tsx cli/generate.ts",
     "extract": "node --env-file-if-exists=.env.local --import tsx cli/extract.ts",
     "github:probe": "node --env-file-if-exists=.env.local --import tsx cli/github-probe.ts",
     "inngest": "inngest-cli dev -u http://localhost:3000/api/inngest",
@@ -31,7 +32,7 @@
     "routes": "node --env-file-if-exists=.env.local --import tsx cli/routes.ts",
     "extract:eval": "node --env-file-if-exists=.env.local --import tsx cli/extract-eval.ts",
     "video": "node --env-file-if-exists=.env.local --import tsx cli/video.ts",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm --filter workbot-site check"
+    "check": "pnpm generate --check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm --filter workbot-site check"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.118",

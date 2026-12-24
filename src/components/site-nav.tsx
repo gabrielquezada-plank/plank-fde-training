@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { buttonVariants } from "@/components/ui/button";
+import { ENTITY_PAGES } from "@/lib/entities/pages";
 
 export const NAV_LINKS = [
   { href: "/chat", label: "Chat" },
@@ -14,7 +15,11 @@ export const NAV_LINKS = [
   { href: "/dashboards", label: "Dashboards" },
   { href: "/admin", label: "Admin" },
   { href: "/settings", label: "Settings" },
-] as const;
+  // The generated customer entities' pages (content/entities/).
+  ...ENTITY_PAGES.filter((page) => page.access === "customer").map(
+    ({ href, label }) => ({ href, label }),
+  ),
+];
 
 /** The header's links, with the section you're in highlighted. */
 export function NavLinks({ pathname = "" }: { pathname?: string }) {

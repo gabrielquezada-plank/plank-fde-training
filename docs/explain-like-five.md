@@ -360,3 +360,11 @@ one more try, and after that WorkBot refuses it. Before anything is saved, WorkB
 which stored tickets the rule would change. The rule is added to the customer's file only
 when the person says yes, so the AI can help with the setup but can never change it on
 its own.
+
+**Entities from descriptions (a recipe card instead of cooking from scratch).** A new kind
+of record, like vendors or locations, used to need a table, the code that saves and lists
+it, a web address for programs, a test and a page, all written by hand. Now someone writes
+a short card saying what the record has, such as a name, a city and the number of dock
+doors, and WorkBot writes all of those pieces from it. The vendors and locations pages in
+admin were made this way. Nobody edits the written pieces by hand: WorkBot's checks fail if
+someone does, so the card stays the one place to change.

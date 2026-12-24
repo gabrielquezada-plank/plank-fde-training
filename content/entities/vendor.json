@@ -1,0 +1,42 @@
+{
+  "name": "vendor",
+  "plural": "vendors",
+  "label": "Vendors",
+  "access": "employee",
+  "fields": [
+    {
+      "name": "name",
+      "label": "Name",
+      "type": "text",
+      "required": true,
+      "max": 120
+    },
+    {
+      "name": "contact_email",
+      "label": "Contact email",
+      "type": "text",
+      "max": 200
+    },
+    { "name": "phone", "label": "Phone", "type": "text", "max": 40 },
+    {
+      "name": "category",
+      "label": "Category",
+      "type": "choice",
+      "options": ["supplies", "services", "freight"],
+      "default": "supplies"
+    },
+    {
+      "name": "payment_terms_days",
+      "label": "Payment terms (days)",
+      "type": "number",
+      "default": 30
+    },
+    {
+      "name": "notes",
+      "label": "Notes",
+      "type": "text",
+      "multiline": true,
+      "max": 2000
+    }
+  ]
+}
