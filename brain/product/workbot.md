@@ -1,29 +1,37 @@
 # WorkBot, the product
 
-WorkBot is an enterprise workflow platform: it takes requests from Fieldstone Supply's
+WorkBot is an enterprise workflow platform: it takes requests from a company's
 employees and customers, answers questions from the company's own documents, and turns
 documents, calls and recordings into filed requests for the right team. How it runs is in
 [`docs/architecture.md`](../../docs/architecture.md).
 
+Each company is a tenant: a file in `content/customers/`, with its own build and database
+([D22](../architecture/decisions.md#d22)). There are 2, both made up: Fieldstone Supply, the
+default, and Harbor Dental. Setting one up is in [`docs/config.md`](../../docs/config.md).
+
 ## Surfaces and who uses each
 
-| Surface                                                                                           | Who                      | What it does                                                                             |
-| ------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
-| `/chat` ([`src/app/api/chat/route.ts`](../../src/app/api/chat/route.ts))                          | customers, the public    | Answers from the `faq` and `policies` sections only, with memory per visitor cookie      |
-| `/requests`, `/requests/new`, `/requests/<id>`                                                    | employees                | File, filter and follow requests; attach documents and recordings; run a research report |
-| `/voice`                                                                                          | employees                | A spoken call that asks at most 2 questions and files a request                          |
-| `/policies`, `/dashboards`                                                                        | employees                | Read the policies; see request and usage charts                                          |
-| `/admin` (inbox, requests, prompts, traces, assistant, settings)                                  | the team running WorkBot | Review doubtful documents, delete requests, version prompts, read traces                 |
-| API: `/api/chat`, `/api/intake`, `/api/documents`, `/api/voice`, `/api/generate`, `/api/requests` | other systems            | The same features as JSON, rate-limited                                                  |
-| Terminal: `pnpm chat`, `explain`, `scrape`, `browse`, `video`, `extract`, `eval`                  | engineers                | Run and measure the agents locally                                                       |
+| Surface                                                                                                                                         | Who                      | What it does                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/chat` ([`src/app/api/chat/route.ts`](../../src/app/api/chat/route.ts))                                                                        | customers, the public    | Answers from the `faq` and `policies` sections only, with memory per visitor cookie                                                                   |
+| `/requests`, `/requests/new`, `/requests/<id>`                                                                                                  | employees                | File, filter and follow requests; attach documents and recordings; run a research report                                                              |
+| `/voice`                                                                                                                                        | employees                | A spoken call that asks at most 2 questions and files a request                                                                                       |
+| `/policies`, `/dashboards`                                                                                                                      | employees                | Read the policies; see request and usage charts                                                                                                       |
+| `/admin` (inbox, requests, tickets, vendors, locations, prompts, traces, evals, assistant, settings)                                            | the team running WorkBot | Review doubtful documents, delete requests, version prompts, read traces and eval scores, see the ticket copy and its age, keep vendors and locations |
+| API: `/api/chat`, `/api/intake`, `/api/documents`, `/api/voice`, `/api/generate`, `/api/requests`, `/api/admin/vendors`, `/api/admin/locations` | other systems            | The same features as JSON; the ones that call a model are rate-limited                                                                                |
+| Terminal: `pnpm chat`, `explain`, `scrape`, `browse`, `video`, `extract`, `eval`, `rule`, `generate`                                            | engineers                | Run and measure the agents locally, propose a rule, generate an entity                                                                                |
 
-The teams a request can go to are `operations`, `support` and `finance`
-([`src/lib/request-model.ts`](../../src/lib/request-model.ts)).
+The teams a request can go to are the customer's: `operations`, `support` and `finance` for
+Fieldstone ([`content/customers/fieldstone-supply.json`](../../content/customers/fieldstone-supply.json)).
+
+The customer's tickets are copied from GitHub issues, and rules clean each record before a model
+reads it ([`docs/data-layer.md`](../../docs/data-layer.md)).
 
 ## What WorkBot does not do
 
-- It doesn't act on anything outside itself: no refunds, orders or account changes. It files
-  a request for a person.
+- It doesn't issue refunds, place orders or change accounts: it files a request for a person.
+  The one place it writes outside itself is the ticketing system, where the terminal chat can
+  file a ticket or comment on one. It never closes, reassigns or deletes a ticket.
 - The public chat doesn't read internal documents, save notes or search the web
   ([`customerTools`](../../src/lib/tools.ts)).
 - It doesn't sign anyone in: the admin area is open to whoever reaches it (a known gap).

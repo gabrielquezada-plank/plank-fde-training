@@ -1,6 +1,6 @@
 # Fieldstone Supply
 
-The customer WorkBot is built for: a company that sells shelving and boards, including
+The first customer WorkBot is built for, and the default tenant: a company that sells shelving and boards, including
 custom-cut orders, delivers them, and supports its customers
 ([`content/knowledge/faq/custom-cut-orders.md`](../../content/knowledge/faq/custom-cut-orders.md)).
 Nothing here is a contract: everything comes from the repository.
@@ -10,7 +10,7 @@ Nothing here is a contract: everything comes from the repository.
 - **Owners of documents:** Finance, IT, Operations, People and Support, each named as a
   document's `owner` ([`content/knowledge/AGENTS.md`](../../content/knowledge/AGENTS.md)).
 - **Teams that receive requests:** `operations`, `support` and `finance`
-  ([`src/lib/request-model.ts`](../../src/lib/request-model.ts)).
+  ([`content/customers/fieldstone-supply.json`](../../content/customers/fieldstone-supply.json)).
 
 ## Documents
 

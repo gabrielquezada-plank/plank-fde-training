@@ -11,7 +11,7 @@ what, and why each choice won over its alternative. Every claim names the file t
 flowchart LR
   subgraph Clients
     Web["Web app<br>chat, requests, voice, admin"]
-    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes"]
+    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes,<br>rule, generate"]
     Api["API callers<br>/api/chat, intake, documents,<br>voice, generate, requests"]
     Site["Public site<br>site/, static, no database"]
   end
@@ -19,21 +19,24 @@ flowchart LR
     Routes["Route handlers and<br>Server Actions"]
     Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
-    Config["Configuration the code reads:<br>content/defaults.json and ROUTES,<br>the prompt versions, content/customers/CUSTOMER.json,<br>content/rules.rules, content/knowledge, content/eval"]
+    Config["Configuration the code reads:<br>content/defaults.json and ROUTES,<br>the prompt versions, content/customers/CUSTOMER.json,<br>content/rules.rules and the customer's .rules,<br>content/knowledge, content/eval"]
+    Gen["Written by pnpm generate from<br>content/entities: tables, APIs, pages"]
   end
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications")]
-  Claude["Anthropic API<br>Haiku on every route"]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>tickets, contacts, sync_log, cache,<br>vendors, locations")]
+  Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
-  GH["GitHub issues, a sandbox repository,<br>through GitHub's MCP server<br>(chosen, Day 27)"]
+  GH["GitHub issues, a sandbox repository,<br>through GitHub's MCP server"]
   Web --> Routes
   Api --> Routes
   Term --> Lib
   Routes --> Lib
   Config --> Lib
+  Gen --> Routes
+  Gen --> Lib
   Routes -- events --> Fns
   Fns -- "calls back" --> Serve
   Serve --> Lib
@@ -51,8 +54,8 @@ which runs `claude -p` on a Claude Code subscription. That is a local testing pa
 production (`src/lib/claude-cli.ts`). The public site is a second deployable, `workbot-site`,
 with no database. The MCP servers in `.mcp.json` serve the coding CLIs on a developer's machine
 and are never deployed. A rendered copy of the diagram is in
-[`architecture.svg`](architecture.svg). GitHub issues is the customer's
-ticketing system as chosen for Day 27; how WorkBot reaches each system, and why, is in
+[`architecture.svg`](architecture.svg): render it again whenever the diagram changes. GitHub
+issues stands in for the customer's ticketing system; how WorkBot reaches each system, and why, is in
 [`integrations.md`](integrations.md). The section
 [Scored against the principles](#scored-against-the-principles) gives what each part costs.
 
@@ -72,6 +75,13 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 | Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                     | Haiku, through classify and extract                                          | none                                                                                                | filed, rejected, or expired after 3 days                      |
 | Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                       | none                                                                         | none                                                                                                | one pass, at 9:00 daily and hourly                            |
 | Golden-set judge (`lib/eval.ts`)                      | One structured call per case              | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
+| Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser  | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
+| Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                       | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
+
+On the API key, the terminal chat has more tools than the web chat: every
+knowledge section, `save_note`, `web_search` with a key, and, with `GITHUB_TOKEN`, `find_ticket`,
+`find_contact`, `file_ticket` and `comment_on_ticket` (`employeeTools`, `lib/tools.ts`). The web
+chat has none of these.
 
 **Why these patterns.** The chat answers one person in one thread, so one agent with a small
 toolset is enough. A second agent would add hand-offs without adding knowledge. The
@@ -93,9 +103,11 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
    `notifications`, `traces` and `prompts`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
-   `contacts` (logins on tickets and document senders, in one shape), `syncs` (each pull),
+   `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
+   pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
-   tenant, and how each read went). Tests and local runs use PGlite
+   tenant, and how each read went). `vendors` and `locations` come from descriptions in
+   `content/entities/` (`lib/entities/tables.ts`). Tests and local runs use PGlite
    (`lib/db.ts`).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
@@ -198,7 +210,7 @@ of 2 prompt versions cost $0.0389 for 137 calls.
   a call that fails with a retryable error (408, 429, 5xx, an overload, a lost connection)
   before its stream starts goes to the next model, with the same params. Today every
   route is Haiku alone, by choice, so there is no second model yet; adding one is a line
-  in the table or `ROUTES`. When no model answers, the chat shows "WorkBot cannot reach
+  in `content/defaults.json`, a customer's `settings` or `ROUTES`. When no model answers, the chat shows "WorkBot cannot reach
   its model right now. Try again in a minute." and a Retry button. `OUTAGE` rehearses it
   ([`docs/routing.md`](routing.md)).
 - **Fallbacks:** a failed summary falls back to the turns that fit. `browse_site` retries once,
@@ -206,7 +218,8 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 - **Guards:** `assertPublic` refuses private addresses on every fetch and redirect
   (`lib/tools/web.ts`). `recordTrace` never throws into a call. Memory extraction never
   breaks the chat.
-- **Watching:** an hourly `watch` alerts `operations` when over 10% of at least 10 calls failed
+- **Watching:** an hourly `watch` alerts the customer's `alerts` team (Fieldstone's is
+  `operations`) when over 10% of at least 10 calls failed
   in the last hour, or the day's spend passes `ALERT_DAILY_DOLLARS` ($5).
 
 ## Reliability as missing
