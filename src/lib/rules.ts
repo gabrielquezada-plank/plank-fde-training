@@ -18,8 +18,8 @@ import { parseRules } from "@/lib/rule-language";
  */
 
 /** What a rule runs on. */
-const ON = ["ticket", "contact", "invoice"] as const;
-type On = (typeof ON)[number];
+export const ON = ["ticket", "contact", "invoice"] as const;
+export type On = (typeof ON)[number];
 
 const Condition = z.union([
   z.strictObject({ field: z.string(), matches: z.string() }),
@@ -82,6 +82,8 @@ export const Rules = z
     });
   });
 export type Rules = z.infer<typeof Rules>;
+/** One checked rule, as the engine runs it. */
+export type Rule = Rules["rules"][number];
 
 /**
  * The table WorkBot runs: the product's rules (content/rules.rules), which

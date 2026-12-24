@@ -20,6 +20,7 @@
     "compare:retrieval": "node --env-file-if-exists=.env.local --import tsx cli/compare-retrieval.ts",
     "browse": "node --env-file-if-exists=.env.local --import tsx cli/browse.ts",
     "scrape": "node --env-file-if-exists=.env.local --import tsx cli/scrape.ts",
+    "rule": "node --env-file-if-exists=.env.local --import tsx cli/rule.ts",
     "extract": "node --env-file-if-exists=.env.local --import tsx cli/extract.ts",
     "github:probe": "node --env-file-if-exists=.env.local --import tsx cli/github-probe.ts",
     "inngest": "inngest-cli dev -u http://localhost:3000/api/inngest",

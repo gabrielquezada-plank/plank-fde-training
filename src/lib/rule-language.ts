@@ -7,7 +7,8 @@
 
 import * as ohm from "ohm-js";
 
-const grammar = ohm.grammar(String.raw`
+/** The grammar, in Ohm's notation: the parser's, and what a model is shown. */
+export const GRAMMAR = String.raw`
 Rules {
   File = Rule*
   Rule = kw<"rule"> ident kw<"on"> kind When Do
@@ -41,7 +42,9 @@ Rules {
   space += comment
   comment = "#" (~"\n" any)*
 }
-`);
+`;
+
+const grammar = ohm.grammar(GRAMMAR);
 
 type Condition =
   | { field: string; matches: string }
@@ -118,8 +121,13 @@ export function parseRules(text: string, file = "rules"): ParsedRule[] {
   return semantics(match).build();
 }
 
-/** A string as the language quotes it: a quote or backslash escaped. */
-const quote = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+/**
+ * A string as the language quotes it. A quote is escaped, and a backslash
+ * only where it must be (before a quote, a backslash or the closing quote),
+ * so a pattern prints as written: \b stays \b, and parses back the same.
+ */
+const quote = (text: string) =>
+  `"${text.replace(/\\(?=[\\"]|$)/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 function printCondition(c: Condition): string {
   if ("matches" in c) return `${c.field} matches ${quote(c.matches)}`;

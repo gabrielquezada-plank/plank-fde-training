@@ -24,7 +24,7 @@ const ticket = (title: string, team: string | null = null) => ({
 });
 
 describe("the table", () => {
-  it("has 9 rules, the product's then the customer's, setting only real teams", () => {
+  it("has 10 rules, the product's then the customer's, setting only real teams", () => {
     expect(RULES.map((r) => r.id)).toEqual([
       "phone-e164",
       "company-from-email",
@@ -35,6 +35,7 @@ describe("the table", () => {
       "route-finance",
       "route-support",
       "route-operations",
+      "finance-duplicate-charge",
     ]);
     const teams = customer.teams.map((t) => t.id);
     for (const rule of RULES)
@@ -189,7 +190,7 @@ describe("ticket rules", () => {
 
   it("routes by a label naming a team before the title's words", () => {
     const { record, changes } = applyRules("ticket", {
-      ...ticket("Invoice paid twice"),
+      ...ticket("Invoice sent to the wrong address"),
       labels: ["urgent", "Support"],
     });
 
@@ -202,11 +203,28 @@ describe("ticket rules", () => {
   it("leaves a routed ticket alone", () => {
     const { record, changes } = applyRules(
       "ticket",
-      ticket("Invoice paid twice", "support"),
+      ticket("Invoice sent to the wrong address", "support"),
     );
 
     expect(record.team).toBe("support");
     expect(changes).toEqual([]);
+  });
+
+  it("sends a duplicate charge to finance, even from another team", () => {
+    const { record, changes } = applyRules(
+      "ticket",
+      ticket("Invoice paid twice", "support"),
+    );
+
+    expect(record.team).toBe("finance");
+    expect(changes).toEqual([
+      {
+        rule: "finance-duplicate-charge",
+        field: "team",
+        from: "support",
+        to: "finance",
+      },
+    ]);
   });
 
   it("reads the title, not the body", () => {

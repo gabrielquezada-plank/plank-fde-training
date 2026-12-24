@@ -73,8 +73,9 @@ comment    = "#" { any - newline } ;
 - **A keyword is a whole word.** `on` is a keyword, but `online` is a name. A keyword can't
   be a name: `rule do on ticket` fails.
 - **Inside a string,** `\"` is a quote and `\\` is a backslash. Any other escape keeps its
-  backslash, so `"\d"` is the pattern `\d`. The printer escapes every quote and backslash,
-  so it writes `"\\d"`, which parses to the same `\d`.
+  backslash, so `"\d"` is the pattern `\d`. The printer escapes every quote, and a backslash
+  only before a quote, a backslash or the closing quote, so `\d` prints as `"\d"`, as a person
+  writes it, and parses back the same.
 
 ### Each production, by example
 
@@ -110,3 +111,33 @@ line names it, then a `when` line and a `do` line.
 2. Run `pnpm test src/lib/rule-language src/lib/rules`. The files are parsed there, as
    they are at start.
 3. Start the app. A typo stops it with the file, the line and the column.
+
+## Proposing a rule
+
+A model can write a rule too, because the language is short and the parser checks it.
+Configuration then becomes a place where the agent does safe work: it proposes, WorkBot
+checks, and a person approves.
+
+```sh
+pnpm rule "Tickets whose title mentions a duplicate charge belong to finance"
+pnpm rule "..." --approve
+```
+
+1. **The model proposes one line.** `proposeRule` in `src/lib/rule-proposal.ts` sends the
+   model the grammar, the fields of each kind of record, the customer's teams and the
+   rules so far, and asks for the rule alone.
+2. **WorkBot checks it.** The answer is trimmed and never repaired. If it doesn't parse,
+   repeats an id or names a team the customer lacks, it goes back to the model once,
+   with the error. A second bad line is refused with both errors, and the command exits
+   with an error.
+3. **A dry run shows what it would change.** `dryRun` applies the rule alone to up to 100
+   stored records of its kind, as the rules already shaped them, and prints each change,
+   such as `#162: team null → "operations"`. It writes nothing, and "Would change 0" is a
+   valid answer.
+4. **A person approves.** Only `--approve` writes. It appends the printed rule to the
+   customer's file, `content/customers/<CUSTOMER>.rules`, after checking that the whole
+   table still loads, so a write never leaves a file that stops the app. The next start
+   applies it. The command doesn't commit: the person reviews the diff and commits it.
+
+It runs on the Claude Code CLI (the subscription) by default. `--provider anthropic` runs
+the `generate` task's route on the API key, which is one or two Haiku calls.
