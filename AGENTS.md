@@ -23,11 +23,11 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm routes`         | Chat, extraction and triage evals per model size (API key)       |
 | `pnpm frameworks`     | Research agent on LangGraph, Claude or OpenAI SDK (paid)         |
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
-| `pnpm check`          | generate --check, lint, Prettier, typecheck, tests and build; CI |
+| `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
 
 **Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
 workspace (one lockfile). It has its own configs and `site/AGENTS.md`, and the root
-`pnpm check` runs `pnpm --filter workbot-site check` last.
+`pnpm check` runs its lint, typecheck and build too.
 
 Run `pnpm test:live` after you change the system prompt or a provider. It uses the
 `claude-cli` provider, which runs `claude -p` on your Claude Code subscription, for
@@ -42,7 +42,11 @@ chromium`). Its live test skips when neither is installed, as in CI.
 ffmpeg`). Their tests skip locally without them; CI installs ffmpeg, so they run there.
 
 Run `pnpm check` before you call a change done. CI runs it on pushes to `main` and on
-pull requests, and a change that fails it is not finished.
+pull requests, and a change that fails it is not finished. It runs `generate --check`, lint,
+the Prettier check, typecheck, tests and build through Turborepo (`turbo.json`), which
+restores a task whose inputs didn't change instead of running it. Run `pnpm check --force`
+to rerun everything, such as after installing ffmpeg or Chrome or changing Node. A test or
+build that reads a new environment variable needs it listed in `turbo.json`.
 
 **Claude Code setup:** skills `/pr-loop`, `/feature-dev`, `/component`, `/api-route`,
 `/pre-deploy`, `/pr-review` and `/explainlikeiam5` live in `.claude/skills/`

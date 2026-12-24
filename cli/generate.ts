@@ -2,7 +2,7 @@
 // its files (src/lib/entity-generator.ts), formatted with the repository's
 // Prettier, and removes generated files no description asks for. --check
 // writes nothing: it fails when a generated file differs from its
-// description, is missing, or has no description. pnpm check runs it first,
+// description, is missing, or has no description. pnpm check runs it,
 // so a hand edit to a generated file fails the check, and CI with it.
 
 import {

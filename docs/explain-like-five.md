@@ -368,3 +368,10 @@ a short card saying what the record has, such as a name, a city and the number o
 doors, and WorkBot writes all of those pieces from it. The vendors and locations pages in
 admin were made this way. Nobody edits the written pieces by hand: WorkBot's checks fail if
 someone does, so the card stays the one place to change.
+
+**The check as a task graph (a kitchen with many cooks and a good memory).** Before a change
+is called done, WorkBot goes through nine checks, such as running the tests and building
+the app. They used to run one after another, every time. Now they run side by side, and
+WorkBot remembers the ones it already did: if nothing a check looks at has changed, it
+reuses the last answer. Doing all of it again takes about 45 seconds, only a little faster
+than before, but asking again when nothing changed takes a tenth of a second.

@@ -37,4 +37,12 @@ jobs:
             echo "Installing ffmpeg failed or timed out (try $try of 3)."
           done
           exit 1
+      # Turborepo's cache, from this branch's last run or main's, so a task whose
+      # inputs didn't change is restored. The key is new per commit, because a
+      # saved cache is never overwritten. This job has no secrets to cache.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - run: pnpm check
