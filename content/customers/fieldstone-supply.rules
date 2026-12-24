@@ -25,3 +25,7 @@ rule route-support on ticket
 rule route-operations on ticket
   when team missing and title matches "\b(deliver(y|ies)|warehouse|dock|lights?|forklifts?|shipments?|site|printers?|laptops?)\b"
   do set team "operations"
+
+rule finance-duplicate-charge on ticket
+  when title matches "\b(duplicate charges?|charged twice|paid twice)\b"
+  do set team "finance"

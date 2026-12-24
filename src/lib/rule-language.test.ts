@@ -103,7 +103,7 @@ describe("strings", () => {
       do: [{ set: { team: 'b"\\' } }],
     };
     const printed = printRules([tricky]);
-    expect(printed).toContain('"a \\"q\\" \\\\d \\\\\\\\ end"');
+    expect(printed).toContain('"a \\"q\\" \\d \\\\\\ end"');
     expect(parseRules(printed)).toEqual([tricky]);
   });
 });
@@ -180,7 +180,7 @@ describe("the files", () => {
     },
   );
 
-  it("gives the engine the Day 28 table: 9 rules, the product's first", () => {
+  it("gives the engine the whole table: the product's rules first, then the customer's", () => {
     expect(RULES.map((r) => r.id)).toEqual([
       "phone-e164",
       "company-from-email",
@@ -191,6 +191,7 @@ describe("the files", () => {
       "route-finance",
       "route-support",
       "route-operations",
+      "finance-duplicate-charge",
     ]);
     expect(RULES[0].when).toEqual([
       { field: "phone", matches: "(\\d\\D*){7,}" },

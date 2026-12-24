@@ -352,3 +352,11 @@ such as "when team missing and title matches refund, do set team finance", in sh
 files that are easy to compare when one changes. If someone, or later an AI, writes a
 rule with a typo, WorkBot refuses to start and points at the exact line and column, so a
 broken rule never runs. The same rules work exactly as before.
+
+**Rules the model proposes (a suggestion box with a lock).** Now a person can describe a
+rule in plain words, such as "tickets about a duplicate charge go to finance", and the AI
+writes it in the rules language. WorkBot checks the rule. If it is broken, the AI gets
+one more try, and after that WorkBot refuses it. Before anything is saved, WorkBot shows
+which stored tickets the rule would change. The rule is added to the customer's file only
+when the person says yes, so the AI can help with the setup but can never change it on
+its own.
