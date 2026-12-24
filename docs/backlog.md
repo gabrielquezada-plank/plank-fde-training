@@ -1691,3 +1691,88 @@ docs/data-layer.md writes the Day 28 data layer down, with its measurements and 
 
 Docs only: no code, and no live calls. The pull's 72 s median and the copy's size were read
 from the dev database while the page was written.
+
+## WB-115: Configuration in levels
+
+Every setting a customer might change is configuration, read in one order: the product's
+defaults, the customer's overrides, then the environment. (PR #287)
+
+- [x] One content/customers/<id>.json per customer, with settings for its overrides; content/defaults.json holds the routes and the cached page's age; CUSTOMER names the file
+- [x] src/lib/settings.ts: Settings, Overrides and resolve(defaults, overrides, env); src/lib/routing.ts reads the resolved routes only
+- [x] request-model.ts no longer imports the customer: requestModel(teams) builds the schemas, and src/lib/requests.ts builds the real ones on the server
+- [x] A second tenant from a file, Harbor Dental, with its own teams, assistant and chat route; the chat takes the name as a prop
+- [x] Rules split: the product's name no team, and a customer's go beside its file, read after
+- [x] Tests: the precedence, a bad route or task refused at load, one run under CUSTOMER=harbor-dental
+- [x] CUSTOMER=harbor-dental pnpm build && pnpm start serves Harbor Dental's assistant, with a screenshot
+
+A tenant is a build: a prerendered page carries the build's customer (D22). Harbor's chat route
+is Haiku, then Sonnet only if Haiku fails. User preferences, the fourth level, aren't built. One
+approved chat turn on Haiku cost about $0.0006.
+
+## WB-116: A language for the rules
+
+The rules read like sentences, and one grammar checks a person's line and a model's. (PR #288)
+
+- [x] The grammar in EBNF in docs/config.md, and in Ohm in src/lib/rule-language.ts; an ident is a name that isn't a keyword
+- [x] The semantics build Day 28's rule objects, so the engine didn't change; parseRules fails with the line and column, and printRules writes a table back
+- [x] The JSON became content/rules.rules and content/customers/<id>.rules, with comments
+- [x] Tests (22): every production, the escapes, the errors, keywords as names, the empty text, the round trip and the files
+- [x] The Day 28 table round-trips, and a typo stops startup with its line and column
+
+ohm-js is a new dependency, used on the server only. No model calls.
+
+## WB-117: Rules the model proposes
+
+The model proposes a rule, the parser and a dry run check it, and a person approves it.
+(PR #289)
+
+- [x] proposeRule in src/lib/rule-proposal.ts asks for one line; a bad one goes back once, with the error
+- [x] dryRun applies the rule alone to up to 100 stored records and lists the changes; approve appends the line to the customer's file
+- [x] pnpm rule "<what the rule should do>" [--approve]
+- [x] Tests with a scripted model: the retry, the refusal after the second bad line, the dry run on 2 tickets, the file one rule longer
+- [x] A live test asks the real model for a routing rule, which parses and routes to the right team
+- [x] Tried once with --approve on the dev database; the approved rule, finance-duplicate-charge, is committed
+
+It runs on the Claude Code subscription by default: 2 live calls, no API money. A field the
+record's kind lacks is refused too, found in review.
+
+## WB-118: Entities from descriptions
+
+A new kind of record is a short description, and pnpm generate writes its code. (PR #290)
+
+- [x] src/lib/entity-model.ts: the description's schema, refusing no required field, repeated names, and a default outside a choice's options
+- [x] src/lib/entity-generator.ts writes the table, the module, the route with its types, and the page with its form and action
+- [x] It also writes a test per entity, and the 2 indexes the schema and the navigation import
+- [x] pnpm generate formats with Prettier and removes files no description asks for; --check fails on a difference
+- [x] content/entities/vendor.json and location.json, as descriptions alone, with their generated tests
+- [x] /admin/vendors takes a vendor through the form; a hand edit to a generated file fails the check
+
+A new field touches 1 file, against 10 on the hand-written requests. A required field added to
+an entity with rows needs a default. The pages have no sign-in yet. No model calls.
+
+## WB-119: The check as a task graph
+
+pnpm check runs 9 tasks in parallel through Turborepo and restores the ones whose inputs didn't
+change. (PR #291)
+
+- [x] turbo.json: the root's generate:check, lint, format:check, typecheck, test and build, and the site's lint, typecheck and build, with the variables the test and build hash
+- [x] pnpm check runs turbo; CI caches .turbo by commit and restores the last run's
+- [x] Measured: 51.2 s as a sequential chain, 45.2 s cold, 0.11 s warm
+- [x] docs/config.md names the layout to adopt when a second app or a second consumer arrives
+
+generate:check runs beside the other tasks, not first: a stale file fails the check either way.
+Cold gains little, because the tests are most of the work. The hash can't see the machine, so run
+pnpm check --force after installing ffmpeg or a browser. No model calls.
+
+## WB-120: Write up config-first
+
+docs/config.md has the steps to bring up a tenant, add a rule and add an entity, and says what
+isn't built. (PR #292)
+
+- [x] docs/config.md covers the split, the levels, the grammar, the proposal flow, the generator with its counts, the task graph with its timings, and what isn't built
+- [x] 3 how-tos, each a numbered list with a check that it worked
+- [x] D23 in brain/architecture/decisions.md, and brain/README.md's range
+- [x] The README, AGENTS.md, docs/routing.md, docs/data-layer.md and docs/architecture.md updated where they described the old files
+
+Each how-to was followed once in a throwaway worktree; pnpm rule is described, not run. That
+showed that a tenant needs its own database. No model calls.
