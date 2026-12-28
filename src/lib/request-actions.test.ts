@@ -243,6 +243,7 @@ describe("investigateRequest", () => {
     expect(seen).toHaveBeenCalledWith({
       caller: `user:${TESTER.id}`,
       role: "admin",
+      userId: TESTER.id,
       name: "investigate",
     });
     expect(vi.mocked(investigate).mock.calls[0][0]).toBe(

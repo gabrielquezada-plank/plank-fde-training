@@ -11,6 +11,8 @@ export default defineConfig({
     env: {
       DATABASE_URL: "memory://",
       RATE_LIMIT_PER_HOUR: "10000",
+      // Any 32 bytes: it seals only made-up tokens, in memory.
+      SECRETS_KEY: Buffer.alloc(32, "test").toString("base64"),
       // next.config.ts's authInterrupts, which a build would set.
       __NEXT_EXPERIMENTAL_AUTH_INTERRUPTS: "true",
     },

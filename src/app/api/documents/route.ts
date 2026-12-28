@@ -4,6 +4,7 @@ import {
   type DocumentFailed,
   type PostResponse,
 } from "@/app/api/documents/types";
+import { logError } from "@/lib/redact";
 import { track } from "@/lib/analytics";
 import { ingest } from "@/lib/documents";
 import {
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
       ingest(source, name, modelFor("extract")),
     );
   } catch (error) {
-    console.error("POST /api/documents:", error);
+    logError("POST /api/documents:", error);
     return Response.json(
       {
         error:

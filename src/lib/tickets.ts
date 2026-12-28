@@ -4,7 +4,7 @@ import { z } from "zod";
 import { query } from "@/lib/db";
 import { lagSince, logSync } from "@/lib/freshness";
 import { e164 } from "@/lib/rules";
-import { McpToolError, type McpConnection } from "@/lib/mcp";
+import { McpToolError, NotConnected, type McpConnection } from "@/lib/mcp";
 import {
   fromIssue,
   fromLogin,
@@ -362,7 +362,8 @@ const Claim = z.object({
  * When its own record can't be trusted (a write that threw, or a claim with
  * no result after STALE_MINUTES), it looks at the vendor with find, from an
  * hour before the first claim, and writes only when nothing is there. A
- * write the server refused, leaving nothing, gives the key back; one that
+ * write the server refused, leaving nothing, or one that never connected,
+ * gives the key back; one that
  * timed out keeps its claim until it goes stale.
  */
 export async function once(
@@ -386,12 +387,23 @@ export async function once(
     const first = Date.parse(Timestamp.parse(row.created_at));
     return find(new Date(first - SKEW_MS));
   };
+  const release = () =>
+    query(`delete from filings where kind = $1 and key = $2 and link is null`, [
+      kind,
+      key,
+    ]);
   const attempt = async (): Promise<Once> => {
     try {
       const written = await write();
       await record(written);
       return { outcome: "made", ...written };
     } catch (error) {
+      // Nothing was sent, as with a refused token: give the key back, for a
+      // retry with a new one, and don't look with the same connection.
+      if (error instanceof NotConnected) {
+        await release();
+        throw error;
+      }
       const found = await look();
       if (found) {
         await record(found);
@@ -402,10 +414,7 @@ export async function once(
       // still land, so the claim stays and goes stale, and the next attempt
       // looks again before it writes.
       if (error instanceof McpToolError) {
-        await query(
-          `delete from filings where kind = $1 and key = $2 and link is null`,
-          [kind, key],
-        );
+        await release();
       }
       throw error;
     }

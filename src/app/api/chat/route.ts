@@ -16,6 +16,7 @@ import {
   PostRequest,
   type BadRequest,
 } from "@/app/api/chat/types";
+import { logError } from "@/lib/redact";
 import { MAX_ROUNDS } from "@/lib/providers";
 import { modelFor } from "@/lib/routing";
 import { userOf } from "@/lib/auth";
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     // A failed summary must not break the chat: answer from what fits.
-    console.error("Could not summarize the conversation", error);
+    logError("Could not summarize the conversation", error);
     context = {
       messages: fitContext(messages.data, CONTEXT_BUDGET).kept,
     };
@@ -172,12 +173,14 @@ export async function POST(request: Request) {
 
   const modelMessages = await convertToModelMessages(context.messages);
   // Every round of the tool loop starts inside the trace and keeps it.
-  // The role goes with it, and every tool checks it there.
+  // The role goes with it, for every tool to check, and the user, for their
+  // own token at GitHub.
   const trace = {
     caller,
     name: "chat",
     prompt: prompt.label,
     role: user?.role,
+    userId: user?.id,
   };
   const result = withTrace(trace, () =>
     streamText({
@@ -187,6 +190,8 @@ export async function POST(request: Request) {
       tools,
       // The same 8 rounds as the terminal's tool loop.
       stopWhen: isStepCount(MAX_ROUNDS),
+      // The default logs the error whole, with the request it carries.
+      onError: ({ error }) => logError("chat:", error),
     }),
   );
 
@@ -213,7 +218,7 @@ export async function POST(request: Request) {
             await remember(owner, facts);
           } catch (error) {
             // Memory must never break the chat.
-            console.error("Could not extract memories", error);
+            logError("Could not extract memories", error);
           }
         });
       },

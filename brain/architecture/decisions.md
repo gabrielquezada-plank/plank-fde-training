@@ -112,6 +112,8 @@ addresses, pages are capped at 512 KB, and the browser agent has a step limit.
 - **Why:** cost and failures per tenant without storing what anyone said.
 - **Cost:** a bad answer can't be read back from its trace.
 - **To reverse:** add a text column with a retention rule, and say so in the privacy policy.
+- **Since then:** an error could quote what was sent, so personal data and keys in it become
+  labels before it is stored (D27).
 - **Date:** 2026-12-16. [`src/lib/tracing.ts`](../../src/lib/tracing.ts)
 
 ## D11
@@ -298,8 +300,8 @@ configuration, and the investigation became one agent.** Supersedes D7.
   catalog's; and a sync for one system is one function and one table on what already runs
   (principles 6 and 7, [`principles.md`](principles.md)).
 - **Cost:**
-  - Every filing acts as the token's account, not the person asking; per-user access needs
-    the SDK's `OAuthClientProvider` and an OAuth app.
+  - Every filing acted as the token's account, until people could connect a token of their own
+    (D27).
   - We own the sync: paging, the cursor and retries are our code.
   - The tickets live outside this repository, in a sandbox the user creates.
 - **To reverse:** point the 3 tools at a platform's tools, or at GitHub's REST API, behind the
@@ -483,3 +485,24 @@ that owns nothing.**
   comment. The same test records it. An action worth a person's sign-off needs a confirmation step.
 - **To reverse:** drop the check in `tool()`; `access` can stay as documentation.
 - **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#roles-in-the-tools)
+
+## D27
+
+**A person's token is sealed under a key the database doesn't hold, and used only for that
+person's work.** Personal data in a stored error is replaced by labels.
+
+- **Decision:**
+  - AES-256-GCM through Node's crypto, under `SECRETS_KEY`. The seal covers the tenant, the
+    person and the provider, so a row copied to someone else doesn't open. Each row names its
+    key by fingerprint, and a previous key opens during a rotation.
+  - A GitHub call uses the person's own token when they connected one, and the app's otherwise.
+    When their own fails, the call fails: falling back would file under another name.
+  - Redaction happens where a trace is recorded, so no caller can skip it.
+- **Why:** a leaked backup shouldn't hand out people's GitHub access, and one key in the
+  environment needs no new service (principle 7, [`principles.md`](principles.md)).
+- **Cost:** losing the key loses the tokens. The app itself can open them, so someone with the
+  key and the database can too. Patterns miss names, addresses and unusual formats.
+- **To reverse:** remove the connect form and drop `credentials`; every call uses the app's token
+  again. A key service (KMS) would replace `src/lib/secrets.ts` alone.
+- **Date:** 2026-12-28. [`src/lib/secrets.ts`](../../src/lib/secrets.ts),
+  [`docs/config.md`](../../docs/config.md#peoples-own-tokens)

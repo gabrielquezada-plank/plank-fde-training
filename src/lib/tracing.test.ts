@@ -71,6 +71,21 @@ function streaming(error?: Error) {
   });
 }
 
+describe("a trace's error", () => {
+  it("is stored with labels where the personal data was", async () => {
+    const failing = traced(
+      streaming(new Error("Refused: dana@example.com, 4242 4242 4242 4242")),
+    );
+    await streamText({
+      model: failing,
+      prompt: "Hi",
+      maxRetries: 0,
+      onError: () => {},
+    }).consumeStream();
+    expect((await rows())[0].error).toBe("Refused: [email], [card]");
+  });
+});
+
 describe("traced", () => {
   it("records a call with its caller, tokens, cached tokens and dollars", async () => {
     await withTrace(

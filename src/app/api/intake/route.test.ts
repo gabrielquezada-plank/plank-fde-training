@@ -132,7 +132,10 @@ describe("POST /api/intake", () => {
 
     expect(response.status).toBe(502);
     TriageFailed.parse(await response.json());
-    expect(logged).toHaveBeenCalledWith("POST /api/intake:", expect.any(Error));
+    expect(logged).toHaveBeenCalledWith(
+      "POST /api/intake:",
+      expect.stringContaining("No object generated"),
+    );
     logged.mockRestore();
     expect(await listRequests()).toEqual([]);
     expect(track).not.toHaveBeenCalled();

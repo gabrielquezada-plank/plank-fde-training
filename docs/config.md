@@ -446,6 +446,36 @@ The model picks which tool to call, so the role is checked inside the tool, not 
   or a web page can make an agent's assistant try. Text from outside is marked as data, which
   helps the model, but only its judgment stops it. No tool asks a person to confirm yet.
 
+### People's own tokens
+
+An agent or admin can connect a GitHub token of their own, so the tickets and comments written
+for them carry their name: on `/settings`, or with `pnpm users connect "<name>"`, which asks for
+the token or takes it from a pipe, never as an argument. An admin sees who is connected on
+`/admin/users` and can revoke it there, or with `pnpm users disconnect "<name>"`.
+
+- **Turn it on:** set `SECRETS_KEY` to the output of `openssl rand -base64 32`, in `.env.local`
+  and in each Vercel environment, each with a key of its own. Without it nobody can connect, and
+  the rest works.
+- **What is stored:** the token sealed with AES-256-GCM (`src/lib/secrets.ts`), bound to its
+  tenant, person and provider, with a fingerprint of the key that sealed it. A copy of the
+  database doesn't open it. Someone with both the database and the key can.
+- **Losing the key** loses the tokens: people connect again.
+- **Revoking** deletes WorkBot's copy. The token itself works until its owner deletes it at GitHub.
+- **Rotate the key** in 4 steps, with no moment when a token doesn't open:
+  1. Move the old value to `SECRETS_KEY_PREVIOUS`, set a new `SECRETS_KEY`, and deploy.
+  2. Run `pnpm users reseal` with the same 2 values, that database's `DATABASE_URL`, and once
+     for each `CUSTOMER` on it. It can run again after a failure.
+  3. Check that it reports no token it couldn't open.
+  4. Remove `SECRETS_KEY_PREVIOUS`, and deploy.
+
+### Personal data in errors
+
+A trace holds no prompt or reply, but an error can quote what was sent. `src/lib/redact.ts`
+replaces emails, phone numbers, card numbers, US social security numbers, keys and tokens with
+labels such as `[email]` before a trace or a failed document is stored, and in the logged errors
+of the calls that carry people's text. It knows common formats only: a name, a street address,
+or a phone number typed as bare digits passes. Rows stored before this keep their text.
+
 ## Not built
 
 - **A user's preferences,** the level after the environment. WorkBot has users now, but no

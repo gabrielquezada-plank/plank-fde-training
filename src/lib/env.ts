@@ -143,6 +143,31 @@ function readGithubRepo(): string | undefined {
 /** The repository that holds the tickets, as owner/name. Optional. */
 export const GITHUB_REPO = readGithubRepo();
 
+/** 32 random bytes in base64. The error never shows the value. */
+function secretsKey(name: string, value: string | undefined) {
+  if (value !== undefined && Buffer.from(value, "base64").length !== 32) {
+    throw new Error(
+      `${name} must be 32 bytes in base64: make one with openssl rand -base64 32`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Seals the tokens people connect (src/lib/secrets.ts). Optional: without it
+ * nobody can connect one. Losing it loses the tokens, and people connect
+ * again. Keep it in .env.local, never print it.
+ */
+export const SECRETS_KEY = secretsKey(
+  "SECRETS_KEY",
+  readOptional("SECRETS_KEY"),
+);
+/** The key before it, only during a rotation: it opens, and never seals. */
+export const SECRETS_KEY_PREVIOUS = secretsKey(
+  "SECRETS_KEY_PREVIOUS",
+  readOptional("SECRETS_KEY_PREVIOUS"),
+);
+
 /**
  * The secret GitHub signs each webhook delivery with. Optional: without it,
  * /api/webhooks/github answers 503 and accepts nothing. Never print it.

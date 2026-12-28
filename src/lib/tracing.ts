@@ -11,6 +11,7 @@ import { z } from "zod";
 import { currentTrace, type TraceContext, withTrace } from "@/lib/caller";
 import { query } from "@/lib/db";
 import { callCost } from "@/lib/providers";
+import { redact } from "@/lib/redact";
 
 /**
  * A trace of every model call: what it cost, how long it took, whether it
@@ -37,7 +38,8 @@ export type TraceRecord = TraceContext & {
 
 /**
  * Keeps one call's record. It never throws into the call: a tracing
- * failure is logged, and the reply still goes out.
+ * failure is logged, and the reply still goes out. An error can quote what was
+ * sent, so it is redacted here, where no caller can skip it.
  */
 export async function recordTrace(record: TraceRecord): Promise<void> {
   try {
@@ -56,7 +58,7 @@ export async function recordTrace(record: TraceRecord): Promise<void> {
         record.dollars ?? null,
         Math.round(record.ms),
         record.ok,
-        record.error?.slice(0, 500) ?? null,
+        record.error === undefined ? null : redact(record.error).slice(0, 500),
       ],
     );
   } catch (error) {

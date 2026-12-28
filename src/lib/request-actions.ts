@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
+import { logError } from "@/lib/redact";
 import { track } from "@/lib/analytics";
 import { requireUser } from "@/lib/auth";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
@@ -191,7 +192,8 @@ const allowed = async (user: User) => (await hit(userKey(user))).allowed;
  * tools do only what their role may.
  */
 function asUser<T>(user: User, name: string, fn: () => Promise<T>) {
-  return withTrace({ caller: userKey(user), role: user.role, name }, fn);
+  const { id: userId, role } = user;
+  return withTrace({ caller: userKey(user), role, userId, name }, fn);
 }
 
 /** The largest recording accepted, as next.config.ts lets through. */
@@ -267,7 +269,7 @@ export async function attachRecording(
       dollars: dollars(model, described, summarized),
     });
   } catch (error) {
-    console.error("attachRecording:", error);
+    logError("attachRecording:", error);
     return {
       error:
         error instanceof Error && /not installed/.test(error.message)
@@ -310,7 +312,7 @@ export async function askAboutRecording(
     );
     return { question, answer };
   } catch (error) {
-    console.error("askAboutRecording:", error);
+    logError("askAboutRecording:", error);
     return { question, error: "WorkBot couldn't answer just now." };
   }
 }
@@ -363,7 +365,7 @@ export async function submitDocument(
   try {
     head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   } catch (error) {
-    console.error("submitDocument:", error);
+    logError("submitDocument:", error);
     return { error: UNREADABLE };
   }
   if (!looksLike(head, file.type as MediaType)) {
@@ -391,7 +393,7 @@ export async function submitDocument(
       dollars: dollars(model, usage),
     });
   } catch (error) {
-    console.error("submitDocument:", error);
+    logError("submitDocument:", error);
     return { error: UNREADABLE };
   }
   // Outside the try: redirect() throws to navigate.

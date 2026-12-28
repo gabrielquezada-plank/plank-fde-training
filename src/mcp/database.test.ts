@@ -125,6 +125,7 @@ describe("databaseServer", () => {
       "cache_reads",
       "chunks",
       "contacts",
+      "credentials",
       "documents",
       "filings",
       "inbox",

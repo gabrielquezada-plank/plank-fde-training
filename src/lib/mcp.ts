@@ -23,6 +23,9 @@ export const CALL_TIMEOUT_MS = 60_000;
  */
 export class McpToolError extends Error {}
 
+/** No connection was made, so no call was: whatever it was for didn't happen. */
+export class NotConnected extends Error {}
+
 export type McpConnection = {
   tools: McpTool[];
   /** Calls a tool and returns its text parts joined; throws the server's error. */
@@ -94,7 +97,9 @@ export async function withMcp<T>(
   connect: () => Promise<McpConnection>,
   fn: (mcp: McpConnection) => Promise<T>,
 ): Promise<T> {
-  const mcp = await connect();
+  const mcp = await connect().catch((error: Error) => {
+    throw new NotConnected(error.message, { cause: error });
+  });
   try {
     return await fn(mcp);
   } finally {

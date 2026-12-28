@@ -4,6 +4,7 @@ import {
   type PostResponse,
   type TriageFailed,
 } from "@/app/api/intake/types";
+import { logError } from "@/lib/redact";
 import { track } from "@/lib/analytics";
 import { intake } from "@/lib/intake";
 import { rateLimited } from "@/lib/rate-limit";
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
       intake(body.data.message, modelFor("triage")),
     );
   } catch (error) {
-    console.error("POST /api/intake:", error);
+    logError("POST /api/intake:", error);
     return Response.json(
       {
         error:

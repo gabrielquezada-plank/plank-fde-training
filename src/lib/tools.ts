@@ -3,8 +3,8 @@ import { z } from "zod";
 import { asOf, cached } from "@/lib/cache";
 import { settings } from "@/lib/customer";
 
-import { BRAVE_SEARCH_KEY } from "@/lib/env";
-import { githubEnabled, githubTools } from "@/lib/github";
+import { BRAVE_SEARCH_KEY, GITHUB_REPO } from "@/lib/env";
+import { githubTools } from "@/lib/github";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
 import { permits, type Role } from "@/lib/roles";
 import { fromOutside, tool, type Tool } from "@/lib/tool";
@@ -131,13 +131,13 @@ export async function runTool(
  * needs: the knowledge tools over the customer sections, the calculator and
  * page reading. An employee gets every tool their role reaches, over the
  * whole knowledge base, with web search when BRAVE_SEARCH_KEY is set and the
- * ticket tools when a GitHub token and repository are. Offering is a
+ * ticket tools when a repository is. Offering is a
  * courtesy to the model: each tool checks the role again when it runs.
  */
 export function toolsFor(
   role: Role | undefined,
   braveKey = BRAVE_SEARCH_KEY,
-  tickets: Tool[] = githubEnabled() ? githubTools() : [],
+  tickets: Tool[] = GITHUB_REPO ? githubTools() : [],
 ): Tool[] {
   if (!role) return [...knowledgeTools(customerSections), calculator, readUrl];
   return [
