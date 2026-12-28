@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { query } from "@/lib/db";
 import { createRequest } from "@/lib/requests";
-import { SCHEMA } from "@/lib/schema";
+import { AS_APP, SCHEMA } from "@/lib/schema";
 import { databaseServer, MAX_ROWS, type Query } from "@/mcp/database";
 
 type Text = { type: "text"; text: string };
@@ -158,6 +158,7 @@ describe("a read-only connection, set up like mcp/database.ts", () => {
   ])("leaves the data alone after %j", async (sql) => {
     // pgvector, which the schema needs, as src/lib/db.ts loads it.
     const db = new PGlite("memory://", { extensions: { vector } });
+    await db.query("select set_config('app.tenant', 'acme', false)");
     for (const statement of SCHEMA) await db.query(statement);
     await db.query(
       "insert into requests (title, details, team) values ('Kept', 'Kept.', 'support')",
@@ -166,6 +167,7 @@ describe("a read-only connection, set up like mcp/database.ts", () => {
     const readOnly = await connect((text, params) =>
       db.transaction(async (tx) => {
         await tx.query("set transaction read only");
+        await tx.query(AS_APP, ["acme"]);
         return (await tx.query<Record<string, unknown>>(text, params)).rows;
       }),
     );

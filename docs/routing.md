@@ -47,7 +47,7 @@ twentieth of Sonnet. A task moves up only where its eval shows a gap (decision D
 `pnpm routes [--task chat|extract|triage] [--size small|large] [--runs n]` runs each task's
 eval on a size, pinned with `modelOf`, not through the chain, and reads the cost and the
 p95 latency back from the run's traces (`spend` in `lib/tracing.ts`). The calls go under
-the `routes` tenant, so `/admin/traces` shows the run's bill. The judge has its own trace
+the `routes` caller, so `/admin/traces` shows the run's bill. The judge has its own trace
 name, so its calls aren't on the bill of the model it judges.
 
 - **chat:** the golden set, `content/eval/golden.json`, answered with the chat's prompt
@@ -60,7 +60,7 @@ name, so its calls aren't on the bill of the model it judges.
   Half a point for the team, half for the priority.
 
 `pnpm eval --task chat|extract|triage|all` runs the same cases (`lib/eval-suite.ts`) on
-each task's production route, under the `eval` tenant.
+each task's production route, under the `eval` caller.
 
 ## The eval sets
 

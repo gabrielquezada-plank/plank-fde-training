@@ -8,7 +8,7 @@
 // triage sorts the messages of content/eval/intake.json. --smoke runs only
 // the cases marked smoke. It runs on the API key, so it is paid. The cases run
 // one after another, to stay under rate limits. Every call is traced under
-// the tenant eval. --gate exits 1 on a hard failure or a mean under 0.7;
+// the caller eval. --gate exits 1 on a hard failure or a mean under 0.7;
 // --record appends each task's line to content/eval/scoreboard.jsonl;
 // --report writes the Markdown that CI posts on the pull request.
 
@@ -86,7 +86,7 @@ async function main() {
         cases,
         modelFor(suite.task),
         {
-          tenant: "eval",
+          caller: "eval",
           name: suite.task,
           ...(suite.task === "chat" && { prompt: prompt.label }),
         },
@@ -102,7 +102,7 @@ async function main() {
       `select sum(dollars) as dollars,
          percentile_cont(0.95) within group (order by ms)
            filter (where name = $2) as p95
-       from traces where tenant = 'eval' and seq > $1
+       from traces where caller = 'eval' and seq > $1
          and name in ($2, 'judge')`,
       [before.seq, suite.task],
     );

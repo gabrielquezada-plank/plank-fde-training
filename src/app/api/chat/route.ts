@@ -119,7 +119,7 @@ export async function POST(request: Request) {
   // Without a visitor id, nothing is read and nothing is kept.
   const visitor = await visitorId();
   // The calls are charged to the visitor, or to the caller's key without one.
-  const tenant = visitor ?? callerKey(request);
+  const caller = visitor ?? callerKey(request);
   // The most recent memories only, so the prompt stays small.
   // Memory must never break the chat: when it can't be read, answer without it.
   let known: Awaited<ReturnType<typeof listMemories>> = [];
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
   // carry a summary of the rest in the instructions.
   let context: Compacted;
   try {
-    context = await withTrace({ tenant, name: "summary" }, () =>
+    context = await withTrace({ caller, name: "summary" }, () =>
       compact(modelFor("summarize"), messages.data, CONTEXT_BUDGET),
     );
   } catch (error) {
@@ -146,9 +146,9 @@ export async function POST(request: Request) {
       messages: fitContext(messages.data, CONTEXT_BUDGET).kept,
     };
   }
-  // The version of the prompt this tenant gets, seeded from the code on the
+  // The version of the prompt this caller gets, seeded from the code on the
   // first request.
-  const prompt = await promptOf(PROMPT_NAME, tenant, SYSTEM_PROMPT);
+  const prompt = await promptOf(PROMPT_NAME, caller, SYSTEM_PROMPT);
   // What's about this person and this conversation changes on every turn,
   // so it goes in its own message after the prompt.
   const extra = [note, context.summary && summaryNote(context.summary)]
@@ -168,7 +168,7 @@ export async function POST(request: Request) {
 
   const modelMessages = await convertToModelMessages(context.messages);
   // Every round of the tool loop starts inside the trace and keeps it.
-  const result = withTrace({ tenant, name: "chat", prompt: prompt.label }, () =>
+  const result = withTrace({ caller, name: "chat", prompt: prompt.label }, () =>
     streamText({
       model: modelFor("chat"),
       system,
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
         // The next conversation sees the new facts; this one does not.
         after(async () => {
           try {
-            const facts = await withTrace({ tenant, name: "memory" }, () =>
+            const facts = await withTrace({ caller, name: "memory" }, () =>
               extractMemories(modelFor("extract"), { user, assistant }, known),
             );
             await remember(visitor, facts);

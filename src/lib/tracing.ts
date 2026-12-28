@@ -23,7 +23,7 @@ import { callCost } from "@/lib/providers";
 /** Who a call is for and what it's for, set once at the top of a request. */
 export type TraceContext = {
   /** Whom the cost is charged to: a visitor's id, api, admin, workflow… */
-  tenant: string;
+  caller: string;
   /** What the call does: chat, intake, extract… */
   name: string;
   /** The prompt and its version, such as workbot/system@1. */
@@ -33,12 +33,12 @@ export type TraceContext = {
 const store = new AsyncLocalStorage<TraceContext>();
 
 /** Outside any withTrace, such as in a script: charged to nobody in particular. */
-const UNTRACED: TraceContext = { tenant: "unknown", name: "call" };
+const UNTRACED: TraceContext = { caller: "unknown", name: "call" };
 
 /**
  * Runs fn with a trace context that every model call inside reads, through
  * everything it awaits. A nested withTrace keeps what it doesn't set, so a
- * route can name a call without repeating its tenant.
+ * route can name a call without repeating its caller.
  */
 export function withTrace<T>(context: Partial<TraceContext>, fn: () => T): T {
   const parent = store.getStore() ?? UNTRACED;
@@ -72,10 +72,10 @@ export async function recordTrace(record: TraceRecord): Promise<void> {
   try {
     await query(
       `insert into traces
-         (tenant, name, prompt, model, input, output, cached, dollars, ms, ok, error)
+         (caller, name, prompt, model, input, output, cached, dollars, ms, ok, error)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
-        record.tenant.slice(0, 200),
+        record.caller.slice(0, 200),
         record.name.slice(0, 100),
         record.prompt?.slice(0, 200) ?? null,
         record.model.slice(0, 100),
@@ -264,8 +264,8 @@ const Totals = z.object({
   p95: number.nullable(),
 });
 
-const ByTenant = z.object({
-  tenant: z.string(),
+const ByCaller = z.object({
+  caller: z.string(),
   calls: number,
   dollars: number,
 });
@@ -284,7 +284,7 @@ export const Trace = z.object({
     .transform((value) =>
       typeof value === "string" ? value : value.toISOString(),
     ),
-  tenant: z.string(),
+  caller: z.string(),
   name: z.string(),
   prompt: z.string().nullable(),
   model: z.string(),
@@ -300,7 +300,7 @@ export type Trace = z.output<typeof Trace>;
 
 export type TraceSummary = z.output<typeof Totals> & {
   hours: number;
-  byTenant: z.output<typeof ByTenant>[];
+  byCaller: z.output<typeof ByCaller>[];
   byPrompt: z.output<typeof ByPrompt>[];
   latest: Trace[];
 };
@@ -308,7 +308,7 @@ export type TraceSummary = z.output<typeof Totals> & {
 /**
  * The last hours of calls: the count, the errors, what they cost, the
  * cached input, and the median and 95th-percentile latency, with spend by
- * tenant, spend and latency by prompt version, and the latest calls.
+ * caller, spend and latency by prompt version, and the latest calls.
  */
 export async function traceSummary(
   hours = 24,
@@ -326,10 +326,10 @@ export async function traceSummary(
      from traces where ${since}`,
     [hours],
   );
-  const byTenant = await query(
-    `select tenant, count(*) as calls, coalesce(sum(dollars), 0) as dollars
+  const byCaller = await query(
+    `select caller, count(*) as calls, coalesce(sum(dollars), 0) as dollars
      from traces where ${since}
-     group by tenant order by dollars desc, calls desc, tenant`,
+     group by caller order by dollars desc, calls desc, caller`,
     [hours],
   );
   const byPrompt = await query(
@@ -340,7 +340,7 @@ export async function traceSummary(
     [hours],
   );
   const rows = await query(
-    `select id, created_at as "createdAt", tenant, name, prompt, model, input,
+    `select id, created_at as "createdAt", caller, name, prompt, model, input,
        output, cached, dollars, ms, ok, error
      from traces where ${since}
      order by created_at desc, seq desc limit $2`,
@@ -349,7 +349,7 @@ export async function traceSummary(
   return {
     hours,
     ...Totals.parse(totals),
-    byTenant: byTenant.map((row) => ByTenant.parse(row)),
+    byCaller: byCaller.map((row) => ByCaller.parse(row)),
     byPrompt: byPrompt.map((row) => ByPrompt.parse(row)),
     latest: rows.map((row) => Trace.parse(row)),
   };
@@ -376,9 +376,9 @@ export async function spend(
        coalesce(sum(dollars), 0) as dollars,
        percentile_cont(0.95) within group (order by ms) as p95
      from traces
-     where tenant = $1 and name = $2 and prompt is not distinct from $3
+     where caller = $1 and name = $2 and prompt is not distinct from $3
        and created_at >= $4`,
-    [context.tenant, context.name, context.prompt ?? null, since],
+    [context.caller, context.name, context.prompt ?? null, since],
   );
   return Spend.parse(row);
 }
@@ -401,7 +401,7 @@ export type Failovers = Omit<z.output<typeof Failovers>, "models"> & {
  * The fallbacks of the last `hours`, like traceSummary: the calls that failed, how many of them the
  * next model answered, and each model's calls, failures and error rate. A
  * chain writes a trace per model and has no id across them, so "answered"
- * is the next call of the same tenant and name, on another model, that
+ * is the next call of the same caller and name, on another model, that
  * succeeded within a minute: an estimate when calls run side by side.
  */
 export async function failovers(hours: number): Promise<Failovers> {
@@ -414,7 +414,7 @@ export async function failovers(hours: number): Promise<Failovers> {
          lead(ok) over w as next_ok,
          lead(created_at) over w - created_at as gap
        from traces where ${since}
-       window w as (partition by tenant, name order by seq)
+       window w as (partition by caller, name order by seq)
      )
      select count(*) filter (where not ok) as failed,
        count(*) filter (where not ok and next_ok and next_model <> model

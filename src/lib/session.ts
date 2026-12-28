@@ -84,7 +84,7 @@ export class Session {
   /**
    * Counts the usage of a call made on the session's behalf, priced by the
    * model list of the provider that answered it, and traces it for the
-   * tenant terminal. A provider without prices, such as claude-cli on the
+   * caller terminal. A provider without prices, such as claude-cli on the
    * subscription, is traced with no dollars.
    */
   async record(
@@ -106,7 +106,7 @@ export class Session {
     this.turns.push({ model, usage, price });
     if (!trace) return;
     await recordTrace({
-      tenant: "terminal",
+      caller: "terminal",
       name,
       model,
       input: usage.inputTokens,

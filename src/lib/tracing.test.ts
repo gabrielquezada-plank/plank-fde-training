@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 const rows = () =>
   query<Record<string, unknown>>(
-    `select tenant, name, prompt, model, input, output, cached, dollars, ms,
+    `select caller, name, prompt, model, input, output, cached, dollars, ms,
        ok, error
      from traces order by created_at, seq`,
   );
@@ -72,15 +72,15 @@ function streaming(error?: Error) {
 }
 
 describe("traced", () => {
-  it("records a call with its tenant, tokens, cached tokens and dollars", async () => {
+  it("records a call with its caller, tokens, cached tokens and dollars", async () => {
     await withTrace(
-      { tenant: "visitor-1", name: "chat", prompt: "workbot/system@1" },
+      { caller: "visitor-1", name: "chat", prompt: "workbot/system@1" },
       () => generateText({ model: traced(generating()), prompt: "Hi" }),
     );
 
     const [row] = await rows();
     expect(row).toMatchObject({
-      tenant: "visitor-1",
+      caller: "visitor-1",
       name: "chat",
       prompt: "workbot/system@1",
       model: "claude-haiku-5-5",
@@ -95,7 +95,7 @@ describe("traced", () => {
   });
 
   it("records a stream once it has finished", async () => {
-    const result = await withTrace({ tenant: "api", name: "generate" }, () =>
+    const result = await withTrace({ caller: "api", name: "generate" }, () =>
       streamText({ model: traced(streaming()), prompt: "Hi" }),
     );
     expect(await result.text).toBe("Hello.");
@@ -103,7 +103,7 @@ describe("traced", () => {
     const all = await rows();
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({
-      tenant: "api",
+      caller: "api",
       name: "generate",
       input: 3000,
       output: 200,
@@ -122,14 +122,14 @@ describe("traced", () => {
     });
 
     await expect(
-      withTrace({ tenant: "api", name: "intake" }, () =>
+      withTrace({ caller: "api", name: "intake" }, () =>
         generateText({ model: traced(failing), prompt: "Hi", maxRetries: 0 }),
       ),
     ).rejects.toThrow("Overloaded");
 
     expect(await rows()).toEqual([
       expect.objectContaining({
-        tenant: "api",
+        caller: "api",
         name: "intake",
         ok: false,
         error: "Overloaded",
@@ -140,7 +140,7 @@ describe("traced", () => {
   });
 
   it("records a stream that carries an error part as failed", async () => {
-    const result = withTrace({ tenant: "visitor-1", name: "chat" }, () =>
+    const result = withTrace({ caller: "visitor-1", name: "chat" }, () =>
       streamText({
         model: traced(streaming(new Error("Stream broke"))),
         prompt: "Hi",
@@ -151,7 +151,7 @@ describe("traced", () => {
 
     expect(await rows()).toEqual([
       expect.objectContaining({
-        tenant: "visitor-1",
+        caller: "visitor-1",
         ok: false,
         error: "Stream broke",
       }),
@@ -311,17 +311,17 @@ describe("traced", () => {
   it("charges a call outside any trace to unknown", async () => {
     await generateText({ model: traced(generating()), prompt: "Hi" });
     expect(await rows()).toEqual([
-      expect.objectContaining({ tenant: "unknown", name: "call" }),
+      expect.objectContaining({ caller: "unknown", name: "call" }),
     ]);
   });
 });
 
 describe("withTrace", () => {
   it("keeps what a nested trace doesn't set", () => {
-    withTrace({ tenant: "visitor-1", name: "chat" }, () => {
+    withTrace({ caller: "visitor-1", name: "chat" }, () => {
       withTrace({ name: "summary" }, () => {
         expect(currentTrace()).toEqual({
-          tenant: "visitor-1",
+          caller: "visitor-1",
           name: "summary",
         });
       });
@@ -333,7 +333,7 @@ describe("withTrace", () => {
 describe("recordTrace", () => {
   it("never throws into the call", async () => {
     await expect(
-      recordTrace({ tenant: "x" } as Parameters<typeof recordTrace>[0]),
+      recordTrace({ caller: "x" } as Parameters<typeof recordTrace>[0]),
     ).resolves.toBeUndefined();
   });
 });
@@ -372,7 +372,7 @@ describe("Session.record", () => {
 
     expect(await rows()).toEqual([
       expect.objectContaining({
-        tenant: "terminal",
+        caller: "terminal",
         name: "chat",
         model: "haiku",
         input: 120,
@@ -386,13 +386,13 @@ describe("Session.record", () => {
 
 describe("traceSummary", () => {
   const call = (
-    tenant: string,
+    caller: string,
     ms: number,
     dollars: number,
     extra: Partial<Parameters<typeof recordTrace>[0]> = {},
   ) =>
     recordTrace({
-      tenant,
+      caller,
       name: "chat",
       prompt: "workbot/system@1",
       model: "claude-haiku-5-5",
@@ -431,12 +431,12 @@ describe("traceSummary", () => {
     expect(summary.dollars).toBeCloseTo(0.01, 10);
     expect(summary.p50).toBeCloseTo(250);
     expect(summary.p95).toBeCloseTo(385);
-    // Both tenants spent $0.005, so their order is a tie.
-    expect(summary.byTenant).toHaveLength(2);
-    expect(summary.byTenant).toEqual(
+    // Both callers spent $0.005, so their order is a tie.
+    expect(summary.byCaller).toHaveLength(2);
+    expect(summary.byCaller).toEqual(
       expect.arrayContaining([
-        { tenant: "visitor-1", calls: 2, dollars: expect.closeTo(0.005, 10) },
-        { tenant: "api", calls: 2, dollars: expect.closeTo(0.005, 10) },
+        { caller: "visitor-1", calls: 2, dollars: expect.closeTo(0.005, 10) },
+        { caller: "api", calls: 2, dollars: expect.closeTo(0.005, 10) },
       ]),
     );
     expect(summary.byPrompt).toEqual([
@@ -472,7 +472,7 @@ describe("traceSummary", () => {
 describe("spend", () => {
   const call = (name: string, ms: number, dollars: number, prompt?: string) =>
     recordTrace({
-      tenant: "routes",
+      caller: "routes",
       name,
       prompt,
       model: "claude-haiku-5-5",
@@ -497,7 +497,7 @@ describe("spend", () => {
     await call("chat:small", 9000, 1, "workbot/system@1");
 
     const bill = await spend(
-      { tenant: "routes", name: "chat:small" },
+      { caller: "routes", name: "chat:small" },
       new Date(now),
     );
 
@@ -514,20 +514,20 @@ describe("spend", () => {
 
     expect(
       await spend(
-        { tenant: "routes", name: "chat:small", prompt: "workbot/system@1" },
+        { caller: "routes", name: "chat:small", prompt: "workbot/system@1" },
         since,
       ),
     ).toEqual({ calls: 1, dollars: 0.01, p95: 100 });
     expect(
-      await spend({ tenant: "routes", name: "triage:small" }, since),
+      await spend({ caller: "routes", name: "triage:small" }, since),
     ).toEqual({ calls: 0, dollars: 0, p95: null });
   });
 });
 
 describe("failovers", () => {
-  const call = (name: string, model: string, ok: boolean, tenant = "web") =>
+  const call = (name: string, model: string, ok: boolean, caller = "web") =>
     recordTrace({
-      tenant,
+      caller,
       name,
       model,
       input: 100,
@@ -548,7 +548,7 @@ describe("failovers", () => {
     // A retry on the same model is not a failover.
     await call("extract", "claude-haiku-5-5", false);
     await call("extract", "claude-haiku-5-5", true);
-    // Another tenant's success doesn't answer the web's failure.
+    // Another caller's success doesn't answer the web's failure.
     await call("summarize", "claude-haiku-5-5", false);
     await call("summarize", "claude-sonnet-5-5", true, "eval");
     // An old failure is out of the window.

@@ -288,7 +288,7 @@ export async function indexKnowledge(
         `insert into chunks
            (id, path, section, title, heading, anchor, position, text, embedding, model)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)
-         on conflict (id) do update set
+         on conflict (tenant, id) do update set
            path = excluded.path, section = excluded.section,
            title = excluded.title, heading = excluded.heading,
            anchor = excluded.anchor, position = excluded.position,

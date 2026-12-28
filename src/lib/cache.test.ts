@@ -24,8 +24,8 @@ function counter() {
   return fetch;
 }
 
-const read = (tenant: string, fetch: () => Promise<string>) =>
-  withTrace({ tenant }, () => cached("page:https://example.com", HOUR, fetch));
+const read = (caller: string, fetch: () => Promise<string>) =>
+  withTrace({ caller }, () => cached("page:https://example.com", HOUR, fetch));
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -85,20 +85,18 @@ describe("cached", () => {
   it("serves the read when its log can't be written", async () => {
     await read("acme", async () => "v1");
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    await query("alter table cache_reads rename to cache_reads_away");
-    try {
-      expect(await read("acme", counter())).toMatchObject({
-        value: "v1",
-        outcome: "hit",
-      });
-      expect(error).toHaveBeenCalled();
-    } finally {
-      await query("alter table cache_reads_away rename to cache_reads");
-      error.mockRestore();
-    }
+    // An age in seconds past what the log's integer holds.
+    await query("update cache set fetched_at = now() - interval '100 years'");
+    expect(
+      await withTrace({ caller: "acme" }, () =>
+        cached("page:https://example.com", Infinity, counter()),
+      ),
+    ).toMatchObject({ value: "v1", outcome: "hit" });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
-  it("keeps each tenant's copy apart: another tenant misses", async () => {
+  it("keeps each caller's copy apart: another caller misses", async () => {
     await read("acme", async () => "acme's page");
 
     const other = await read("harbor", async () => "harbor's page");
@@ -139,11 +137,11 @@ describe("asOf", () => {
 describe("read_url", () => {
   it("reads a page once in the hour and says when it was fetched", async () => {
     const url = "https://example.com/";
-    const first = await withTrace({ tenant: "acme" }, () =>
+    const first = await withTrace({ caller: "acme" }, () =>
       readUrl.run({ url }),
     );
     vi.setSystemTime(new Date("2026-12-23T14:40:00Z"));
-    const second = await withTrace({ tenant: "acme" }, () =>
+    const second = await withTrace({ caller: "acme" }, () =>
       readUrl.run({ url }),
     );
 

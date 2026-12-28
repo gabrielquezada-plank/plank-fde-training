@@ -34,8 +34,10 @@ started with its own `CUSTOMER`.
      nothing does.
 3. Optional: write its routing rules in `content/customers/<id>.rules`
    ([how to add a rule](#how-to-add-a-rule)).
-4. Give it its own database. `requests` and most tables don't record a tenant, so 2 tenants on one
-   `DATABASE_URL` would see each other's requests. To try it, use memory:
+4. Choose its database. 2 tenants can share one `DATABASE_URL`: every row carries its tenant, and
+   Postgres shows each deployment only its own ([how](#tenants-in-one-database)). Give a customer a
+   database of its own when it must hold against someone with the credentials. To try it, use
+   memory:
 
    ```sh
    CUSTOMER=<id> DATABASE_URL=memory:// pnpm build
@@ -364,13 +366,34 @@ turbo.json    stays; the root's tasks become apps/web's
 - Each app and package has its own `AGENTS.md`, saying what it is for and what it may import.
 - There is still one lockfile, one `pnpm check` and one CI.
 
+## Tenants in one database
+
+The last statements of `src/lib/schema.ts` give every table a `tenant` column and a policy, and
+`query` in `src/lib/db.ts` runs each statement as the role `workbot_app` for the deployment's
+`CUSTOMER`. A statement that forgets its filter still sees only its tenant's rows, and the
+knowledge search is restricted before it ranks.
+
+- **A new table** needs no statement of its own: the loop covers it on the next start. If it has a
+  natural key, start that key, and its `on conflict` target, with `tenant`. A row the policy hides
+  would still conflict. `src/lib/db.test.ts` fails on a key without it.
+- **Rows from before** go to the deployment that starts first on that database. If 2 customers
+  already shared one, their rows can't be told apart: move one customer's rows by hand first.
+- **Each tenant indexes the knowledge base for itself,** with its own `CUSTOMER`.
+- **What it doesn't stop:** someone with the database credentials, who can name any tenant or
+  connect as the owner. Foreign keys also look past the policy.
+- **Deploying the change, and going back:** the new code renames `tenant` to `caller` in `traces`
+  and `cache` on its first query. Code from before then fails some writes (the rate limit's
+  among them) until it is replaced, rather than storing a caller as a tenant. So rolling back to it needs the
+  database restored too.
+
 ## Not built
 
 - **A user's preferences,** the level after the environment. WorkBot has no user accounts
   yet, only a visitor cookie.
 - **Sign-in.** Anyone who opens `/admin` or calls its API can use it, the generated pages
   included. `access` in a description only decides where the files go.
-- **Several tenants in one deployment.** Each has its own build and its own database.
+- **Several tenants in one deployment.** Each has its own build, though they can share a
+  database.
 - **Knowledge per tenant.** Every tenant reads the same `content/knowledge/`, and Harbor Dental
   answers from Fieldstone's documents.
 - **Merging the routing words.** The title rules in a customer's `.rules` file repeat in

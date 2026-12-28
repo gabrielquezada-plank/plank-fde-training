@@ -136,7 +136,7 @@ describe("the suites", () => {
     for await (const scored of suite.run(
       [first],
       replying({ title: "t", body: "b", team: "finance", priority: "high" }),
-      { tenant: "test", name: "triage" },
+      { caller: "test", name: "triage" },
     )) {
       got.push(scored);
     }
@@ -163,7 +163,7 @@ describe("the suites", () => {
 
     const got = [];
     for await (const scored of suite.run([knowledge, action], model, {
-      tenant: "test",
+      caller: "test",
       name: "chat",
     })) {
       got.push(scored.verdict);
@@ -186,7 +186,7 @@ describe("the extraction suite's hard failures", () => {
     const email = suite.cases.filter((c) => c.id === "email-1.txt");
     const out = [];
     for await (const result of suite.run(email, replying(json), {
-      tenant: "test",
+      caller: "test",
       name: "extract",
     })) {
       out.push(result.verdict);

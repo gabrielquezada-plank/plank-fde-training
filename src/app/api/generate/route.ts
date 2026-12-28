@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     body.data.currentSpec,
   );
   // The stream's calls start inside the trace and keep it to the end.
-  const result = withTrace({ tenant: "api", name: "generate" }, () =>
+  const result = withTrace({ caller: "api", name: "generate" }, () =>
     streamText({
       model: modelFor("generate"),
       system,

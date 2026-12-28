@@ -77,7 +77,7 @@ beforeEach(async () => {
 
 describe("OUTAGE", () => {
   it("fails the named model before the network, traced with its reason, and the chain recovers", async () => {
-    const result = await withTrace({ tenant: "t", name: "chat" }, () =>
+    const result = await withTrace({ caller: "t", name: "chat" }, () =>
       generateText({
         model: chain([
           aiModel("anthropic", HAIKU),

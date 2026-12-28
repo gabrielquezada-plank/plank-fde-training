@@ -271,7 +271,7 @@ describe("POST /api/chat", () => {
     // This caller (no cookie, no IP) has used up the current hour.
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
     await query(
-      "insert into rate_limits (key, window_start, count) values ('ip:unknown', $1, $2) on conflict (key, window_start) do update set count = excluded.count",
+      "insert into rate_limits (key, window_start, count) values ('ip:unknown', $1, $2) on conflict (tenant, key, window_start) do update set count = excluded.count",
       [hour.toISOString(), RATE_LIMIT_PER_HOUR],
     );
     try {

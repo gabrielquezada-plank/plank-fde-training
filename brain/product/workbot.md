@@ -5,8 +5,9 @@ employees and customers, answers questions from the company's own documents, and
 documents, calls and recordings into filed requests for the right team. How it runs is in
 [`docs/architecture.md`](../../docs/architecture.md).
 
-Each company is a tenant: a file in `content/customers/`, with its own build and database
-([D22](../architecture/decisions.md#d22)). There are 2, both made up: Fieldstone Supply, the
+Each company is a tenant: a file in `content/customers/`, with its own build
+([D22](../architecture/decisions.md#d22)) and its own rows, kept apart by Postgres
+([D24](../architecture/decisions.md#d24)). There are 2, both made up: Fieldstone Supply, the
 default, and Harbor Dental. Setting one up is in [`docs/config.md`](../../docs/config.md).
 
 ## Surfaces and who uses each

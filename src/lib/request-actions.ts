@@ -197,8 +197,8 @@ async function allowed(): Promise<boolean> {
  * to them by name.
  */
 async function asVisitor<T>(name: string, fn: () => Promise<T>): Promise<T> {
-  const tenant = (await visitorId()) ?? "visitor";
-  return withTrace({ tenant, name }, fn);
+  const caller = (await visitorId()) ?? "visitor";
+  return withTrace({ caller, name }, fn);
 }
 
 /** The largest recording accepted, as next.config.ts lets through. */

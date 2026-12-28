@@ -242,7 +242,7 @@ async function runInvestigate(session: Session, line: string) {
   try {
     // Its calls go through the routed models, which trace each one as it runs.
     const result = await withTrace(
-      { tenant: "terminal", name: "investigate" },
+      { caller: "terminal", name: "investigate" },
       () =>
         investigate(question, model, {
           browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
@@ -303,9 +303,9 @@ function fail(message: string): never {
 
 // tsx runs this file as CommonJS, so there is no top-level await. Exit when
 // the input ends: the database pool would otherwise keep the process alive.
-// Every turn, its tools included, runs under a tenant of its own, so the
+// Every turn, its tools included, runs under a caller of its own, so the
 // terminal's cached pages and traces are kept apart from the web's visitors.
-withTrace({ tenant: "terminal" }, main).then(
+withTrace({ caller: "terminal" }, main).then(
   () => process.exit(0),
   (error) => fail((error as Error).message),
 );

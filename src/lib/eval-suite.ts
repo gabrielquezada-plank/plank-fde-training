@@ -39,13 +39,13 @@ export type Suite = {
   cases: Case[];
   /**
    * Scores the picked cases, one after another. The model's calls are
-   * traced under `trace`; the judge's under the same tenant and the name
+   * traced under `trace`; the judge's under the same caller and the name
    * judge, so they aren't on the bill of the model it judges.
    */
   run(
     picked: Case[],
     model: LanguageModel,
-    trace: Pick<TraceContext, "tenant" | "name"> &
+    trace: Pick<TraceContext, "caller" | "name"> &
       Partial<Pick<TraceContext, "prompt">>,
   ): AsyncGenerator<{ case: Case; verdict: Verdict }>;
 };
@@ -72,7 +72,7 @@ export async function chatSuite(
           answer(golden, prompt, model),
         );
         const verdict = await withTrace(
-          { tenant: trace.tenant, name: "judge" },
+          { caller: trace.caller, name: "judge" },
           () => judge(golden, reply, judgeModel),
         );
         yield { case: c, verdict };

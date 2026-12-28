@@ -4,14 +4,28 @@ import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import postgres from "postgres";
 
-import { DATABASE_URL } from "@/lib/env";
-import { SCHEMA } from "@/lib/schema";
+import { CUSTOMER, DATABASE_URL } from "@/lib/env";
+import { AS_APP, SCHEMA } from "@/lib/schema";
 
 export type Row = Record<string, unknown>;
 
 type Database = {
-  query: (text: string, params: unknown[]) => Promise<Row[]>;
+  /**
+   * Runs `scope`, given the tenant as $1, then the statement, in one
+   * transaction, and returns the statement's rows. The scope's settings end
+   * with the transaction, so they hold behind a connection pooler too, where
+   * a session's SET would leak to the connection's next user.
+   */
+  query: (
+    scope: string,
+    tenant: string,
+    text: string,
+    params: unknown[],
+  ) => Promise<Row[]>;
 };
+
+/** The owner applies the schema; the rows it finds need a tenant. */
+const AS_OWNER = "select set_config('app.tenant', $1, true)";
 
 /** Where the embedded database keeps its files when DATABASE_URL is unset. */
 const EMBEDDED_DIR = ".data/pg";
@@ -22,9 +36,13 @@ function connect(url: string | undefined): Database {
     return {
       // unsafe() takes the text and its $1..$n values separately; the values
       // are sent as parameters, never spliced into the text.
-      query: async (text, params) => [
-        ...(await sql.unsafe<Row[]>(text, params as never[])),
-      ],
+      query: async (scope, tenant, text, params) => {
+        const [, rows] = await sql.begin((tx) => [
+          tx.unsafe(scope, [tenant]),
+          tx.unsafe<Row[]>(text, params as never[]),
+        ]);
+        return [...rows];
+      },
     };
   }
   // PGlite creates its own folder but not the ones above it.
@@ -32,13 +50,19 @@ function connect(url: string | undefined): Database {
   // pgvector, so the embedded database runs the same schema as Postgres.
   const db = new PGlite(url ?? EMBEDDED_DIR, { extensions: { vector } });
   return {
-    query: async (text, params) => (await db.query<Row>(text, params)).rows,
+    query: (scope, tenant, text, params) =>
+      db.transaction(async (tx) => {
+        await tx.query(scope, [tenant]);
+        return (await tx.query<Row>(text, params)).rows;
+      }),
   };
 }
 
 async function open(): Promise<Database> {
   const db = connect(DATABASE_URL);
-  for (const statement of SCHEMA) await db.query(statement, []);
+  for (const statement of SCHEMA) {
+    await db.query(AS_OWNER, CUSTOMER, statement, []);
+  }
   return db;
 }
 
@@ -60,11 +84,14 @@ function database(): Promise<Database> {
 
 /**
  * Runs one statement with $1 to $n parameters and returns the rows as objects.
- * The first call opens the database and runs the schema.
+ * It runs as workbot_app for this deployment's customer, so Postgres shows it
+ * only that tenant's rows, whether or not the statement filters by tenant.
+ * The first call opens the database and runs the schema, as its owner.
  */
 export async function query<T extends Row = Row>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  return (await (await database()).query(text, params)) as T[];
+  const db = await database();
+  return (await db.query(AS_APP, CUSTOMER, text, params)) as T[];
 }

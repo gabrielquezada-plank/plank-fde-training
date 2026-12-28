@@ -380,5 +380,14 @@ than before, but asking again when nothing changed takes a tenth of a second.
 company, adding a cleaning rule or adding a new kind of record no longer needs the person who
 built it. One page gives the numbered steps for each, and how to check that it worked. Each
 set of steps was followed once, which turned up things the page had left out, such as that
-every company needs its own database. The page also says plainly what isn't built yet, such as
+every company then needed its own database. The page also says plainly what isn't built yet, such as
 signing in, and when it would make sense to split the project into several.
+
+## Keeping people and companies apart
+
+**Separate tenants in the database (a clerk who only opens your drawer).** Two companies can
+now keep their records in one WorkBot database without seeing each other's. Every row carries
+its company's name, and the database itself hands over only the rows of the company that is
+asking, even when the code forgets to say which one. If no company is named, it hands over
+nothing. It doesn't stop someone who holds the database's own password, so a customer who
+needs that still gets a separate database.
