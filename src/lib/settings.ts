@@ -48,11 +48,24 @@ const Task = z.enum(TASKS, {
     `"${String(issue.input)}" is no task; the tasks are ${TASKS.join(", ")}.`,
 });
 
-/** What the product starts from: every task's routes, and a page's age. */
+const Days = z.number().int().min(1);
+
+/** How many days each kind of row is kept; src/inngest/retention.ts deletes. */
+const RetentionDays = z.strictObject({
+  /** One row per model call. */
+  traces: Days,
+  /** The cache's reads and the ticket sync's log. */
+  measurements: Days,
+  /** An uploaded document's file, from the end of its run. */
+  documentFiles: Days,
+});
+
+/** What the product starts from; a customer's file may override each field. */
 export const Settings = z.strictObject({
   routes: z.record(Task, Routes),
   /** How long a cached web page is kept before it is fetched again. */
   pageAgeMinutes: z.number().int().positive(),
+  retentionDays: RetentionDays,
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -71,6 +84,7 @@ export const Overrides = z.strictObject({
     })
     .optional(),
   pageAgeMinutes: z.number().int().positive().optional(),
+  retentionDays: RetentionDays.partial().optional(),
 });
 export type Overrides = z.infer<typeof Overrides>;
 
@@ -100,7 +114,8 @@ function parseRoutes(raw: string | undefined): [Task, Route][] {
 
 /**
  * The settings a deployment runs on. A customer's value replaces the
- * default's, field by field (a task's routes as a whole); then a route from
+ * default's, field by field (a task's routes as a whole, a retention window
+ * on its own); then a route from
  * ROUTES goes first among the routes its task tries.
  */
 export function resolve(
@@ -112,5 +127,9 @@ export function resolve(
   for (const [task, route] of parseRoutes(env.ROUTES)) {
     routes[task] = [route, ...routes[task].filter((r) => r !== route)];
   }
-  return { ...defaults, ...overrides, routes };
+  const retentionDays = {
+    ...defaults.retentionDays,
+    ...overrides?.retentionDays,
+  };
+  return { ...defaults, ...overrides, routes, retentionDays };
 }

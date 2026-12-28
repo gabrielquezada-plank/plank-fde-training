@@ -41,6 +41,23 @@ describe("resolve, level by level", () => {
     expect(result.routes.extract).toEqual(defaults.routes.extract);
   });
 
+  it("keeps the other windows when a customer changes one", () => {
+    const overrides = Overrides.parse({ retentionDays: { traces: 30 } });
+    expect(resolve(defaults, overrides, {}).retentionDays).toEqual({
+      traces: 30,
+      measurements: 30,
+      documentFiles: 30,
+    });
+    expect(defaults.retentionDays.traces).toBe(90);
+  });
+
+  it.each([{ traces: 0 }, { traces: 1.5 }, { traces: "30" }, { trace: 30 }])(
+    "refuses the window %j",
+    (retentionDays) => {
+      expect(Overrides.safeParse({ retentionDays }).success).toBe(false);
+    },
+  );
+
   it.each([[undefined], [""], [" , "]])(
     "treats ROUTES=%j as no override",
     (raw) => {

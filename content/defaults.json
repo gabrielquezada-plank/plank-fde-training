@@ -9,5 +9,10 @@
     "read": ["anthropic/small"],
     "judge": ["anthropic/small"]
   },
-  "pageAgeMinutes": 60
+  "pageAgeMinutes": 60,
+  "retentionDays": {
+    "traces": 90,
+    "measurements": 30,
+    "documentFiles": 30
+  }
 }

@@ -419,3 +419,11 @@ of quietly filing under its own name. The black marker is for error messages, wh
 repeat what a person typed: emails, phone numbers, card numbers and keys are covered with a
 label such as `[email]` before the error is saved. It knows the usual shapes only, so a name or a
 street address can still get through.
+
+**Delete old data on a schedule (a shredder that runs at night).** WorkBot used to keep everything
+forever. Now, each night, it throws away what is too old: the log of each AI call after 90 days,
+its own speed measurements after 30, and the file of an uploaded document 30 days after WorkBot
+finished with it. What it read from the document stays on the request, so nobody loses the answer.
+A company whose contract asks for less time changes a number in its own settings file, and no code.
+The job then says how many things it threw away. It doesn't touch requests, memories or
+contacts yet, and what it throws away can't be brought back.

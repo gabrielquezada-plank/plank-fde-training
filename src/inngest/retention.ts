@@ -1,0 +1,63 @@
+import { cron } from "inngest";
+
+import { inngest } from "@/inngest/client";
+import { retentionRequested } from "@/inngest/events";
+import { settings } from "@/lib/customer";
+import { query } from "@/lib/db";
+
+/** Runs a delete or an update, and returns how many rows it touched. */
+async function count(statement: string, params: unknown[] = []) {
+  const [row] = await query<{ count: number }>(
+    `with gone as (${statement} returning 1)
+     select count(*)::int as count from gone`,
+    params,
+  );
+  return row.count;
+}
+
+/** True of a row whose time in the column is over $1 days ago. */
+const older = (column: string) =>
+  `${column} < now() - make_interval(days => $1)`;
+
+/**
+ * Each night, deletes what has outlived its window (retentionDays in the
+ * settings) and the sessions that expired. Each kind is a step of its own,
+ * so a retry repeats only the one that failed. It returns how many rows went,
+ * which is all it says about them. As any query, it reaches only this
+ * deployment's tenant.
+ */
+export const retention = inngest.createFunction(
+  {
+    id: "retention",
+    // 04:00 UTC, an hour after the tickets are reconciled.
+    triggers: [cron("0 4 * * *"), retentionRequested],
+  },
+  async ({ step }) => {
+    const { traces, measurements, documentFiles } = settings.retentionDays;
+    return {
+      traces: await step.run("traces", () =>
+        count(`delete from traces where ${older("created_at")}`, [traces]),
+      ),
+      cacheReads: await step.run("cache-reads", () =>
+        count(`delete from cache_reads where ${older("at")}`, [measurements]),
+      ),
+      syncLog: await step.run("sync-log", () =>
+        count(`delete from sync_log where ${older("at")}`, [measurements]),
+      ),
+      // The file goes and the row stays. Only a run that ended counts: a
+      // document still waiting for a reviewer needs its file, however old.
+      // updated_at says when it ended, so it isn't touched here.
+      documentFiles: await step.run("document-files", () =>
+        count(
+          `update inbox set bytes = null
+           where bytes is not null and ${older("updated_at")}
+             and status in ('stored', 'rejected', 'expired', 'failed')`,
+          [documentFiles],
+        ),
+      ),
+      sessions: await step.run("sessions", () =>
+        count("delete from sessions where expires_at < now()"),
+      ),
+    };
+  },
+);

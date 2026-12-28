@@ -55,6 +55,7 @@
     "approval"
   ],
   "settings": {
-    "routes": { "chat": ["anthropic/small", "anthropic/large"] }
+    "routes": { "chat": ["anthropic/small", "anthropic/large"] },
+    "retentionDays": { "traces": 30 }
   }
 }

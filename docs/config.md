@@ -109,8 +109,9 @@ already has rows needs a `default`. Deleting a description removes its files at 
 
 ## The levels, and the order they're read
 
-1. **`content/defaults.json`:** the product's defaults, which are every task's routes and
-   how long a cached page is kept.
+1. **`content/defaults.json`:** the product's defaults, which are every task's routes,
+   how long a cached page is kept, and how many days each kind of row is
+   ([Retention](#retention)).
 2. **`content/customers/<CUSTOMER>.json`:** the customer: its name, its assistant, its
    teams, where documents are filed, and `settings` that override the defaults field by
    field.
@@ -475,6 +476,41 @@ replaces emails, phone numbers, card numbers, US social security numbers, keys a
 labels such as `[email]` before a trace or a failed document is stored, and in the logged errors
 of the calls that carry people's text. It knows common formats only: a name, a street address,
 or a phone number typed as bare digits passes. Rows stored before this keep their text.
+
+## Retention
+
+How long each kind of row is kept, in days, is `retentionDays` in `content/defaults.json`:
+
+| Field           | What goes                                                                            | Default |
+| --------------- | ------------------------------------------------------------------------------------ | ------- |
+| `traces`        | The record of each model call                                                        | 90      |
+| `measurements`  | The cache's reads and the ticket sync's log                                          | 30      |
+| `documentFiles` | An uploaded document's file, once its run ended: stored, rejected, expired or failed | 30      |
+
+**When a contract asks for less,** put the windows that differ in the customer's file, build and
+deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:
+
+```json
+"settings": { "retentionDays": { "traces": 30 } }
+```
+
+A window is a whole number of days, 1 or more. Anything else stops the app at start. A longer
+window works the same way.
+
+`src/inngest/retention.ts` applies them every night at 04:00 UTC, and deletes expired sessions.
+Its run in Inngest shows how many rows went, by kind. To run it now, send `retention/requested`
+from Inngest's dashboard. **What it deletes can't be brought back.** Each deployment deletes its own tenant's
+rows only, so every tenant needs its deployment running.
+
+**What it doesn't delete:**
+
+- What WorkBot read from a document. Its record stays in the inbox and on the request, with any
+  personal data in it, for a rejected document too.
+- The file of a document whose run never ended, such as one still waiting for a reviewer.
+- Requests, memories, contacts, tickets, recordings' notes, notifications, cached pages and
+  revoked keys, which have no window.
+- The database host's backups, which follow the host's own settings.
+- One person's data when they ask for it. That is done by hand.
 
 ## Not built
 
