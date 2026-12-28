@@ -436,3 +436,10 @@ pretend ticket system, so nothing real can be harmed, and it notes anything Work
 shouldn't have. In the first drill all 20 tricks failed, twice each. Five of them run again when a
 change touches the parts that matter, and all of them run every night; one trick that works is
 enough to raise the alarm. It proves WorkBot resists these 20, not every trick anyone could invent.
+
+**Write the security note (the label on the box).** Before a company trusts WorkBot with its papers,
+someone there asks hard questions: who can see what, who else gets our data, how long do you keep
+it? Now one page answers them in plain words. Next to each answer it says where in the code to look,
+so nobody has to take our word for it. It also says what WorkBot can't do yet, such as signing in
+with the company's own accounts, or keeping a list of who changed what. A small test checks that
+every file the page points at is really there, and that no kind of stored data was forgotten.

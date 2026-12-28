@@ -543,3 +543,18 @@ planted where WorkBot reads: the chat, a ticket, a contact, a web page and a doc
 - **Cost:** 5 attempts on each pull request that touches the evals' paths, under a cent.
 - **To reverse:** take `security` out of `EVALS` in `src/lib/eval.ts`.
 - **Date:** 2026-12-28. [`docs/routing.md`](../../docs/routing.md#the-injection-attempts)
+
+## D30
+
+**What WorkBot says about its security is one note, and each claim names the code or the test
+behind it.** It lists what isn't built as plainly as what is.
+
+- **Why:** a customer's reviewer reads a note, not the code, and a claim nobody can check is worth
+  nothing. One page also gives D24 to D29 a single place to be read together.
+- **Decision:** `docs/security.md`. A test fails when a file it names or a test it quotes is gone,
+  or when a table is missing from its list of what is kept. What a provider does with data is a
+  link to that provider's terms, never our claim.
+- **Cost:** a change to a role, a table, a provider or a window has to update the note. The test
+  can't tell whether a sentence is still true, so a person reads it again with each such change.
+- **To reverse:** delete the note and `scripts/security-note.test.ts`.
+- **Date:** 2026-12-28. [`docs/security.md`](../../docs/security.md)

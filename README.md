@@ -70,6 +70,9 @@ lag by each path. The terminal chat gets `find_ticket`, `find_contact`,
 cost: [`docs/integrations.md`](docs/integrations.md). The copy, its paths, its rules and its cache,
 with their measurements and what isn't built: [`docs/data-layer.md`](docs/data-layer.md).
 
+What a customer's security reviewer asks, with the code behind each answer and what isn't built:
+[`docs/security.md`](docs/security.md).
+
 To bring up a tenant, add a rule or add an entity, follow the steps in
 [`docs/config.md`](docs/config.md).
 
