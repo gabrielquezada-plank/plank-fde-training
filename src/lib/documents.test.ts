@@ -343,12 +343,10 @@ describe("saveDocument", () => {
 });
 
 describe("submitDocument", () => {
-  // A PDF starts with %PDF-, or submitDocument refuses it as mislabeled.
-  const form = (type: string, bytes = 8, name = "acme.pdf") => {
-    const content = new Uint8Array(bytes);
-    content.set(new TextEncoder().encode("%PDF-").subarray(0, bytes));
+  const form = (content = "%PDF-1.7") => {
     const data = new FormData();
-    data.set("document", new File([content], name, { type }));
+    const type = "application/pdf";
+    data.set("document", new File([content], "acme.pdf", { type }));
     return data;
   };
 
@@ -358,8 +356,8 @@ describe("submitDocument", () => {
     expect(await submitDocument({}, new FormData())).toEqual({
       error: "Choose a document to file.",
     });
-    expect(await submitDocument({}, form("text/html"))).toEqual({
-      error: "WorkBot reads PDF, PNG, JPEG and WebP files.",
+    expect(await submitDocument({}, form("<p>Hello</p>"))).toEqual({
+      error: "acme.pdf isn't a PDF, PNG, JPEG, or WebP.",
     });
     expect(calls).toHaveLength(0);
   });
@@ -372,9 +370,7 @@ describe("submitDocument", () => {
       "insert into rate_limits (key, window_start, count) values ($1, $2, $3)",
       [`user:${TESTER.id}`, hour.toISOString(), RATE_LIMIT_PER_HOUR],
     );
-    expect((await submitDocument({}, form("application/pdf"))).error).toMatch(
-      /too many/i,
-    );
+    expect((await submitDocument({}, form())).error).toMatch(/too many/i);
     expect(calls).toHaveLength(0);
   });
 
@@ -385,7 +381,7 @@ describe("submitDocument", () => {
     );
     model.current = mock;
 
-    const redirect = await submitDocument({}, form("application/pdf")).catch(
+    const redirect = await submitDocument({}, form()).catch(
       (error: { digest?: string }) => error.digest,
     );
 

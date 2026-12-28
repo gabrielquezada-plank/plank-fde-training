@@ -163,8 +163,8 @@ describe("submitDocument", () => {
     vi.mocked(ingest).mockReset();
   });
 
-  it("refuses a file whose bytes don't match its media type, before the model", async () => {
-    // 16 zero bytes: not a PNG, so the name's claim is false. A zero-byte
+  it("refuses a file by its bytes, before the rate limit and the model", async () => {
+    // 16 zero bytes: not a PNG, whatever the name says. A zero-byte
     // file would stop earlier at "Choose a document to file."
     const scan = new File([new Uint8Array(16)], "scan.png", {
       type: "image/png",
@@ -173,7 +173,7 @@ describe("submitDocument", () => {
     const data = new FormData();
     data.set("document", scan);
     expect(await submitDocument({}, data)).toEqual({
-      error: "scan.png isn't the file its name says it is.",
+      error: "scan.png isn't a PDF, PNG, JPEG, or WebP.",
     });
     expect(ingest).not.toHaveBeenCalled();
     expect(await query("select count(*)::int as n from requests")).toEqual([
@@ -184,11 +184,27 @@ describe("submitDocument", () => {
     ]);
   });
 
+  it("reads a PDF renamed .png as a PDF", async () => {
+    vi.mocked(ingest).mockRejectedValue(new Error("stop here"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const data = new FormData();
+    data.set(
+      "document",
+      new File(["%PDF-1.7"], "invoice.png", { type: "image/png" }),
+    );
+
+    await submitDocument({}, data);
+
+    expect(vi.mocked(ingest).mock.calls[0][0]).toMatchObject({
+      mediaType: "application/pdf",
+    });
+  });
+
   it("answers a file that can't be read with an error, not a crash", async () => {
     const broken = new File([new Uint8Array(16)], "scan.png", {
       type: "image/png",
     });
-    vi.spyOn(broken, "slice").mockImplementation(() => {
+    vi.spyOn(broken, "arrayBuffer").mockImplementation(() => {
       throw new Error("read failed");
     });
     vi.spyOn(console, "error").mockImplementation(() => {});

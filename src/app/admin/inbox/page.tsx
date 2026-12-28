@@ -6,6 +6,7 @@ import { InboxTable } from "@/app/admin/inbox/_components/inbox-table";
 import { Outbox } from "@/app/admin/inbox/_components/outbox";
 import { RunRemindersButton } from "@/app/admin/inbox/_components/run-reminders-button";
 import { FileUpload } from "@/components/file-upload";
+import { ACCEPT } from "@/lib/files";
 import { uploadDocuments } from "@/lib/inbox-actions";
 import { Allowed } from "@/components/signed-in";
 
@@ -27,7 +28,7 @@ export default function AdminInboxPage() {
         <FileUpload
           action={uploadDocuments}
           name="documents"
-          accept=".pdf,image/png,image/jpeg,image/webp"
+          accept={ACCEPT}
           multiple
           icon={<FileUpIcon aria-hidden />}
           label="Upload documents"

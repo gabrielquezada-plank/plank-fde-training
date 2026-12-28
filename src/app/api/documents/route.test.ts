@@ -147,7 +147,7 @@ describe("POST /api/documents", () => {
     expect(body.document.name).toBe("complaint.png");
   });
 
-  it("files a PDF, PNG, JPEG or WebP whose bytes match its type", async () => {
+  it("files a PDF, PNG, JPEG or WebP by its bytes", async () => {
     for (const type of Object.keys(SIGNATURES)) {
       filing();
       const response = await postFile(type, `scan.${type.split("/")[1]}`);
@@ -156,22 +156,38 @@ describe("POST /api/documents", () => {
     }
   });
 
-  it("refuses a file whose bytes don't match its type, before the rate limit and any model call", async () => {
+  it("reads a PDF renamed .png as a PDF", async () => {
     const calls = filing();
-
     const response = await postFile(
       "image/png",
-      "scan.png",
-      new Uint8Array(16),
+      "invoice.png",
+      signed("application/pdf"),
     );
+    expect(response.status).toBe(201);
+    expect(JSON.stringify(calls[0])).toContain('"application/pdf"');
+  });
 
-    expect(response.status).toBe(400);
-    const body = BadRequest.parse(await response.json());
-    expect(body.issues).toHaveLength(1);
-    expect(body.issues[0]).toMatchObject({
-      path: ["document"],
-      message: "scan.png isn't the file its name says it is.",
-    });
+  it("refuses any other file with the formats it takes, before the rate limit and any model call", async () => {
+    const calls = filing();
+    const text = (value: string) => new Uint8Array(Buffer.from(value));
+    const word =
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    for (const response of [
+      await postFile(word, "contract.docx", text("just some text")),
+      // Opens as a zip does, and isn't one.
+      await postFile(word, "broken.docx", text("PK\x03\x04 broken")),
+      await postFile("image/png", "scan.png", new Uint8Array(16)),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(BadRequest.parse(await response.json()).issues).toEqual([
+        {
+          code: "invalid_value",
+          path: ["document"],
+          message: "Send a PDF, PNG, JPEG, or WebP file.",
+        },
+      ]);
+    }
     expect(calls).toHaveLength(0);
     expect(await query("select * from rate_limits")).toHaveLength(0);
   });

@@ -13,12 +13,8 @@ import { track } from "@/lib/analytics";
 import { requireUser } from "@/lib/auth";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { ingest } from "@/lib/documents";
-import {
-  looksLike,
-  MAX_FILE_BYTES,
-  MEDIA_TYPES,
-  type MediaType,
-} from "@/lib/extract";
+import { MAX_FILE_BYTES } from "@/lib/extract";
+import { READABLE_NAMES, readableType } from "@/lib/files";
 import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
@@ -340,7 +336,7 @@ const UNREADABLE =
 
 /**
  * The new-request page's "File it from a document": the file arrives in
- * FormData under "document", is checked before a byte is read, and is
+ * FormData under "document", its bytes say what it is, and it is
  * classified, extracted and filed as a request; then the page goes to it.
  */
 export async function submitDocument(
@@ -352,37 +348,26 @@ export async function submitDocument(
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Choose a document to file." };
   }
-  if (!MEDIA_TYPES.includes(file.type as MediaType)) {
-    return { error: "WorkBot reads PDF, PNG, JPEG and WebP files." };
-  }
   if (file.size > MAX_FILE_BYTES) {
     return { error: "Documents can be at most 10 MB." };
   }
-  // The name and type are the browser's claim; the bytes must back them up.
-  // Only the first bytes are read, before the rate limit, so a refused file
-  // costs no hit and no full read.
-  let head: Uint8Array;
+  // Checked before the rate limit, so a refused file costs no hit.
+  let data: Uint8Array;
   try {
-    head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    data = new Uint8Array(await file.arrayBuffer());
   } catch (error) {
     logError("submitDocument:", error);
     return { error: UNREADABLE };
   }
-  if (!looksLike(head, file.type as MediaType)) {
-    return { error: `${file.name} isn't the file its name says it is.` };
-  }
+  const mediaType = readableType(data);
+  if (!mediaType) return { error: `${file.name} isn't a ${READABLE_NAMES}.` };
   if (!(await allowed(user))) return { error: TOO_MANY_REQUESTS };
 
   let id: string;
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
     const model = modelFor("extract");
     const { request, usage } = await asUser(user, "document", () =>
-      ingest(
-        { kind: "file", data, mediaType: file.type as MediaType },
-        file.name,
-        model,
-      ),
+      ingest({ kind: "file", data, mediaType }, file.name, model),
     );
     id = request.id;
     await track("request_submitted", {

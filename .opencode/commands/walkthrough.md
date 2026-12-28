@@ -1,5 +1,5 @@
 ---
-description: "Explains WorkBot's engineering to someone technical - the system design, why the folders are the way they are, the trade-offs taken, and where the build differs from the original course and why. Covers everything built so far, or one area. Use when the user runs /walkthrough [area], or asks for a technical overview, the trade-offs, the system design, or how WorkBot differs from the course. For plain words or a single ticket, use /explainlikeiam5."
+description: "Explains WorkBot's engineering to someone technical - the system design, why the folders are the way they are, the trade-offs taken, and where the build differs from the original course and why. Covers everything built so far, or one area, and writes it in a Claude Doc. Use when the user runs /walkthrough [area], or asks for a technical overview, the trade-offs, the system design, or how WorkBot differs from the course. For plain words or a single ticket, use /explainlikeiam5."
 ---
 
 # Walkthrough
@@ -11,7 +11,27 @@ What to cover: `$ARGUMENTS`
 - **Anything else** (evals, the data layer, chat): that area only: how it works, the
   trade-off behind it, and how it differs from the course.
 
-Answer in the chat. Change no files and make no paid calls.
+Write it in a Claude Doc, not in the chat. Change no files in the repository and make no
+paid calls.
+
+## The doc
+
+1. **One doc per area.** Project memory lists the docs written so far, with their links. If
+   this area has one, read it and bring it up to date, keeping the reader's own edits and
+   comments. Otherwise create one named `WorkBot walkthrough`, with the area after it when
+   there is one, and a pending section for each part.
+2. **Open it at once,** before the reading below, so the user can watch it fill: give the
+   link, and run `open "<link>"` on a Mac.
+3. **Fill it a section at a time,** following the Claude Docs tools' own guide. Draw the
+   diagram with the doc's diagram support.
+4. **Read it back** once it is full, and fix what didn't land.
+5. **Save a new doc's link** and its area in project memory. Never commit the link: the
+   repository is public. Never change who the doc is shared with.
+6. **Reply in the chat** with the link and 2 or 3 sentences: the main point, and what
+   changed if the doc was already there.
+
+If the Claude Docs tools aren't there, as in Codex or OpenCode, or they fail, say so and
+answer in the chat instead.
 
 ## The reader
 
@@ -65,4 +85,4 @@ If a source can't be read, say which one and go on with the rest.
 - Tell what was measured from what was assumed.
 - No emoji.
 
-End with the areas worth asking for next, in one line.
+End the doc with the areas worth asking for next, in one line.
