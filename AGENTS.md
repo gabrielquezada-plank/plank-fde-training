@@ -17,7 +17,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm test:live`      | A few live tests through the Claude Code CLI (subscription)      |
 | `pnpm test:live:api`  | The same tests on the Anthropic API key (costs money)            |
 | `pnpm inngest`        | Inngest's dev server at localhost:8288, for the workflows        |
-| `pnpm eval`           | Chat, document and triage evals, 30+ cases each; `--gate` (paid) |
+| `pnpm eval`           | Chat, document, triage and injection evals; `--gate` (paid)      |
 | `pnpm eval:calibrate` | Compare the judge with a person's scores (API key, paid)         |
 | `pnpm eval:generate`  | Candidate eval cases to review (API key, costs money)            |
 | `pnpm routes`         | Chat, extraction and triage evals per model size (API key)       |

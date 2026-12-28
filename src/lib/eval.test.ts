@@ -230,7 +230,7 @@ describe("parseEvalArgs", () => {
     ).toEqual({
       prompt: { name: "workbot/system", version: 2 },
       runs: 2,
-      tasks: ["chat", "extract", "triage"],
+      tasks: ["chat", "extract", "triage", "security"],
       only: ["refusal", "email-1.txt"],
       smoke: true,
       gate: false,
@@ -247,7 +247,7 @@ describe("parseEvalArgs", () => {
       "--prompt takes name@version.",
     );
     expect(() => parseEvalArgs(["--task", "voice"])).toThrow(
-      "--task takes chat, extract, triage or all.",
+      "--task takes chat, extract, triage, security or all.",
     );
     expect(() => parseEvalArgs(["--only", "Bad Id"])).toThrow(
       "--only takes a kind or case ids, comma-separated.",

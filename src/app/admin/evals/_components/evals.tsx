@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { MEASURED } from "@/lib/eval";
+import { EVALS } from "@/lib/eval";
 import { readBoard, type ScoreLine } from "@/lib/scoreboard";
 import { failovers } from "@/lib/tracing";
 import { requireUser } from "@/lib/auth";
@@ -132,7 +132,7 @@ function Runs({ task, lines }: { task: string; lines: ScoreLine[] }) {
 export async function Evals() {
   await requireUser("viewer");
   const [board, fallbacks] = await Promise.all([readBoard(), failovers(24)]);
-  const byTask = MEASURED.map(
+  const byTask = EVALS.map(
     (task) => [task, board.lines.filter((l) => l.task === task)] as const,
   ).filter(([, lines]) => lines.length);
   const { fleet } = board;

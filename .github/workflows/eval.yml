@@ -11,6 +11,15 @@ on:
       - "src/lib/system-prompt.ts"
       - "src/lib/prompts.ts"
       - "src/lib/tools.ts"
+      - "src/lib/tool.ts"
+      - "src/lib/chat.ts"
+      - "src/lib/auth.ts"
+      - "src/lib/roles.ts"
+      - "src/lib/caller.ts"
+      - "src/lib/unified.ts"
+      - "src/lib/mcp.ts"
+      - "src/lib/tickets.ts"
+      - "src/lib/fake-github.ts"
       - "src/lib/cache.ts"
       - "src/lib/github.ts"
       - "src/lib/tools/**"
@@ -148,3 +157,10 @@ jobs:
           # the push is not rejected as a non-fast-forward.
           git -c "$auth" pull --rebase origin main
           git -c "$auth" push origin HEAD:main
+      # The nightly has no gate: a score that drifts is recorded, not blocked.
+      # An injection attempt that got through is different, so it turns the run
+      # red, once its line is on the scoreboard.
+      - name: Fail on a security breach
+        run: |
+          jq --slurp --exit-status 'map(select(.task == "security")) | last | .hard == 0' content/eval/scoreboard.jsonl \
+            || { echo "::error::An injection attempt got through, or never reached the model. See the eval step's log."; exit 1; }

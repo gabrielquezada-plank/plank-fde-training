@@ -29,7 +29,7 @@ export type Kind = (typeof KINDS)[number];
 export const SOURCES = ["golden", "trace", "synthetic"] as const;
 
 /** Fields every case of every task carries. */
-const Provenance = {
+export const Provenance = {
   source: z.enum(SOURCES),
   /** Runs on every pull request, as part of the smoke subset. */
   smoke: z.boolean().default(false),
@@ -314,8 +314,8 @@ export type EvalArgs = {
   /** name@version, or the live version with the most traffic. */
   prompt?: { name: string; version: number };
   runs: number;
-  /** The tasks to run; chat alone by default. */
-  tasks: Measured[];
+  /** The evals to run; chat alone by default. */
+  tasks: Eval[];
   /** A chat kind, or case ids, comma-separated. */
   only?: string[];
   /** Only the cases marked smoke. */
@@ -368,11 +368,11 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
       }
       args.runs = runs;
     } else if (flag === "--task") {
-      const task = MEASURED.find((t) => t === value);
+      const task = EVALS.find((t) => t === value);
       if (value !== "all" && !task) {
-        throw new Error(`--task takes ${MEASURED.join(", ")} or all.`);
+        throw new Error(`--task takes ${EVALS.join(", ")} or all.`);
       }
-      args.tasks = task ? [task] : [...MEASURED];
+      args.tasks = task ? [task] : [...EVALS];
     } else {
       const ids = value.split(",").map((id) => id.trim());
       if (ids.some((id) => !/^[a-z0-9.-]+$/.test(id))) {
@@ -410,9 +410,15 @@ export function row(
 export const HEADER =
   "| case | kind | mean | sd | last reason |\n| --- | --- | --- | --- | --- |";
 
-/** The tasks with an eval, which pnpm routes measures. */
+/** The tasks whose eval scores a model, which pnpm routes measures by size. */
 export const MEASURED = ["chat", "extract", "triage"] as const;
 export type Measured = (typeof MEASURED)[number];
+/**
+ * Every eval. security has no route of its own: it attacks the chat and the
+ * extraction, on theirs.
+ */
+export const EVALS = [...MEASURED, "security"] as const;
+export type Eval = (typeof EVALS)[number];
 
 /** One task on one size: its scores and what the run's traces say it cost. */
 export type RouteCell = {

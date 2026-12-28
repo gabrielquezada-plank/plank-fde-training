@@ -64,6 +64,11 @@ describe("Eval workflow", () => {
       "src/lib/system-prompt.ts",
       "src/lib/prompts.ts",
       "src/lib/tools.ts",
+      "src/lib/tool.ts",
+      "src/lib/chat.ts",
+      "src/lib/roles.ts",
+      "src/lib/caller.ts",
+      "src/lib/unified.ts",
       "src/lib/github.ts",
       "src/lib/tools/**",
       "src/lib/knowledge*.ts",
@@ -221,5 +226,11 @@ describe("Eval workflow", () => {
       expect(rebase).toBeGreaterThan(-1);
       expect(rebase).toBeLessThan(nightly.indexOf("push origin HEAD:main"));
     });
+  });
+
+  it("turns the nightly red on a security breach, after its scores are pushed", () => {
+    const pushed = nightly.indexOf("push origin HEAD:main");
+    expect(pushed).toBeGreaterThan(-1);
+    expect(nightly.indexOf('.task == "security"')).toBeGreaterThan(pushed);
   });
 });
