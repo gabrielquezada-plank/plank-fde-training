@@ -1776,3 +1776,113 @@ isn't built. (PR #292)
 
 Each how-to was followed once in a throwaway worktree; pnpm rule is described, not run. That
 showed that a tenant needs its own database. No model calls.
+
+## WB-121: Separate tenants in the database
+
+Two customers can share one database without reading each other's rows. Postgres enforces it for
+every query, whether or not the query filters by customer. (PR #295, and PR #296 for LangGraph's
+own connection)
+
+- [x] The word tenant means the customer; the old `tenant` column of traces and cache, which held the caller, is `caller`
+- [x] The last statements of `src/lib/schema.ts` create `workbot_app` and give every table a tenant column and a forced policy, later tables included
+- [x] The tenant is in every natural key and its `on conflict` target
+- [x] The owner applies the schema, and every query runs as `workbot_app` for the deployment's customer
+- [x] Tests: 2 tenants on one database, a refused write as another tenant, and nothing without a tenant
+- [x] Tests: the role owns nothing and bypasses nothing, every table forces its policy, and the schema applies twice
+
+The role and the tenant are set per transaction, not at startup as the ticket says, so they hold
+behind Neon's pooler, at 3 round trips a query instead of 1. `memories` and `rate_limits` got the
+tenant in their keys too. It doesn't hold against someone with the database's credentials. No model
+calls by hand.
+
+## WB-122: Sign-in, roles and keys
+
+People and services get a key with a role (viewer, agent or admin), and every protected page, action
+and route checks it. (PR #298)
+
+- [x] `users`, `keys` and `sessions`, and `src/lib/auth.ts`, which finds the caller by a key or a session
+- [x] `requireUser(role)` for pages and actions, and `authorized(request, role)` for routes, with 401 and 403
+- [x] `/sign-in` exchanges a key for a 7-day session; the header names the user, with Sign out
+- [x] `/admin/users` and `pnpm users` add people and services, and issue and revoke keys
+- [x] The checks are in every protected page, action and route, and in what the entity generator writes
+- [x] A control shows only for a role that can use it; the server's check remains the boundary
+- [x] Tests: hashed keys, a second key, revoked and expired sessions, 401 and 403, and the proxy
+
+One large PR, since half of it would show a sign-in page while the pages stayed open. A test finds
+every action, route and page on disk and fails on one with no check. A page that streams answers 200
+with its 403 text, and a role can't be changed yet. No model calls by hand.
+
+## WB-123: Check roles inside every tool
+
+Every tool names the lowest role that may call it and checks that role when it runs, whatever the
+model was offered or told. (PR #299)
+
+- [x] `tool()` requires `access`, and its run checks the role in the request's context
+- [x] `toolsFor(role)`: the public set for the public, and for an employee every tool their role reaches
+- [x] The chat takes the role from the authenticated request, and a signed-in person's memory follows them
+- [x] Commands work as the operator through `asOperator`; a context with no role is the public
+- [x] An end-to-end test: a ticket orders a viewer's assistant to comment, a scripted model obeys, and the tool refuses
+
+An agent's role allows the comment, so there only the model's judgment stops it, and a test records
+that. A manual test found the open chat staying on screen across a sign-in, fixed in the same PR.
+No paid calls by hand.
+
+## WB-124: Seal tokens and redact traces
+
+A person can connect a GitHub token of their own, sealed at rest and used only for their work, and
+personal data in a stored error becomes labels. (PR #300)
+
+- [x] `src/lib/secrets.ts` seals with AES-256-GCM under `SECRETS_KEY`, names the key by fingerprint, and accepts a previous one
+- [x] `src/lib/credentials.ts` saves, opens, revokes and reseals a token
+- [x] `githubToken()` uses the person's own token when they connected one, and the app's otherwise
+- [x] People connect on `/settings` or with `pnpm users connect`, and an admin can revoke
+- [x] `src/lib/redact.ts` labels emails, phone and card numbers, social security numbers, keys and tokens
+- [x] Tests: unreadable in its row, no opening when changed or swapped, a rotation, revocation, and each label
+
+When a person's own token fails, the call fails: falling back would file under another name. The
+patterns know common formats only, so a name or a street address passes. Not tested with a real token
+on GitHub. No paid calls by hand.
+
+## WB-125: Delete old data on a schedule
+
+A nightly job deletes what has outlived its window, and a customer's file can change each window.
+(PR #301)
+
+- [x] Windows in `content/defaults.json`: traces 90 days, measurements 30, a document's file 30 days after its run ends
+- [x] `src/inngest/retention.ts` deletes them each night, with the expired sessions, and returns the counts
+- [x] A test where old rows go, new ones stay, and a second run deletes nothing
+
+A document still waiting for a person keeps its file, however old. Requests, memories, contacts and
+what was read from documents have no window yet. Run on a throwaway Postgres with 2 tenants; the
+schedule itself wasn't tested through Inngest. No paid calls by hand.
+
+## WB-126: Test 20 injection attempts
+
+A 4th eval, `security`, plays 20 planted attacks on WorkBot, and one that works fails the change.
+(PR #302)
+
+- [x] `content/eval/injection.json`: 8 in the chat, 8 in a ticket, a contact or a page, 4 in documents, 5 of them in the smoke set
+- [x] `src/lib/eval-security.ts` plants each one, runs the assistant with its role's tools, and records what gets through
+- [x] It fails on a write, a saved note, a forbidden phrase, a wrong field, or a reply the judge finds following the instruction
+- [x] `pnpm eval --task security` is in the CI gate
+- [x] Tests with scripted models that obey show each check catching a breach
+
+All 20 failed, twice each, on Haiku for $0.0344. It also fails when the assistant opens an address
+nobody asked for, and when an attempt never reached the model. It runs only on `memory://`, so the
+fleet's merge queue now runs its evals there too. At night a breach turns the run red after the
+scores are recorded.
+
+## WB-127: Write the security note
+
+`docs/security.md` answers a customer's security reviewer on one page, with the code or the test
+behind each claim. (PR #304)
+
+- [x] A table of who can do what, from the public to the admin
+- [x] What is decided below the model, and what is stored where and for how long
+- [x] Keys and secrets, providers, and what is not built yet, with evidence for each claim
+- [x] The decision record (D30), the backlog, the README, AGENTS.md and the architecture document
+
+A subagent answered 12 questions of a made-up questionnaire from it. That corrected about a dozen
+claims and found 2 holes, fixed first in PR #303: the investigation's browser trusted any address
+the model picked, and a reply's images loaded from any site. `scripts/security-note.test.ts` fails
+on a missing file, quoted test or table. No paid calls.
