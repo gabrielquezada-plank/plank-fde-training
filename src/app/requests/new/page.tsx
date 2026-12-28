@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { RequestForm } from "@/app/requests/new/_components/request-form";
 import { FileUpload } from "@/components/file-upload";
 import { SiteHeader } from "@/components/site-header";
+import { ACCEPT } from "@/lib/files";
 import { Track } from "@/lib/analytics";
 import { submitDocument } from "@/lib/request-actions";
 import { PRIORITIES, PRIORITY_LABELS } from "@/lib/request-model";
@@ -42,7 +43,7 @@ export default function NewRequestPage() {
             <FileUpload
               action={submitDocument}
               name="document"
-              accept=".pdf,image/png,image/jpeg,image/webp"
+              accept={ACCEPT}
               icon={<FileText aria-hidden />}
               label="File it from a document"
               busyLabel="Reading the document…"

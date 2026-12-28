@@ -7,13 +7,8 @@ import {
 import { logError } from "@/lib/redact";
 import { track } from "@/lib/analytics";
 import { ingest } from "@/lib/documents";
-import {
-  MAX_FILE_BYTES,
-  looksLike,
-  MEDIA_TYPES,
-  type MediaType,
-  type Source,
-} from "@/lib/extract";
+import { MAX_FILE_BYTES, type Source } from "@/lib/extract";
+import { READABLE_NAMES, readableType } from "@/lib/files";
 import { rateLimited } from "@/lib/rate-limit";
 import { assertPublic, defaultLookup } from "@/lib/tools/web";
 import { modelFor } from "@/lib/routing";
@@ -52,31 +47,19 @@ export async function POST(request: Request) {
       return issue("invalid_type", ["document"], "Attach a file as document.");
     }
     // Checked before a byte is read.
-    if (!MEDIA_TYPES.includes(file.type as MediaType)) {
-      return issue(
-        "invalid_value",
-        ["document"],
-        "Send a PDF, PNG, JPEG or WebP file.",
-      );
-    }
     if (file.size > MAX_FILE_BYTES) {
       return issue("too_big", ["document"], "Files can be at most 10 MB.");
     }
     const data = new Uint8Array(await file.arrayBuffer());
-    // A browser labels a file by its name, so check the bytes too: a renamed
-    // file would otherwise cost a model call.
-    if (!looksLike(data, file.type as MediaType)) {
+    const mediaType = readableType(data);
+    if (!mediaType) {
       return issue(
         "invalid_value",
         ["document"],
-        `${file.name} isn't the file its name says it is.`,
+        `Send a ${READABLE_NAMES} file.`,
       );
     }
-    source = {
-      kind: "file",
-      data,
-      mediaType: file.type as MediaType,
-    };
+    source = { kind: "file", data, mediaType };
     name = file.name;
   } else {
     let input: unknown;

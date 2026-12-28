@@ -443,3 +443,12 @@ it? Now one page answers them in plain words. Next to each answer it says where 
 so nobody has to take our word for it. It also says what WorkBot can't do yet, such as signing in
 with the company's own accounts, or keeping a list of who changed what. A small test checks that
 every file the page points at is really there, and that no kind of stored data was forgotten.
+
+## Reading the customer's files
+
+**Detect a file by its bytes (looking inside the box, not at its label).** A file's name is only a
+label, and anyone can write the wrong one. Now WorkBot looks at the first few bytes inside, where
+each kind of file has its own mark. A PDF named `invoice.png` is simply read as a PDF, where before
+it was turned away. Plain text named `contract.docx` is refused at once with the kinds WorkBot
+does take, before any AI is paid to read it. WorkBot can also tell a Word file from an Excel file,
+but it can't read either one yet, so it refuses both.

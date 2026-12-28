@@ -93,14 +93,25 @@ describe("uploadDocuments", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("refuses a file whose bytes aren't what its type claims", async () => {
+  it("keeps the type the bytes show, not the one the name claims", async () => {
+    const renamed = new File(["%PDF-1.7"], "invoice.png", {
+      type: "image/png",
+    });
+
+    expect(await uploadDocuments({}, form(renamed))).toEqual({});
+
+    expect((await listInbox())[0].mediaType).toBe("application/pdf");
+  });
+
+  it("refuses text named .pdf, with no hit on the rate limit", async () => {
     const renamed = new File(["just some text"], "invoice.pdf", {
       type: "application/pdf",
     });
 
     const state = await uploadDocuments({}, form(pdf("a.pdf"), renamed));
 
-    expect(state.error).toMatch(/invoice\.pdf isn't the file/);
+    expect(state.error).toBe("invoice.pdf isn't a PDF, PNG, JPEG, or WebP.");
+    expect(await query("select * from rate_limits")).toEqual([]);
     expect(await listInbox()).toEqual([]);
     expect(send).not.toHaveBeenCalled();
   });

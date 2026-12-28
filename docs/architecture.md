@@ -157,7 +157,9 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 **A document** through the admin inbox:
 
 1. **Upload:** up to 10 files of 10 MB are saved in `inbox`, and one `document/received`
-   event per file goes to Inngest (`lib/inbox-actions.ts`).
+   event per file goes to Inngest (`lib/inbox-actions.ts`). Every upload path decides what a
+   file is from its bytes (`lib/files.ts`), never from its name or declared type, and refuses
+   anything but a PDF or an image before the rate limit and any model call.
 2. **Classify, then extract:** each is a step on Haiku. Extraction retries up to 3 times with
    the validation error, and scores each field (`lib/extract.ts`).
 3. **Doubtful fields:** any field under 0.7 confidence (`THRESHOLD`) sends the document to

@@ -7,7 +7,14 @@ import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { Invoice } from "@/lib/document-model";
-import { content, extract, fromPath, looksLike, MAX_TEXT } from "@/lib/extract";
+import { zipOf } from "@/lib/fixtures/zip";
+import {
+  content,
+  extract,
+  fromPath,
+  MAX_FILE_BYTES,
+  MAX_TEXT,
+} from "@/lib/extract";
 
 /** A model that answers each call with the next reply, recording prompts. */
 function scripted(...replies: string[]) {
@@ -182,12 +189,17 @@ describe("fromPath", () => {
       kind: "file",
       mediaType: "application/pdf",
     });
-    expect(await fromPath(file("b.JPG", "x"))).toMatchObject({
-      mediaType: "image/jpeg",
+    expect(await fromPath(file("renamed.png", "%PDF-1.7"))).toMatchObject({
+      mediaType: "application/pdf",
     });
-    expect(await fromPath(file("c.webp", "x"))).toMatchObject({
-      mediaType: "image/webp",
-    });
+    await expect(
+      fromPath(file("c.docx", zipOf("word/document.xml"))),
+    ).rejects.toThrow(/can't read Word or Excel files yet/);
+    const large = new Uint8Array(MAX_FILE_BYTES + 1);
+    large.set(new TextEncoder().encode("%PDF-1.7"));
+    await expect(fromPath(file("large.pdf", large))).rejects.toThrow(
+      /over 10 MB/,
+    );
     const html = await fromPath(
       file("d.html", "<title>Memo</title><p>Hello <b>team</b></p>"),
     );
@@ -204,36 +216,5 @@ describe("fromPath", () => {
       kind: "url",
       url: "https://example.com/x",
     });
-  });
-});
-
-describe("looksLike", () => {
-  const bytes = (...values: (number | string)[]) =>
-    new Uint8Array(
-      values.flatMap((value) =>
-        typeof value === "string"
-          ? [...value].map((char) => char.charCodeAt(0))
-          : [value],
-      ),
-    );
-
-  it("knows each media type by its first bytes", () => {
-    expect(looksLike(bytes("%PDF-1.7"), "application/pdf")).toBe(true);
-    expect(
-      looksLike(bytes(0x89, "PNG", 0x0d, 0x0a, 0x1a, 0x0a, 0, 0), "image/png"),
-    ).toBe(true);
-    expect(looksLike(bytes(0xff, 0xd8, 0xff, 0xe0), "image/jpeg")).toBe(true);
-    expect(looksLike(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8 "), "image/webp")).toBe(
-      true,
-    );
-  });
-
-  it("refuses bytes that don't match the claimed type", () => {
-    expect(looksLike(bytes("hello"), "application/pdf")).toBe(false);
-    expect(looksLike(bytes("%PDF-1.7"), "image/png")).toBe(false);
-    expect(looksLike(bytes("RIFF", 0, 0, 0, 0, "WAVE"), "image/webp")).toBe(
-      false,
-    );
-    expect(looksLike(new Uint8Array(), "image/jpeg")).toBe(false);
   });
 });

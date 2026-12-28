@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { query } from "@/lib/db";
 import { KINDS, type Kind } from "@/lib/document-model";
-import { MEDIA_TYPES, type MediaType } from "@/lib/extract";
+import { MEDIA_TYPES, type MediaType } from "@/lib/files";
 
 /**
  * The inbox: documents on their way to becoming requests, one row per run of

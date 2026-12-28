@@ -10,12 +10,8 @@ import {
   remindersRequested,
 } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
-import {
-  looksLike,
-  MAX_FILE_BYTES,
-  MEDIA_TYPES,
-  type MediaType,
-} from "@/lib/extract";
+import { MAX_FILE_BYTES } from "@/lib/extract";
+import { READABLE_NAMES, readableType } from "@/lib/files";
 import { discard, getItem, receive, updateItem } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
@@ -54,34 +50,25 @@ export async function uploadDocuments(
   }
   // Checked before a byte is read.
   for (const file of files) {
-    if (!MEDIA_TYPES.includes(file.type as MediaType)) {
-      return { error: `${file.name}: WorkBot reads PDF, PNG, JPEG and WebP.` };
-    }
     if (file.size > MAX_FILE_BYTES) {
       return { error: `${file.name}: documents can be at most 10 MB.` };
     }
+  }
+
+  const uploader = (await visitorId()) ?? "uploader";
+  const documents = [];
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mediaType = readableType(bytes);
+    if (!mediaType) return { error: `${file.name} isn't a ${READABLE_NAMES}.` };
+    const name = file.name.trim().slice(0, 200) || "document";
+    documents.push({ name, mediaType, bytes, uploader });
   }
 
   // Each document is 2 paid model calls, so each counts against the limit.
   const hits = await Promise.all(files.map(() => hit(userKey(user))));
   if (hits.some((result) => !result.allowed)) {
     return { error: TOO_MANY_REQUESTS };
-  }
-
-  const uploader = (await visitorId()) ?? "uploader";
-  const documents = await Promise.all(
-    files.map(async (file) => ({
-      name: file.name.trim().slice(0, 200) || "document",
-      mediaType: file.type as MediaType,
-      bytes: new Uint8Array(await file.arrayBuffer()),
-      uploader,
-    })),
-  );
-  const mislabeled = documents.find(
-    ({ bytes, mediaType }) => !looksLike(bytes, mediaType),
-  );
-  if (mislabeled) {
-    return { error: `${mislabeled.name} isn't the file its name says it is.` };
   }
 
   const items = await Promise.allSettled(documents.map(receive));

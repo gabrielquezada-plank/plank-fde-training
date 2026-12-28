@@ -12,8 +12,7 @@
  * past the model's page limit is out of scope.
  */
 
-import { readFile, stat } from "node:fs/promises";
-import { extname } from "node:path";
+import { readFile } from "node:fs/promises";
 
 import {
   generateText,
@@ -24,38 +23,9 @@ import {
 } from "ai";
 import { z } from "zod";
 
+import { formatOf, type MediaType } from "@/lib/files";
 import type { Usage } from "@/lib/providers";
 import { extractText, fetchPage, type WebOptions } from "@/lib/tools/web";
-
-export const MEDIA_TYPES = [
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-] as const;
-export type MediaType = (typeof MEDIA_TYPES)[number];
-
-/**
- * Whether a file's first bytes match the media type it claims. A browser
- * labels a file by its name, so a renamed file would otherwise reach the
- * model as something it isn't.
- */
-export function looksLike(bytes: Uint8Array, mediaType: MediaType): boolean {
-  const starts = (...signature: number[]) =>
-    signature.every((byte, index) => bytes[index] === byte);
-  const ascii = (text: string, at = 0) =>
-    [...text].every((char, index) => bytes[at + index] === char.charCodeAt(0));
-  switch (mediaType) {
-    case "application/pdf":
-      return ascii("%PDF-");
-    case "image/png":
-      return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
-    case "image/jpeg":
-      return starts(0xff, 0xd8, 0xff);
-    case "image/webp":
-      return ascii("RIFF") && ascii("WEBP", 8);
-  }
-}
 
 /** Where a document comes from: its text, a public page, or a file. */
 export type Source =
@@ -106,34 +76,24 @@ export async function content(
   }
 }
 
-const BY_EXTENSION: Record<string, MediaType> = {
-  ".pdf": "application/pdf",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-};
-
 /**
- * A source for a path or an address: http(s) is a page; .pdf and images are
- * files; .html is the page's text; anything else is read as text.
+ * A source for a path or an address: http(s) is a page; a PDF or an image, by
+ * its bytes, is a file; .html is the page's text; anything else is read as
+ * text.
  */
 export async function fromPath(path: string): Promise<Source> {
   if (/^https?:\/\//i.test(path)) return { kind: "url", url: path };
-  const extension = extname(path).toLowerCase();
-  const mediaType = BY_EXTENSION[extension];
-  if (mediaType) {
-    if ((await stat(path)).size > MAX_FILE_BYTES) {
-      throw new Error(`${path} is over 10 MB.`);
-    }
-    return {
-      kind: "file",
-      data: new Uint8Array(await readFile(path)),
-      mediaType,
-    };
+  const data = new Uint8Array(await readFile(path));
+  const format = formatOf(data);
+  if (format === "docx" || format === "xlsx") {
+    throw new Error(`${path}: WorkBot can't read Word or Excel files yet.`);
   }
-  const text = await readFile(path, "utf8");
-  if (extension === ".html" || extension === ".htm") {
+  if (format) {
+    if (data.length > MAX_FILE_BYTES) throw new Error(`${path} is over 10 MB.`);
+    return { kind: "file", data, mediaType: format };
+  }
+  const text = new TextDecoder().decode(data);
+  if (/\.html?$/i.test(path)) {
     const page = extractText(text, MAX_TEXT);
     return { kind: "text", text: `Title: ${page.title}\n\n${page.text}` };
   }
