@@ -76,11 +76,15 @@ export type InboxFile = {
   bytes: Uint8Array;
 };
 
-/** A document's file, for the steps that send it to the model. */
+/**
+ * A document's file, for the steps that send it to the model. There is none
+ * once retention cleared it, which it does only after the run has ended.
+ */
 export async function fileOf(id: string): Promise<InboxFile | undefined> {
   if (!isId(id)) return undefined;
   const rows = await query<InboxFile>(
-    `select name, media_type as "mediaType", bytes from inbox where id = $1`,
+    `select name, media_type as "mediaType", bytes from inbox
+     where id = $1 and bytes is not null`,
     [id],
   );
   if (!rows[0]) return undefined;

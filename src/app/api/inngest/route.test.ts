@@ -22,6 +22,6 @@ describe("GET /api/inngest", () => {
     // The approval workflow, its failure handler (which the engine runs as a
     // function of its own), the reminders, the ticket sync, its nightly
     // reconciliation and the watch.
-    expect(body.function_count).toBe(6);
+    expect(body.function_count).toBe(7);
   });
 });

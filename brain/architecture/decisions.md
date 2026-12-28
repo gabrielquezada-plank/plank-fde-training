@@ -506,3 +506,19 @@ person's work.** Personal data in a stored error is replaced by labels.
   again. A key service (KMS) would replace `src/lib/secrets.ts` alone.
 - **Date:** 2026-12-28. [`src/lib/secrets.ts`](../../src/lib/secrets.ts),
   [`docs/config.md`](../../docs/config.md#peoples-own-tokens)
+
+## D28
+
+**Old data is deleted by a nightly job, on windows a customer's file can change.** Traces go after
+90 days, measurements after 30, and an uploaded file 30 days after its run ends.
+
+- **Decision:** the windows are settings like any other (D22), checked at start. The job deletes
+  each kind in a step of its own and returns the counts. A file goes only once its run has ended,
+  and what was read from it stays on the request.
+- **Why:** what isn't kept can't leak, and a contract should change a number, not code
+  (principle 6, [`principles.md`](principles.md)).
+- **Cost:** a deletion can't be undone, and a bad answer can't be compared with its trace after 90
+  days. Requests, memories, contacts and what was read from documents have no window yet.
+- **To reverse:** take `retention` out of `src/inngest/functions.ts`. Rows then stay forever.
+- **Date:** 2026-12-28. [`src/inngest/retention.ts`](../../src/inngest/retention.ts),
+  [`docs/config.md`](../../docs/config.md#retention)

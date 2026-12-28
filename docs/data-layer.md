@@ -33,6 +33,8 @@ reached and why. The decision is D21 in
 
 - **Upserts:** a ticket's version older than the row's is dropped, so a late delivery loses to
   a newer pull. A contact's upsert fills only what the row lacks.
+- **Kept for 30 days:** the rows of `sync_log` and `cache_reads`
+  ([Retention](config.md#retention)).
 - **Tables:** `tickets`, `contacts`, `syncs` (each pull), `sync_log` (each lag), `cache` and
   `cache_reads`, all in `src/lib/schema.ts`.
 

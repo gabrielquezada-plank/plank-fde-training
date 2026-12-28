@@ -282,6 +282,8 @@ export const SCHEMA: readonly string[] = [
     at timestamptz not null default now()
   )`,
   `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
+  // Day 30: a file goes once its window ends, and its row stays.
+  `alter table inbox alter column bytes drop not null`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

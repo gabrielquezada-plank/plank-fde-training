@@ -46,6 +46,14 @@ export const watchRequested = eventType("watch/requested", {
   }),
 });
 
+/** Delete what has outlived its window now, as the nightly schedule would. */
+export const retentionRequested = eventType("retention/requested", {
+  schema: z.object({
+    /** Who asked, for the log. */
+    by: z.string().max(200).optional(),
+  }),
+});
+
 /** Pull the tickets now, as the 15-minute schedule would. */
 export const ticketsSyncRequested = eventType("tickets/sync-requested", {
   schema: z.object({

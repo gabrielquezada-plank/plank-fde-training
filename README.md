@@ -85,7 +85,7 @@ WorkBot runs on three services, and each environment gets its own set:
   preview never writes to production's database. The app creates its tables
   on startup.
 - **Inngest Cloud** runs the workflows (the document approval, the morning
-  reminders and the hourly watch). Its Vercel integration sets
+  reminders, the hourly watch and the nightly deletion of old data). Its Vercel integration sets
   `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` for production and preview,
   and syncs the functions from `/api/inngest` on every deploy. Leave both
   keys out of `.env.local`: without a signing key, local runs use the dev
@@ -111,4 +111,6 @@ To release:
 
 What the deployment keeps about people: model traces hold counts and costs,
 never prompts or replies; analytics events hold ids; and memories are kept
-per visitor, who can erase them.
+per visitor, who can erase them. A nightly job deletes traces after 90 days and
+an uploaded file 30 days after its run ends; a customer's file can change both
+([`docs/config.md`](docs/config.md#retention)).

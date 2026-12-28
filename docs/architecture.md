@@ -24,7 +24,7 @@ flowchart LR
     Gen["Written by pnpm generate from<br>content/entities: tables, APIs, pages"]
   end
   subgraph Inngest["Inngest"]
-    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]
+    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention"]
   end
   DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>tickets, contacts, sync_log, cache,<br>vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
@@ -79,6 +79,7 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 | Golden-set judge (`lib/eval.ts`)                      | One structured call per case              | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
 | Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser  | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
 | Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                       | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
+| Retention (`inngest/retention.ts`)                    | Scheduled workflow                        | none                                                                         | none                                                                                                | one pass at 04:00 UTC                                         |
 
 The chat's tools follow the caller's role (`toolsFor`, `lib/tools.ts`). The public gets those in
 the table. A viewer gets every knowledge section, `web_search` with a key, and, with
@@ -119,10 +120,11 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 3. **The browser keeps conversations** in localStorage (`lib/conversations.ts`). The server
    keeps only memories, short facts per user, or per visitor cookie when signed out. Each user
    has their own list of conversations in a shared browser.
-4. **The inbox keeps an upload's bytes,** filed or not, until an admin deletes the row. A recording keeps only its frame
+4. **The inbox keeps an upload's bytes** until 30 days after its run ends, and the row after
+   that (`inngest/retention.ts`; [the windows](config.md#retention)). A recording keeps only its frame
    notes and timeline; its file is deleted after processing, and its audio is never read.
 5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
-   milliseconds and errors.
+   milliseconds and errors. They are deleted after 90 days.
 
 ## Two flows
 
