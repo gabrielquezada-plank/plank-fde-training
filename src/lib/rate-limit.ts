@@ -35,7 +35,7 @@ export async function hit(
   const start = new Date(Math.floor(now.getTime() / per) * per);
   const [row] = await query<{ count: number }>(
     `insert into rate_limits (key, window_start, count) values ($1, $2, 1)
-     on conflict (key, window_start)
+     on conflict (tenant, key, window_start)
        do update set count = rate_limits.count + 1
      returning count`,
     [key, start.toISOString()],

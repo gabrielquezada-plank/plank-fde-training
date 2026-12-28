@@ -115,7 +115,7 @@ export const documentApproval = inngest.createFunction(
     const kind = await step.run("classify", async () => {
       const source = await sourceOf(id);
       const { kind } = await withTrace(
-        { tenant: "workflow", name: "classify" },
+        { caller: "workflow", name: "classify" },
         () => classify(source, modelFor("triage")),
       );
       await updateItem(id, { kind });
@@ -129,7 +129,7 @@ export const documentApproval = inngest.createFunction(
       // Traced inside the step: a step may run on a later request than the
       // one that started the run.
       const extracted = await withTrace(
-        { tenant: "workflow", name: "extract" },
+        { caller: "workflow", name: "extract" },
         () => extract(source, schemas[kind], modelFor("extract")),
       );
       const { data, confidence } = extracted;

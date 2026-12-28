@@ -5,7 +5,7 @@
 // judge scores it, extraction reads the labeled documents, and triage sorts
 // the messages of content/eval/intake.json. By default only the small size runs; the large
 // rows read "not measured". It runs on the API key, so it is paid, and every
-// call is traced under the tenant routes. Any failure fails the run.
+// call is traced under the caller routes. Any failure fails the run.
 
 import { parseArgs } from "node:util";
 
@@ -72,7 +72,7 @@ async function main() {
     const suite = await suites[task]();
     const scores = [];
     for await (const { verdict } of suite.run(suite.cases, model, {
-      tenant: "routes",
+      caller: "routes",
       name,
     })) {
       scores.push(verdict.score);
@@ -94,7 +94,7 @@ async function main() {
       for (let run = 0; run < args.runs; run++) {
         scores.push(...(await once(task, name)));
       }
-      const bill = await spend({ tenant: "routes", name }, new Date(now));
+      const bill = await spend({ caller: "routes", name }, new Date(now));
       cells.push({
         task,
         size,
@@ -107,10 +107,10 @@ async function main() {
   console.log(ROUTES_HEADER);
   for (const cell of cells) console.log(routeRow(cell));
   const [total] = await query<{ dollars: string | null }>(
-    "select sum(dollars) as dollars from traces where tenant = 'routes'",
+    "select sum(dollars) as dollars from traces where caller = 'routes'",
   );
   console.error(
-    `\nEverything under the tenant routes so far, the judge included: $${Number(total.dollars ?? 0).toFixed(4)}.`,
+    `\nEverything under the caller routes so far, the judge included: $${Number(total.dollars ?? 0).toFixed(4)}.`,
   );
 }
 

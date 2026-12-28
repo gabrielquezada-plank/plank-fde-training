@@ -106,16 +106,18 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
-   tenant, and how each read went). `vendors` and `locations` come from descriptions in
+   caller, and how each read went). `vendors` and `locations` come from descriptions in
    `content/entities/` (`lib/entities/tables.ts`). Tests and local runs use PGlite
-   (`lib/db.ts`).
+   (`lib/db.ts`). Every table has a `tenant` column and a forced policy, and the app queries as
+   `workbot_app`, which owns nothing, so each deployment sees only its own customer's rows
+   ([how](config.md#tenants-in-one-database)).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
 3. **The browser keeps conversations** in localStorage (`lib/conversations.ts`). The server
    keeps only memories, short facts per visitor cookie.
 4. **The inbox keeps an upload's bytes,** filed or not, until an admin deletes the row. A recording keeps only its frame
    notes and timeline; its file is deleted after processing, and its audio is never read.
-5. **Traces hold no prompt or reply text**, only tenant, name, model, tokens, dollars,
+5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
    milliseconds and errors.
 
 ## Two flows
@@ -129,8 +131,8 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    become a memory note (`lib/memory.ts`).
 3. **Context:** if the conversation passes `CONTEXT_BUDGET`, Haiku summarizes the older turns.
    If the summary fails, the newest turns that fit are sent.
-4. **Prompt:** `promptOf` picks this tenant's version of the system prompt by a hash of the
-   tenant and the versions' traffic shares (`lib/prompts.ts`). It is the first system
+4. **Prompt:** `promptOf` picks this caller's version of the system prompt by a hash of the
+   caller and the versions' traffic shares (`lib/prompts.ts`). It is the first system
    message, cached. The memory note and summary are a second system message.
 5. **Answer:** the model streams, calling knowledge tools for up to 8 rounds. Every call is
    written to `traces` (`lib/tracing.ts`).
@@ -396,7 +398,7 @@ before the run (a difference under the detectable change is no reason to keep th
 design), one agent won: half the dollars and half the seconds. The analyst's one low score
 was `doc-vendor-onboarding` (0.40): it cited the supplier manual instead of the policy. The
 run cost $0.108 in all (153 calls delegated, 73 one agent, 34 judge), traced under the
-tenant `compare-agents`. By case:
+caller `compare-agents`. By case:
 
 | Case                       | Analyst |      $ |   s | One agent |      $ |   s |
 | -------------------------- | ------: | -----: | --: | --------: | -----: | --: |

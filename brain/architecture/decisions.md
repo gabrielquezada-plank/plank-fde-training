@@ -406,3 +406,29 @@ check, and the repository stays one app until a second one needs its code.**
 - **To reverse:** delete a description's header check and edit its files by hand; put the chain
   back in `package.json`'s `check`; write the rules as objects in `src/lib/rules.ts`.
 - **Date:** 2026-12-24. [`docs/config.md`](../../docs/config.md)
+
+## D24
+
+**Postgres keeps tenants apart: every table has a forced policy, and the app queries as a role
+that owns nothing.**
+
+- **Context:** most tables didn't record a customer, so 2 on one database would have read each
+  other's rows. What the model reads may carry instructions, so the rule can't live in a prompt or
+  in each query's filter. It extends D1 (one Postgres) and D22 (a tenant is a build).
+- **Decision:**
+  - The schema's last statements add `tenant` and one policy to every table, later ones included.
+    The tenant is in every natural key.
+  - Each query runs in a transaction that first sets `app.tenant` and the role `workbot_app`.
+    Startup options would save round trips, but Neon's pooled address runs in transaction
+    mode, where a session's settings don't hold.
+  - What `traces` and `cache` called tenant, a visitor or the terminal, is now `caller`.
+- **Evidence:** `src/lib/db.test.ts` runs 2 customers' code on one database. The migration also
+  ran on a throwaway Postgres 18 whose owner had `BYPASSRLS`, with 3
+  processes starting at once.
+- **Cost:** a query takes 3 round trips instead of 1: 0.2 ms on a local server, more to a remote
+  one. A search on words can't use its index under a policy and reads the tenant's rows, a few
+  hundred today.
+- **What it doesn't stop:** someone with the database credentials. A customer who needs that gets
+  a database of its own.
+- **To reverse:** drop the policies and run `query` as the owner; the columns can stay.
+- **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#tenants-in-one-database)

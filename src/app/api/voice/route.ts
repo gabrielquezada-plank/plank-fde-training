@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
   let reply: VoiceReply;
   try {
-    reply = await withTrace({ tenant: "api", name: "voice" }, () =>
+    reply = await withTrace({ caller: "api", name: "voice" }, () =>
       voiceTurn(body.data.turns, modelFor("chat")),
     );
   } catch {

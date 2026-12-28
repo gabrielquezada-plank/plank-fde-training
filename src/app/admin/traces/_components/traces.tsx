@@ -28,11 +28,11 @@ export const clock = (iso: string) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A visitor's id by its first 8 characters; other tenants in full. */
-export function Tenant({ tenant }: { tenant: string }) {
+/** A visitor's id by its first 8 characters; other callers in full. */
+export function Caller({ caller }: { caller: string }) {
   return (
-    <span className="font-mono text-xs" title={tenant}>
-      {UUID.test(tenant) ? tenant.slice(0, 8) : tenant}
+    <span className="font-mono text-xs" title={caller}>
+      {UUID.test(caller) ? caller.slice(0, 8) : caller}
     </span>
   );
 }
@@ -58,7 +58,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The last 24 hours of model calls: totals, spend by tenant and prompt, and the latest. */
+/** The last 24 hours of model calls: totals, spend by caller and prompt, and the latest. */
 export async function Traces() {
   const summary = await traceSummary(24);
   const errorRate = summary.calls ? (summary.errors / summary.calls) * 100 : 0;
@@ -82,18 +82,18 @@ export async function Traces() {
       ) : (
         <>
           <div className="mt-8 grid gap-6 lg:grid-cols-2">
-            <section aria-labelledby="by-tenant">
+            <section aria-labelledby="by-caller">
               <h2
-                id="by-tenant"
+                id="by-caller"
                 className="mb-2 text-sm font-medium text-muted-foreground"
               >
-                Spend by tenant
+                Spend by caller
               </h2>
               <div className="rounded-xl border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className={head}>Tenant</TableHead>
+                      <TableHead className={head}>Caller</TableHead>
                       <TableHead className={`${head} text-right`}>
                         Calls
                       </TableHead>
@@ -103,10 +103,10 @@ export async function Traces() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {summary.byTenant.map((row) => (
-                      <TableRow key={row.tenant}>
+                    {summary.byCaller.map((row) => (
+                      <TableRow key={row.caller}>
                         <TableCell className={cell}>
-                          <Tenant tenant={row.tenant} />
+                          <Caller caller={row.caller} />
                         </TableCell>
                         <TableCell className={number}>{row.calls}</TableCell>
                         <TableCell className={number}>
@@ -181,7 +181,7 @@ export async function Traces() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className={head}>When</TableHead>
-                    <TableHead className={head}>Tenant</TableHead>
+                    <TableHead className={head}>Caller</TableHead>
                     <TableHead className={head}>Call</TableHead>
                     <TableHead className={head}>Model</TableHead>
                     <TableHead className={`${head} text-right`}>
@@ -203,7 +203,7 @@ export async function Traces() {
                         </time>
                       </TableCell>
                       <TableCell className={cell}>
-                        <Tenant tenant={trace.tenant} />
+                        <Caller caller={trace.caller} />
                       </TableCell>
                       <TableCell className={cell}>{trace.name}</TableCell>
                       <TableCell className={`${cell} text-muted-foreground`}>

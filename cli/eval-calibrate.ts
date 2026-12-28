@@ -5,7 +5,7 @@
 // in. Without it, the judge scores the same replies against their criteria,
 // never seeing the person's scores, and the command prints each pair, then
 // "Agreement k of n" (within 0.25) and the judge's average offset. Both are
-// paid, on the API key, and traced under the tenant eval.
+// paid, on the API key, and traced under the caller eval.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -72,7 +72,7 @@ async function main() {
     const labels: Label[] = [];
     for (const c of inTurn(golden, args.collect)) {
       const reply = await withTrace(
-        { tenant: "eval", name: "calibrate", prompt: prompt.label },
+        { caller: "eval", name: "calibrate", prompt: prompt.label },
         () => answer(c, prompt.text, model),
       );
       labels.push({
@@ -110,7 +110,7 @@ async function main() {
     const c = byId.get(label.case);
     if (!c) throw new Error(`No golden case ${label.case}.`);
     // The judge sees the reply and the case, never the person's score.
-    const verdict = await withTrace({ tenant: "eval", name: "judge" }, () =>
+    const verdict = await withTrace({ caller: "eval", name: "judge" }, () =>
       judge(c, { text: label.reply, tools: [] }, judgeModel),
     );
     const human = label.human!;

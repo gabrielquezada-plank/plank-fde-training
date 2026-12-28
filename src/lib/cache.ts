@@ -8,9 +8,9 @@ import { currentTrace } from "@/lib/tracing";
 /**
  * A cache for reads of sources WorkBot doesn't copy, such as public web
  * pages, kept in Postgres because a serverless function's memory doesn't
- * outlive its request. An entry belongs to the tenant of the current trace
- * context, so one tenant never gets another's value; outside any context the
- * tenant is tracing's fixed "unknown".
+ * outlive its request. An entry belongs to the caller of the current trace
+ * context, so one caller never gets another's value; outside any context the
+ * caller is tracing's fixed "unknown".
  */
 
 /** How a read went: fresh from the cache, old but served, or fetched. */
@@ -21,7 +21,7 @@ export type Cached = { value: string; fetchedAt: Date; outcome: CacheOutcome };
 const Entry = z.object({ value: z.string(), fetched_at: z.coerce.date() });
 
 /**
- * The value under key, fetched when the tenant has none. A value older than
+ * The value under key, fetched when the caller has none. A value older than
  * maxAgeMs is still returned, and its replacement starts without being
  * waited for (stale-while-revalidate); a failed replacement keeps the old
  * value. Two stale reads at once may both refetch, which costs one extra
@@ -33,14 +33,14 @@ export async function cached(
   maxAgeMs: number,
   fetch: () => Promise<string>,
 ): Promise<Cached> {
-  const { tenant } = currentTrace();
+  const { caller } = currentTrace();
   const rows = await query(
-    `select value, fetched_at from cache where tenant = $1 and key = $2`,
-    [tenant, key],
+    `select value, fetched_at from cache where caller = $1 and key = $2`,
+    [caller, key],
   );
   if (rows.length === 0) {
     const value = await fetch();
-    const fetchedAt = await store(tenant, key, value);
+    const fetchedAt = await store(caller, key, value);
     await logRead("miss", 0);
     return { value, fetchedAt, outcome: "miss" };
   }
@@ -51,7 +51,7 @@ export async function cached(
   if (outcome === "stale") {
     later(async () => {
       try {
-        await store(tenant, key, await fetch());
+        await store(caller, key, await fetch());
       } catch (error) {
         console.error(
           `Cache: kept the old ${key}; its replacement failed: ${(error as Error).message}`,
@@ -62,13 +62,13 @@ export async function cached(
   return { value: entry.value, fetchedAt: entry.fetched_at, outcome };
 }
 
-async function store(tenant: string, key: string, value: string) {
+async function store(caller: string, key: string, value: string) {
   const fetchedAt = new Date();
   await query(
-    `insert into cache (tenant, key, value, fetched_at) values ($1, $2, $3, $4)
-     on conflict (tenant, key)
+    `insert into cache (caller, key, value, fetched_at) values ($1, $2, $3, $4)
+     on conflict (tenant, caller, key)
      do update set value = excluded.value, fetched_at = excluded.fetched_at`,
-    [tenant, key, value, fetchedAt],
+    [caller, key, value, fetchedAt],
   );
   return fetchedAt;
 }

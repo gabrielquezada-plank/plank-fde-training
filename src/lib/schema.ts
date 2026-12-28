@@ -5,7 +5,8 @@ import { ENTITY_TABLES } from "@/lib/entities/tables";
  * one is idempotent, so the list is safe against a new database or one that
  * already ran it. Never edit an earlier statement: a database that ran it
  * would not see the change. Add each change as a new statement at the end.
- * The generated entities' tables (content/entities/) come last.
+ * The generated entities' tables (content/entities/) come next, and the
+ * statements that keep tenants apart last, so they cover every table.
  */
 export const SCHEMA: readonly string[] = [
   `create table if not exists requests (
@@ -282,4 +283,87 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
   ...ENTITY_TABLES,
+  // Day 30: a tenant is a customer. The column that held who made a call, a
+  // visitor or the terminal, becomes caller. The guard looks for caller, not
+  // tenant: the next statements add a tenant column of their own.
+  `do $$ declare t text; begin
+    foreach t in array array['traces', 'cache'] loop
+      if not exists (select 1 from pg_attribute
+                     where attrelid = t::regclass and attname = 'caller') then
+        execute format('alter table %I rename column tenant to caller', t);
+      end if;
+    end loop;
+  end $$`,
+  // The role the app queries as: it owns nothing and bypasses no policy.
+  // Roles belong to the whole server, so another database may have made it.
+  // The owner needs the membership to switch to it (src/lib/db.ts).
+  `do $$ begin
+    perform pg_advisory_xact_lock(hashtext('workbot.tenants'));
+    if not exists (select 1 from pg_roles where rolname = 'workbot_app') then
+      create role workbot_app nologin;
+    end if;
+    if not pg_has_role(current_user, 'workbot_app', 'usage') then
+      grant workbot_app to current_user;
+    end if;
+  end $$`,
+  // Every table without the policy, one added later included: a tenant
+  // column that defaults to the connection's app.tenant, and a policy that
+  // shows and takes only that tenant's rows, forced so that it binds the
+  // table's owner too. Rows from before belong to the deployment that runs
+  // this first. An empty app.tenant is no tenant: nothing equals null.
+  `do $$ declare t regclass; begin
+    perform pg_advisory_xact_lock(hashtext('workbot.tenants'));
+    for t in select c.oid from pg_class c
+      where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace
+        and not exists (select 1 from pg_policy
+                        where polrelid = c.oid and polname = 'tenant')
+    loop
+      execute format($sql$alter table %s add column if not exists tenant text
+        not null default nullif(current_setting('app.tenant', true), '')$sql$, t);
+      execute format('alter table %s enable row level security', t);
+      execute format('alter table %s force row level security', t);
+      execute format($sql$create policy tenant on %s using
+        (tenant = nullif(current_setting('app.tenant', true), ''))$sql$, t);
+      execute format('grant select, insert, update, delete on %s to workbot_app', t);
+    end loop;
+  end $$`,
+  // The tenant joins every natural key: a row its policy hides would still
+  // conflict. A new table's own key names tenant from the beginning. The
+  // index of filings keeps its name, so the statement that made it stays done.
+  `do $$ declare k record; begin
+    perform pg_advisory_xact_lock(hashtext('workbot.tenants'));
+    for k in select * from (values
+      ('tickets', 'tickets_pkey', 'primary key (tenant, id)'),
+      ('contacts', 'contacts_pkey', 'primary key (tenant, id)'),
+      ('chunks', 'chunks_pkey', 'primary key (tenant, id)'),
+      ('prompts', 'prompts_pkey', 'primary key (tenant, name, version)'),
+      ('cache', 'cache_pkey', 'primary key (tenant, caller, key)'),
+      ('syncs', 'syncs_pkey', 'primary key (tenant, source)'),
+      ('rate_limits', 'rate_limits_pkey',
+       'primary key (tenant, key, window_start)'),
+      ('memories', 'memories_visitor_text_key',
+       'unique (tenant, visitor, text)')
+    ) as keys (tab, name, def)
+    where not exists (select 1 from pg_constraint
+      where conrelid = tab::regclass and conname = name
+        and lower(pg_get_constraintdef(oid)) = def)
+    loop
+      execute format(
+        'alter table %I drop constraint if exists %I, add constraint %I %s',
+        k.tab, k.name, k.name, k.def);
+    end loop;
+    if pg_get_indexdef('filings_kind_key_idx'::regclass)
+       not like '%(tenant, kind, key)' then
+      drop index filings_kind_key_idx;
+      create unique index filings_kind_key_idx on filings (tenant, kind, key);
+    end if;
+  end $$`,
 ];
+
+/**
+ * Makes the rest of its transaction the app's, for the tenant in $1. Both
+ * settings end with the transaction, so a pooled connection carries neither
+ * to its next user.
+ */
+export const AS_APP =
+  "select set_config('app.tenant', $1, true), set_config('role', 'workbot_app', true)";

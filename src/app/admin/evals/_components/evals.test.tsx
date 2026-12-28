@@ -67,7 +67,7 @@ describe("Evals", () => {
       ["claude-sonnet-5-5", true],
     ] as const) {
       await recordTrace({
-        tenant: "web",
+        caller: "web",
         name: "chat",
         model,
         input: 10,

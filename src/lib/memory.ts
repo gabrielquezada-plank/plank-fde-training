@@ -47,7 +47,7 @@ export async function listMemories(visitor: string): Promise<Memory[]> {
 
 /**
  * Stores facts for the visitor. A sentence already kept is skipped, through
- * the unique (visitor, text) constraint. Returns how many were new.
+ * the unique (tenant, visitor, text) constraint. Returns how many were new.
  */
 export async function remember(
   visitor: string,
@@ -57,7 +57,7 @@ export async function remember(
   for (const fact of facts.map((f) => Fact.parse(f))) {
     const rows = await query(
       `insert into memories (visitor, kind, text) values ($1, $2, $3)
-       on conflict (visitor, text) do nothing
+       on conflict (tenant, visitor, text) do nothing
        returning id`,
       [visitor, fact.kind, fact.text],
     );

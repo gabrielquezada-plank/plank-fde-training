@@ -6,7 +6,7 @@ import { query } from "@/lib/db";
 /**
  * Prompts that change without a deploy. Each prompt has numbered versions,
  * and each version a share of the traffic, out of 100. A caller lands on a
- * version by a hash of its tenant, so the same person keeps seeing the same
+ * version by a hash of its caller, so the same person keeps seeing the same
  * version while two are compared, and rolling back is giving the old
  * version its traffic back.
  *
@@ -81,7 +81,7 @@ export async function addVersion(
       `insert into prompts (name, version, text, note, share)
        select $1, coalesce(max(version), 0) + 1, $2, $3, 0
        from prompts where name = $1
-       on conflict (name, version) do nothing
+       on conflict (tenant, name, version) do nothing
        returning ${COLUMNS}`,
       [name, input.text, input.note],
     );
@@ -151,8 +151,8 @@ export function fnv1a(text: string): number {
   return hash >>> 0;
 }
 
-/** Which of 100 buckets a tenant falls in. */
-export const bucketOf = (tenant: string) => fnv1a(tenant) % 100;
+/** Which of 100 buckets a caller falls in. */
+export const bucketOf = (caller: string) => fnv1a(caller) % 100;
 
 /**
  * The version a bucket lands on: the versions with traffic, in order, each
@@ -180,13 +180,13 @@ export type LivePrompt = PromptVersion & {
 };
 
 /**
- * The version of a prompt this tenant gets. The first call seeds version 1
+ * The version of a prompt this caller gets. The first call seeds version 1
  * from the code, with all the traffic; two first calls at once still seed
  * it once.
  */
 export async function promptOf(
   name: string,
-  tenant: string,
+  caller: string,
   seed: string,
 ): Promise<LivePrompt> {
   let all = await versions(name);
@@ -194,7 +194,7 @@ export async function promptOf(
     await query(
       `insert into prompts (name, version, text, note, share)
        values ($1, 1, $2, 'Seeded from the code', 100)
-       on conflict (name, version) do nothing`,
+       on conflict (tenant, name, version) do nothing`,
       [name, seed],
     );
     all = await versions(name);
@@ -202,6 +202,6 @@ export async function promptOf(
   // setShares keeps the shares at 100, so every bucket lands on a version
   // with traffic. Only a table edited by hand gets here without one, and
   // then it's version 1, the seed (versions are newest first).
-  const chosen = pick(all, bucketOf(tenant)) ?? all.at(-1)!;
+  const chosen = pick(all, bucketOf(caller)) ?? all.at(-1)!;
   return { ...chosen, label: `${name}@${chosen.version}` };
 }

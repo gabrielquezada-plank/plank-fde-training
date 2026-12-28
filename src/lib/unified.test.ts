@@ -334,6 +334,7 @@ describe("upsertTicket", () => {
 describe("the migration", () => {
   it("re-keys Day 27's rows under their source and drops the number, once", async () => {
     const db = new PGlite("memory://", { extensions: { vector } });
+    await db.query("select set_config('app.tenant', 'acme', false)");
     // The table as Day 27 made it, with a row in it.
     const day27 = SCHEMA.findIndex((s) =>
       s.includes("table if not exists tickets"),

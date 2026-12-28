@@ -5,7 +5,7 @@
 // messages seeded by the most recent requests, one per team and priority in
 // order. Extract: complete documents of each kind in turn, with their
 // records. It runs on the generate route with the API key, so it is paid:
-// one call per candidate, traced under the tenant eval.
+// one call per candidate, traced under the caller eval.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -55,7 +55,7 @@ async function main() {
 
   const model = modelFor("generate");
   await mkdir(OUT, { recursive: true });
-  const trace = { tenant: "eval", name: "eval-generate" };
+  const trace = { caller: "eval", name: "eval-generate" };
   let written: string;
 
   if (args.task === "chat") {

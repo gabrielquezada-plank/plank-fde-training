@@ -4,7 +4,8 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import postgres from "postgres";
 
-import { DATABASE_URL } from "@/lib/env";
+import { CUSTOMER, DATABASE_URL } from "@/lib/env";
+import { AS_APP } from "@/lib/schema";
 import { databaseServer } from "@/mcp/database";
 
 // An embedded PGlite database can be open in only one process, and the app may
@@ -24,17 +25,22 @@ if (!DATABASE_URL || !/^postgres(ql)?:\/\//.test(DATABASE_URL)) {
 //   statement. Without it, postgres.js uses the simple protocol for a query
 //   with no parameters, and "commit; delete ..." would end the read-only
 //   transaction and then write.
+// Each call also runs as the app does, as workbot_app for CUSTOMER, so it sees
+// one tenant's rows: a superuser would see every tenant's.
 const sql = postgres(DATABASE_URL, {
   onnotice: () => {},
   connection: { default_transaction_read_only: true },
 });
 
 const server = databaseServer((text, params = []) =>
-  sql.begin("read only", async (tx) => [
-    ...(await tx.unsafe<Record<string, unknown>[]>(text, params as never[], {
-      simple: false,
-    })),
-  ]),
+  sql.begin("read only", async (tx) => {
+    await tx.unsafe(AS_APP, [CUSTOMER]);
+    return [
+      ...(await tx.unsafe<Record<string, unknown>[]>(text, params as never[], {
+        simple: false,
+      })),
+    ];
+  }),
 );
 
 // tsx runs this file as CommonJS, which has no top-level await.

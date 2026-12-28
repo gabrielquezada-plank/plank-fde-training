@@ -87,7 +87,7 @@ order, and each rule sees the record as the rules before it left it. Every chang
 ## The cache
 
 `cached` in `src/lib/cache.ts` keeps reads of sources WorkBot doesn't copy. Only `read_url`
-uses it today: a page is kept for an hour, per tenant, and the answer starts `As of 14:02 UTC:`.
+uses it today: a page is kept for an hour, per caller, and the answer starts `As of 14:02 UTC:`.
 
 - **Outcomes:** each read is a `hit`, `stale` (served at once and replaced behind the read) or
   a `miss`. Each read is logged in `cache_reads` with the age it served.
@@ -104,7 +104,7 @@ uses it today: a page is kept for an hour, per tenant, and the answer starts `As
 - The pull, the reconciliation and the webhook route, each logging its lag, and the 4 cards on
   `/admin/tickets`.
 - The 10 rules, checked at load, with their trail on every row.
-- The page cache with a stated age, per tenant, with its hit rate on the card.
+- The page cache with a stated age, per caller, with its hit rate on the card.
 
 ## Not built
 

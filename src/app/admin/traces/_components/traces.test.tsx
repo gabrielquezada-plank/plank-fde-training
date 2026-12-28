@@ -12,9 +12,9 @@ beforeEach(async () => {
 const VISITOR = "2b1f12fa-6b1d-4c63-9a52-1f0e2d3c4b5a";
 
 describe("Traces", () => {
-  it("shows the totals, spend by tenant and prompt, and the latest calls", async () => {
+  it("shows the totals, spend by caller and prompt, and the latest calls", async () => {
     await recordTrace({
-      tenant: VISITOR,
+      caller: VISITOR,
       name: "chat",
       prompt: "workbot/system@1",
       model: "claude-haiku-5-5",
@@ -26,7 +26,7 @@ describe("Traces", () => {
       ok: true,
     });
     await recordTrace({
-      tenant: "api",
+      caller: "api",
       name: "intake",
       model: "claude-haiku-5-5",
       input: 0,
@@ -60,7 +60,7 @@ describe("Traces", () => {
 
   it("shows no error text under an ok call or a failed call without an error", async () => {
     await recordTrace({
-      tenant: "api",
+      caller: "api",
       name: "chat",
       model: "claude-haiku-5-5",
       input: 1,
@@ -70,7 +70,7 @@ describe("Traces", () => {
       ok: true,
     });
     await recordTrace({
-      tenant: "api",
+      caller: "api",
       name: "intake",
       model: "claude-haiku-5-5",
       input: 0,

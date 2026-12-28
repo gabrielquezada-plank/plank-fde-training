@@ -97,7 +97,8 @@ the file a deployment serves, `fieldstone-supply` by default, and `src/lib/custo
 it at start. Read it from there; never hard-code a team or the company in code. It is server
 code: a Client Component gets the assistant's name or the teams as props, and the request
 schemas that check a team come from `src/lib/requests.ts`. A tenant is a build: build and
-start with the same `CUSTOMER`. The product's defaults are `content/defaults.json`, resolved
+start with the same `CUSTOMER`. Postgres keeps each tenant's rows apart (`src/lib/schema.ts`):
+query only through `src/lib/db.ts`, and start a new table's natural key with `tenant`. The product's defaults are `content/defaults.json`, resolved
 with the customer's overrides and the environment in one place, `src/lib/settings.ts`. The
 product's rules (`content/rules.rules`) name no team; a customer's go beside its file, as
 `<id>.rules`. Rules are written in a small language. `docs/config.md` has the steps to bring up a tenant,

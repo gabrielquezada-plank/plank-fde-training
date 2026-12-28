@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
   let created: WorkRequest;
   try {
-    created = await withTrace({ tenant: "api", name: "intake" }, () =>
+    created = await withTrace({ caller: "api", name: "intake" }, () =>
       intake(body.data.message, modelFor("triage")),
     );
   } catch (error) {

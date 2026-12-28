@@ -57,7 +57,7 @@ describe("promptOf", () => {
     expect(prompt.text).toBe(SEED);
   });
 
-  it("puts the same tenant on the same version every time", async () => {
+  it("puts the same caller on the same version every time", async () => {
     await promptOf(NAME, "seed", SEED);
     await addVersion(NAME, "Version two.", "A change");
     await setShares(NAME, { 1: 50, 2: 50 });
@@ -70,7 +70,7 @@ describe("promptOf", () => {
     }
   });
 
-  it("splits 200 tenants on a 50/50 split with more than 60 on each version", async () => {
+  it("splits 200 callers on a 50/50 split with more than 60 on each version", async () => {
     await promptOf(NAME, "seed", SEED);
     await addVersion(NAME, "Version two.", "A change");
     await setShares(NAME, { 1: 50, 2: 50 });

@@ -14,7 +14,7 @@ beforeEach(async () => {
 /** One traced call, made the given hours ago. */
 async function call({ ok = true, dollars = 0.01, hoursAgo = 0 } = {}) {
   await recordTrace({
-    tenant: "visitor-1",
+    caller: "visitor-1",
     name: "chat",
     model: "claude-haiku-5-5",
     input: 1000,

@@ -159,7 +159,7 @@ export async function pullTickets(
   if (!full)
     await query(
       `insert into syncs (source, pulled_at, since, count) values ($1, now(), $2, $3)
-     on conflict (source) do update set
+     on conflict (tenant, source) do update set
        pulled_at = excluded.pulled_at, since = excluded.since, count = excluded.count`,
       [SOURCE, since, count],
     );
@@ -413,7 +413,7 @@ export async function once(
 
   const claimed = await query(
     `insert into filings (kind, key) values ($1, $2)
-     on conflict (kind, key) do nothing returning key`,
+     on conflict (tenant, kind, key) do nothing returning key`,
     [kind, key],
   );
   if (claimed.length > 0) return attempt();
