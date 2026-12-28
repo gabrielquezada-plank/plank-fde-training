@@ -80,10 +80,11 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 | Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser  | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
 | Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                       | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
 
-On the API key, the terminal chat has more tools than the web chat: every
-knowledge section, `save_note`, `web_search` with a key, and, with `GITHUB_TOKEN`, `find_ticket`,
-`find_contact`, `file_ticket` and `comment_on_ticket` (`employeeTools`, `lib/tools.ts`). The web
-chat has none of these.
+The chat's tools follow the caller's role (`toolsFor`, `lib/tools.ts`). The public gets those in
+the table. A viewer gets every knowledge section, `web_search` with a key, and, with
+`GITHUB_TOKEN`, `find_ticket` and `find_contact`. An agent or admin also gets `save_note`,
+`file_ticket` and `comment_on_ticket`. The terminal chat, on the API key, works as an admin. Each
+tool checks the role again when it runs ([`config.md`](config.md#roles-in-the-tools)).
 
 **Why these patterns.** The chat answers one person in one thread, so one agent with a small
 toolset is enough. A second agent would add hand-offs without adding knowledge. The
@@ -116,7 +117,8 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
 3. **The browser keeps conversations** in localStorage (`lib/conversations.ts`). The server
-   keeps only memories, short facts per visitor cookie.
+   keeps only memories, short facts per user, or per visitor cookie when signed out. Each user
+   has their own list of conversations in a shared browser.
 4. **The inbox keeps an upload's bytes,** filed or not, until an admin deletes the row. A recording keeps only its frame
    notes and timeline; its file is deleted after processing, and its audio is never read.
 5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
@@ -129,7 +131,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 1. **Limits:** two windows per signed-in user, else visitor cookie or IP: 20 requests an hour
    (`RATE_LIMIT_PER_HOUR`) and, for chat only, 20 in 5 minutes (`CHAT_BURST`). Both are counted in
    `rate_limits` (`lib/rate-limit.ts`). Over either, a 429 before any model call.
-2. **Memory:** the visitor cookie names the person. Their 30 newest facts from `memories`
+2. **Memory:** the signed-in user, or else the visitor cookie, names the person. Their 30 newest facts from `memories`
    become a memory note (`lib/memory.ts`).
 3. **Context:** if the conversation passes `CONTEXT_BUDGET`, Haiku summarizes the older turns.
    If the summary fails, the newest turns that fit are sent.
@@ -258,7 +260,8 @@ has a partial one; Voyage and Brave degrade:
 - **Transcripts of recordings:** a speech-to-text service for the audio track.
 - **Who did it:** each action checks its caller (D25), but the inbox and the requests don't
   record which user approved, moved or deleted something.
-- **Roles inside the chat's tools:** the chat is public, and its tools don't check a role.
+- **A person's confirmation before a tool writes:** an agent's assistant may file or comment, so
+  an instruction hidden in what it reads could make it try. Only the model's judgment stops it.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
 - **An alert on a stale ticket copy:** `sync` runs its pull in one step that Inngest retries,

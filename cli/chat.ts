@@ -5,7 +5,7 @@
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
-import { withTrace } from "@/lib/tracing";
+import { asOperator, withTrace } from "@/lib/caller";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { formatEntry, investigate } from "@/lib/investigate";
 import { anthropic, providers, type Completion } from "@/lib/providers";
@@ -13,7 +13,7 @@ import { research } from "@/lib/research";
 import { modelFor } from "@/lib/routing";
 import { Session } from "@/lib/session";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
-import { employeeTools } from "@/lib/tools";
+import { toolsFor } from "@/lib/tools";
 
 const DIM = "\x1b[2m";
 const RESET = "\x1b[0m";
@@ -76,7 +76,7 @@ async function main() {
     provider,
     values.model ?? provider.models[0].id,
     SYSTEM_PROMPT,
-    { effort, temperature, maxTokens, tools: employeeTools() },
+    { effort, temperature, maxTokens, tools: toolsFor("admin") },
   );
 
   const interactive = process.stdin.isTTY;
@@ -241,20 +241,18 @@ async function runInvestigate(session: Session, line: string) {
   );
   try {
     // Its calls go through the routed models, which trace each one as it runs.
-    const result = await withTrace(
-      { caller: "terminal", name: "investigate" },
-      () =>
-        investigate(question, model, {
-          browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
-          on: {
-            log: (entry) =>
-              process.stdout.write(
-                entry.kind === "thought"
-                  ? `${formatEntry(entry)}\n`
-                  : `${DIM}${formatEntry(entry)}${RESET}\n`,
-              ),
-          },
-        }),
+    const result = await withTrace({ name: "investigate" }, () =>
+      investigate(question, model, {
+        browser: findBrowser() ? (start) => chromeBrowser(start) : undefined,
+        on: {
+          log: (entry) =>
+            process.stdout.write(
+              entry.kind === "thought"
+                ? `${formatEntry(entry)}\n`
+                : `${DIM}${formatEntry(entry)}${RESET}\n`,
+            ),
+        },
+      }),
     );
     // /cost counts the run's tokens, priced by the API's model list; the
     // traces have them already.
@@ -305,7 +303,7 @@ function fail(message: string): never {
 // the input ends: the database pool would otherwise keep the process alive.
 // Every turn, its tools included, runs under a caller of its own, so the
 // terminal's cached pages and traces are kept apart from the web's visitors.
-withTrace({ caller: "terminal" }, main).then(
+asOperator(main).then(
   () => process.exit(0),
   (error) => fail((error as Error).message),
 );

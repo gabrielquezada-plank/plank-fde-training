@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { asOperator } from "@/lib/caller";
 import { runClaude } from "@/lib/frameworks/claude";
 import { checkpointer, runLangGraph } from "@/lib/frameworks/langgraph";
 import { runOpenAI } from "@/lib/frameworks/openai";
@@ -127,7 +128,8 @@ async function main() {
 }
 
 // Exit explicitly: the app's database pool keeps the process alive.
-main().then(
+// The tools check the caller's role, and a command works as the operator.
+asOperator(main).then(
   () => process.exit(0),
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : error);

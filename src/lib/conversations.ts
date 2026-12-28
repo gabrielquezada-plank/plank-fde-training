@@ -4,7 +4,9 @@ import { z } from "zod";
 /**
  * Conversations kept in the browser's localStorage. Pages read them through
  * useSyncExternalStore with subscribe, getConversations and
- * getServerConversations, and write them with saveConversations.
+ * getServerConversations, and write them with saveConversations. Each user has
+ * a list of their own beside the signed-out one, since an employee's chats can
+ * hold internal documents and tickets: pass the user's id as the owner.
  */
 export type Conversation = {
   id: string;
@@ -14,6 +16,7 @@ export type Conversation = {
 };
 
 const KEY = "workbot.conversations";
+const keyOf = (owner?: string) => (owner ? `${KEY}.${owner}` : KEY);
 const TITLE_LENGTH = 60;
 
 /** One stored conversation. Entries are checked one by one, so a bad one drops alone. */
@@ -30,26 +33,28 @@ const NONE: Conversation[] = [];
 const listeners = new Set<() => void>();
 
 /**
- * The parsed list, cached by the raw storage string. Unchanged data keeps the
+ * The parsed list, cached by its key and the raw storage string. Unchanged data keeps the
  * same array, so useSyncExternalStore does not re-render.
  */
-let cache: { raw: string | null; list: Conversation[] } = {
+let cache: { key: string; raw: string | null; list: Conversation[] } = {
+  key: KEY,
   raw: null,
   list: NONE,
 };
 
 /** Storage can be blocked, such as in some private windows: read nothing then. */
-function readStorage(): string | null {
+function readStorage(key: string): string | null {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function getConversations(): Conversation[] {
-  const raw = readStorage();
-  if (raw === cache.raw) return cache.list;
+export function getConversations(owner?: string): Conversation[] {
+  const key = keyOf(owner);
+  const raw = readStorage(key);
+  if (key === cache.key && raw === cache.raw) return cache.list;
   let list = NONE;
   try {
     const parsed: unknown = raw === null ? [] : JSON.parse(raw);
@@ -62,7 +67,7 @@ export function getConversations(): Conversation[] {
   } catch {
     // Unreadable data reads as no conversations.
   }
-  cache = { raw, list };
+  cache = { key, raw, list };
   return list;
 }
 
@@ -75,9 +80,9 @@ export function getServerConversations(): Conversation[] {
   return NONE;
 }
 
-export function saveConversations(list: Conversation[]) {
+export function saveConversations(list: Conversation[], owner?: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list));
+    localStorage.setItem(keyOf(owner), JSON.stringify(list));
   } catch {
     // Blocked or full storage: the conversation still works, unsaved.
     return;
@@ -89,7 +94,7 @@ export function saveConversations(list: Conversation[]) {
 export function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY) listener();
+    if (event.key?.startsWith(KEY)) listener();
   };
   window.addEventListener("storage", onStorage);
   return () => {
@@ -133,8 +138,12 @@ export function upsert(
   ];
 }
 
-export function saveConversation(id: string, messages: UIMessage[]) {
-  saveConversations(upsert(getConversations(), id, messages));
+export function saveConversation(
+  id: string,
+  messages: UIMessage[],
+  owner?: string,
+) {
+  saveConversations(upsert(getConversations(owner), id, messages), owner);
 }
 
 /** The list without one conversation. */
@@ -143,11 +152,11 @@ export function remove(list: Conversation[], id: string): Conversation[] {
 }
 
 /** Deletes one conversation from this browser. */
-export function deleteConversation(id: string) {
-  saveConversations(remove(getConversations(), id));
+export function deleteConversation(id: string, owner?: string) {
+  saveConversations(remove(getConversations(owner), id), owner);
 }
 
-/** Deletes every conversation kept in this browser. */
-export function clearConversations() {
-  saveConversations([]);
+/** Deletes every conversation the owner keeps in this browser. */
+export function clearConversations(owner?: string) {
+  saveConversations([], owner);
 }

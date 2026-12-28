@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { actingAs } from "@/lib/fixtures/acting-as";
 import { getDocument } from "@/lib/knowledge";
 import {
   comparisonTable,
@@ -11,7 +12,10 @@ import { runTool } from "@/lib/tools";
 
 const noKey = () => {
   const into = notebook();
-  return { into, tools: researchTools(into, { braveKey: "" }) };
+  return {
+    into,
+    tools: actingAs("agent", researchTools(into, { braveKey: "" })),
+  };
 };
 
 describe("the research tools with no key", () => {
@@ -72,21 +76,24 @@ describe("the research tools with no key", () => {
 describe("the research tools with a key", () => {
   it("searches the web through Brave and reads a page", async () => {
     const into = notebook();
-    const tools = researchTools(into, {
-      braveKey: "test-key",
-      fetch: async () =>
-        Response.json({
-          web: {
-            results: [
-              {
-                title: "Refunds explained",
-                url: "https://example.com/refunds",
-                description: "How <b>refunds</b> work.",
-              },
-            ],
-          },
-        }),
-    });
+    const tools = actingAs(
+      "viewer",
+      researchTools(into, {
+        braveKey: "test-key",
+        fetch: async () =>
+          Response.json({
+            web: {
+              results: [
+                {
+                  title: "Refunds explained",
+                  url: "https://example.com/refunds",
+                  description: "How <b>refunds</b> work.",
+                },
+              ],
+            },
+          }),
+      }),
+    );
     const { result } = await runTool(tools, "web_search", { query: "refunds" });
     expect(result).toBe(
       "1. Refunds explained\nhttps://example.com/refunds\nHow refunds work.",

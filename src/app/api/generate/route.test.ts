@@ -226,7 +226,7 @@ describe("POST /api/generate", () => {
   it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
     await query(
-      "insert into rate_limits (key, window_start, count) values ('visitor:v1', $1, $2) on conflict (tenant, key, window_start) do update set count = excluded.count",
+      "insert into rate_limits (key, window_start, count) values ('visitor:5f0c2a1e-0000-4000-8000-000000000001', $1, $2) on conflict (tenant, key, window_start) do update set count = excluded.count",
       [hour.toISOString(), RATE_LIMIT_PER_HOUR],
     );
     try {
@@ -235,7 +235,7 @@ describe("POST /api/generate", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            cookie: "visitor=v1",
+            cookie: "visitor=5f0c2a1e-0000-4000-8000-000000000001",
           },
           body: JSON.stringify({ prompt: "A dashboard" }),
         }),

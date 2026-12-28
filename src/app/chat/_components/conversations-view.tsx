@@ -24,27 +24,30 @@ import { cn } from "cn";
 export function ConversationsView({
   assistant,
   newId,
+  owner,
 }: {
   /** The assistant's name, from the customer's file. */
   assistant: string;
   newId: string;
+  /** The signed-in user's id, whose own list this is. */
+  owner?: string;
 }) {
   const conversations = useSyncExternalStore(
     subscribe,
-    getConversations,
+    () => getConversations(owner),
     getServerConversations,
   );
   const [activeId, setActiveId] = useState(newId);
   const active = conversations.find((c) => c.id === activeId);
 
   const onMessages = useCallback(
-    (messages: UIMessage[]) => saveConversation(activeId, messages),
-    [activeId],
+    (messages: UIMessage[]) => saveConversation(activeId, messages, owner),
+    [activeId, owner],
   );
   const newChat = () => setActiveId(crypto.randomUUID());
   // Deleting the open conversation starts a new one in its place.
   const remove = (id: string) => {
-    deleteConversation(id);
+    deleteConversation(id, owner);
     if (id === activeId) newChat();
   };
 

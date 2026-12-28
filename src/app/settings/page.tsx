@@ -4,12 +4,19 @@ import { Suspense } from "react";
 import { ClearChats } from "@/app/settings/_components/clear-chats";
 import { Memories } from "@/app/settings/_components/memories";
 import { SiteHeader } from "@/components/site-header";
+import { currentUser } from "@/lib/auth";
 import { customer } from "@/lib/customer";
 
 export const metadata: Metadata = {
   title: "Settings",
   description: `What ${customer.assistant} remembers about you, your saved chats, and ways to delete them.`,
 };
+
+/** The chats of whoever is signed in, or the signed-out list. */
+async function SavedChats() {
+  const user = await currentUser();
+  return <ClearChats owner={user?.id} />;
+}
 
 export default function SettingsPage() {
   return (
@@ -45,7 +52,11 @@ export default function SettingsPage() {
               {customer.assistant} learned from it; forget that above.
             </p>
           </div>
-          <ClearChats />
+          <Suspense
+            fallback={<p className="text-muted-foreground">Loading…</p>}
+          >
+            <SavedChats />
+          </Suspense>
         </section>
       </main>
     </>

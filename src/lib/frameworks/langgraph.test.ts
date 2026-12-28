@@ -2,10 +2,11 @@ import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import { describe, expect, it } from "vitest";
 
+import { asOperator } from "@/lib/caller";
 import {
   type ChatModel,
   researchGraph,
-  runLangGraph,
+  runLangGraph as runAs,
   tenantUrl,
 } from "@/lib/frameworks/langgraph";
 
@@ -95,6 +96,10 @@ function scripted(research: (AIMessage | "killed")[]) {
 
 const tools = { braveKey: "" };
 
+/** As the command runs it: the tools refuse a caller without a role. */
+const runLangGraph: typeof runAs = (options) =>
+  asOperator(() => runAs(options));
+
 describe("the LangGraph research graph", () => {
   it("plans, researches with tools, and writes the report with write_report forced", async () => {
     const { model, seen } = scripted([searchAndSave(), stop()]);
@@ -143,9 +148,12 @@ describe("the LangGraph research graph", () => {
     const killed = scripted([searchAndSave(), "killed"]);
 
     await expect(
-      researchGraph({ model: killed.model, checkpointer: saver, tools }).invoke(
-        { question: topic.question },
-        config,
+      asOperator(() =>
+        researchGraph({
+          model: killed.model,
+          checkpointer: saver,
+          tools,
+        }).invoke({ question: topic.question }, config),
       ),
     ).rejects.toThrow("killed");
 

@@ -81,7 +81,7 @@ describe("proxy", () => {
 
   it("keeps a returning visitor's cookie", async () => {
     const request = new NextRequest(new URL("/requests", "http://localhost"));
-    request.cookies.set("visitor", "returning-visitor");
+    request.cookies.set("visitor", "5f0c2a1e-0000-4000-8000-000000000001");
     const response = await proxy(request);
     expect(response.cookies.get("visitor")).toBeUndefined();
   });

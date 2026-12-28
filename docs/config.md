@@ -397,12 +397,12 @@ knowledge search is restricted before it ranks.
 A caller proves who they are with a key. A service sends it on every request
 (`Authorization: Bearer wb_…`); a person exchanges it at `/sign-in` for a 7-day session.
 
-| Role   | May                                                                                    |
-| ------ | -------------------------------------------------------------------------------------- |
-| nobody | the home page, the chat, the settings of their own browser's memory                    |
-| viewer | read the requests, the policies, the dashboards page and the admin pages               |
-| agent  | also file and work on requests, use the voice line, review the inbox, sync the tickets |
-| admin  | also delete requests, change the prompts, and add users and keys                       |
+| Role   | May                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------- |
+| nobody | the home page, the chat with the public's tools, the settings of their own browser's memory |
+| viewer | read the requests, the policies, the dashboards page and the admin pages                    |
+| agent  | also file and work on requests, use the voice line, review the inbox, sync the tickets      |
+| admin  | also delete requests, change the prompts, and add users and keys                            |
 
 **Make the first admin** in the terminal, since `/admin/users` needs one:
 
@@ -423,6 +423,28 @@ key is lost, `pnpm users key "<name>"` issues another.
   and fails when one has no check and isn't on its public list.
 - **A generated entity** with `access: "employee"` gets the checks: a viewer reads it and an
   agent adds to it. With `"customer"` it is public.
+
+### Roles in the tools
+
+The model picks which tool to call, so the role is checked inside the tool, not in the prompt.
+
+| Role           | Tools in the chat                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| nobody         | the documents customers may read (`find`, `ls`, `cat`, `grep`), `calculator`, `read_url`         |
+| viewer         | the same over every document, `web_search`, `find_ticket`, `find_contact`                        |
+| agent or admin | also `save_note`, `file_ticket`, `comment_on_ticket`, and the investigation's tools on a request |
+
+- **A new tool** names its `access` in `tool()` (`src/lib/tool.ts`): the lowest role that may call
+  it, or `"public"`. Without one it doesn't compile.
+- **The role travels in the context** (`withTrace` in `src/lib/caller.ts`). Code that sets none
+  runs as the public, so forgetting it refuses rather than allows.
+- **A command** that runs tools works as an admin, through `asOperator`: whoever has the terminal
+  has the database too.
+- **A test** gets a role from `actingAs(role, tools)`. Never lower a tool's access to make a test
+  pass.
+- **What this doesn't stop:** an agent may file and comment, so an instruction hidden in a ticket
+  or a web page can make an agent's assistant try. Text from outside is marked as data, which
+  helps the model, but only its judgment stops it. No tool asks a person to confirm yet.
 
 ## Not built
 

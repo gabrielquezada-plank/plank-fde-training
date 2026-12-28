@@ -1,7 +1,7 @@
 import { generateText, isStepCount, type LanguageModel, Output } from "ai";
 import { z } from "zod";
 
-import { chatTools } from "@/lib/chat";
+import { chatToolsFor } from "@/lib/chat";
 import { PRIORITIES } from "@/lib/request-model";
 import { TEAMS } from "@/lib/requests";
 
@@ -110,7 +110,7 @@ export async function answer(
     model,
     system: prompt,
     prompt: golden.question,
-    tools: chatTools,
+    tools: chatToolsFor(),
     stopWhen: isStepCount(ANSWER_STEPS),
   });
   return {

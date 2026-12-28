@@ -14,12 +14,12 @@ import {
 /**
  * Conversations live only in this browser's localStorage, so clearing them
  * runs here, with no server call. It asks first, in a dialog, because it
- * can't be undone.
+ * can't be undone. The owner is the signed-in user, whose own list this is.
  */
-export function ClearChats() {
+export function ClearChats({ owner }: { owner?: string }) {
   const count = useSyncExternalStore(
     subscribe,
-    () => getConversations().length,
+    () => getConversations(owner).length,
     () => getServerConversations().length,
   );
 
@@ -36,7 +36,7 @@ export function ClearChats() {
         </Button>
       ) : (
         <ConfirmButton
-          action={clearConversations}
+          action={() => clearConversations(owner)}
           title="Clear all chats?"
           description={`All ${count} ${count === 1 ? "conversation" : "conversations"} in this browser will be deleted. This can't be undone.`}
           confirmLabel="Clear all chats"

@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { METHOD_HEADER } from "@/lib/analytics";
 import { PATH_HEADER, SESSION_COOKIE, signInPath, userOf } from "@/lib/auth";
 import { ENTITY_PAGES } from "@/lib/entities/pages";
-import { VISITOR_COOKIE } from "@/lib/visitor";
+import { VISITOR_COOKIE, visitorIdOf } from "@/lib/visitor";
 import { hasRequest } from "@/lib/requests";
 
 /** A year, in seconds. */
@@ -29,7 +29,7 @@ export const PUBLIC_PAGES = [
 export async function proxy(request: NextRequest) {
   // A visitor without the cookie gets a new id. It goes on the request too, so
   // the page rendering this first visit already sees it.
-  const visitor = request.cookies.get(VISITOR_COOKIE)?.value;
+  const visitor = visitorIdOf(request);
   const id = visitor ?? crypto.randomUUID();
   if (!visitor) request.cookies.set(VISITOR_COOKIE, id);
   const path = request.nextUrl.pathname + request.nextUrl.search;

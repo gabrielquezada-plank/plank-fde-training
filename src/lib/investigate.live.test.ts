@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { asOperator } from "@/lib/caller";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { investigate } from "@/lib/investigate";
 import { modelFor } from "@/lib/routing";
@@ -13,10 +14,12 @@ describe("investigate live", () => {
   it.runIf(LIVE_PROVIDER === "anthropic")(
     "reads the vendor onboarding policy and a public store page, and reports from both",
     async () => {
-      const result = await investigate(
-        "We want to buy books from a new supplier, the store at https://books.toscrape.com/. How long does it take to onboard a new vendor, and what does the store charge for the book 'A Light in the Attic'?",
-        modelFor("research"),
-        { braveKey: "", limits: { steps: 12, dollars: 0.3, seconds: 180 } },
+      const result = await asOperator(() =>
+        investigate(
+          "We want to buy books from a new supplier, the store at https://books.toscrape.com/. How long does it take to onboard a new vendor, and what does the store charge for the book 'A Light in the Attic'?",
+          modelFor("research"),
+          { braveKey: "", limits: { steps: 12, dollars: 0.3, seconds: 180 } },
+        ),
       );
       const sources = result.findings.map((f) => f.source).join(" ");
       console.log(

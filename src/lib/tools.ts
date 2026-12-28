@@ -6,13 +6,15 @@ import { settings } from "@/lib/customer";
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
 import { githubEnabled, githubTools } from "@/lib/github";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
-import { tool, type Tool } from "@/lib/tool";
+import { permits, type Role } from "@/lib/roles";
+import { fromOutside, tool, type Tool } from "@/lib/tool";
 import { calculate } from "@/lib/tools/calculator";
 import { saveNote } from "@/lib/tools/notes";
 import { readPage, searchWeb } from "@/lib/tools/web";
 
 export const calculator = tool({
   name: "calculator",
+  access: "public",
   description:
     "Evaluates an arithmetic expression with + - * / % ^ and parentheses. " +
     "Call it for any calculation, however simple, instead of working it out " +
@@ -25,6 +27,7 @@ export const calculator = tool({
 
 export const readUrl = tool({
   name: "read_url",
+  access: "public",
   description:
     "Fetches a public web page and returns its title and text, cut to 8,000 " +
     "characters. A page read in the last hour comes from a copy, and the " +
@@ -41,12 +44,13 @@ export const readUrl = tool({
         return `${read.title}\n${read.url}\n\n${read.text}`;
       },
     );
-    return `As of ${asOf(page.fetchedAt)}: ${page.value}`;
+    return `As of ${asOf(page.fetchedAt)}: ${fromOutside(page.value)}`;
   },
 });
 
 export const saveNoteTool = tool({
   name: "save_note",
+  access: "agent",
   description:
     "Saves a short note for later, such as a decision or a fact the person " +
     "wants to keep. Call it only when the person asks to remember or note " +
@@ -64,6 +68,7 @@ export const saveNoteTool = tool({
 export function webSearch(key: string) {
   return tool({
     name: "web_search",
+    access: "viewer",
     description:
       "Searches the public web and returns titles, links and snippets. Call " +
       "it for current facts or anything outside the company's documents, " +
@@ -73,9 +78,11 @@ export function webSearch(key: string) {
       const results = await searchWeb(query, { key });
       return results.length === 0
         ? "No results."
-        : results
-            .map((r, i) => `${i + 1}. ${r.title}\n${r.url}\n${r.snippet}`)
-            .join("\n\n");
+        : fromOutside(
+            results
+              .map((r, i) => `${i + 1}. ${r.title}\n${r.url}\n${r.snippet}`)
+              .join("\n\n"),
+          );
     },
   });
 }
@@ -120,30 +127,25 @@ export async function runTool(
 }
 
 /**
- * The employees' tools, for the terminal and the agents: the knowledge tools
- * over every section, the calculator, page reading, notes, web search
- * when BRAVE_SEARCH_KEY is set, and the ticket tools when a GitHub token and
- * repository are.
+ * The tools a role is offered. The public, with no role, gets the least it
+ * needs: the knowledge tools over the customer sections, the calculator and
+ * page reading. An employee gets every tool their role reaches, over the
+ * whole knowledge base, with web search when BRAVE_SEARCH_KEY is set and the
+ * ticket tools when a GitHub token and repository are. Offering is a
+ * courtesy to the model: each tool checks the role again when it runs.
  */
-export function employeeTools(
+export function toolsFor(
+  role: Role | undefined,
   braveKey = BRAVE_SEARCH_KEY,
-  tickets = githubEnabled(),
+  tickets: Tool[] = githubEnabled() ? githubTools() : [],
 ): Tool[] {
+  if (!role) return [...knowledgeTools(customerSections), calculator, readUrl];
   return [
     ...knowledgeTools(),
     calculator,
     readUrl,
     saveNoteTool,
     ...(braveKey ? [webSearch(braveKey)] : []),
-    ...(tickets ? githubTools() : []),
-  ];
-}
-
-/**
- * The customers' tools, for the public web chat: the knowledge tools over the
- * customer sections only, the calculator and page reading. No notes and no
- * web search: the public chat gets the least it needs.
- */
-export function customerTools(): Tool[] {
-  return [...knowledgeTools(customerSections), calculator, readUrl];
+    ...tickets,
+  ].filter((t) => permits(role, t.access));
 }

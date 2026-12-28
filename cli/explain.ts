@@ -4,6 +4,7 @@
 
 import { parseArgs } from "node:util";
 
+import { asOperator } from "@/lib/caller";
 import { explain, type TraceEntry } from "@/lib/explainer";
 
 const DIM = "\x1b[2m";
@@ -108,7 +109,8 @@ async function main() {
   );
 }
 
-main().catch((error: unknown) => {
+// The tools check the caller's role, and a command works as the operator.
+asOperator(main).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

@@ -5,9 +5,16 @@ export const ROLES = ["viewer", "agent", "admin"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
-/** Whether someone with the role `has` may do what needs `needs`. */
-export const permits = (has: Role, needs: Role): boolean =>
-  ROLES.indexOf(has) >= ROLES.indexOf(needs);
+/** What something needs: a role, or nothing at all. */
+export type Access = "public" | Role;
+const ACCESS: Access[] = ["public", ...ROLES];
+
+/**
+ * Whether someone with the role `has` may do what needs `needs`. No role is
+ * the public's.
+ */
+export const permits = (has: Role | undefined, needs: Access): boolean =>
+  ACCESS.indexOf(has ?? "public") >= ACCESS.indexOf(needs);
 
 /** A person signs in through the browser; a service sends its key. */
 export const USER_KINDS = ["person", "service"] as const;

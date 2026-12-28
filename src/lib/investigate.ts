@@ -13,7 +13,7 @@ import type { Browser } from "@/lib/browser-agent";
 import { BRAVE_SEARCH_KEY } from "@/lib/env";
 import { knowledgeTools } from "@/lib/knowledge-tools";
 import { costOf } from "@/lib/providers";
-import { tool, type Tool } from "@/lib/tool";
+import { fromOutside, tool, type Tool } from "@/lib/tool";
 import { readUrl, webSearch } from "@/lib/tools";
 import { readPage, type WebOptions as PageOptions } from "@/lib/tools/web";
 
@@ -85,6 +85,7 @@ export function formatFindings(findings: Finding[]): string {
 export function saveFinding(findings: Finding[]): Tool {
   return tool({
     name: "save_finding",
+    access: "agent",
     description:
       "Saves one fact that bears on the question, with its source: the knowledge base path it came from, or a URL. Call it for each fact as you find it.",
     input: z.object({
@@ -133,6 +134,7 @@ export function browseSite(
   const modelId = typeof run.model === "string" ? run.model : run.model.modelId;
   return tool({
     name: "browse_site",
+    access: "agent",
     description:
       "Opens a page in a browser and works a task on it from screenshots, clicking and typing as needed, for pages that need interaction to show their content. Slower and costlier than read_url. If the browser can't finish, it returns the page's text instead.",
     input: z.object({
@@ -170,7 +172,7 @@ export function browseSite(
       const reason = `The browser could not finish (${outcome.status}: ${outcome.reason}).`;
       try {
         const text = await readPage(url, { ...page, chars: FALLBACK_CHARS });
-        return `${reason} The page's text instead:\n\n${text.title}\n${text.url}\n\n${text.text}`;
+        return `${reason} The page's text instead:\n\n${fromOutside(`${text.title}\n${text.url}\n\n${text.text}`)}`;
       } catch (error) {
         return `${reason} Reading the page as text failed too: ${failed(error).reason}`;
       }
@@ -191,6 +193,7 @@ export type WebOptions = {
 /** The tool that writes the report and ends the run. */
 const writeReport = tool({
   name: WRITE_REPORT,
+  access: "agent",
   description:
     "Writes the final report and ends the investigation: the answer first, then the sources used. Call it once, last.",
   input: z.object({

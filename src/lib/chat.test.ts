@@ -8,6 +8,7 @@ describe("toChatTools", () => {
   it("keeps each tool's description, schema and run", async () => {
     const echo = tool({
       name: "echo",
+      access: "public",
       description: "Repeats the text.",
       input: z.object({ text: z.string() }),
       run: ({ text }) => text,

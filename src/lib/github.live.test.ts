@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GITHUB_REPO } from "@/lib/env";
+import { actingAs } from "@/lib/fixtures/acting-as";
 import { githubConnect, githubEnabled, githubTools } from "@/lib/github";
 import { withMcp } from "@/lib/mcp";
 
@@ -11,7 +12,7 @@ describe("ticket tools live", () => {
   it.runIf(githubEnabled())(
     "files once under a key, repeats it, comments, and closes its issue",
     async () => {
-      const [, file, comment] = githubTools();
+      const [, file, comment] = actingAs("agent", githubTools());
       const key = `LIVE-${Date.now()}`;
       const ticket = {
         title: `WorkBot live test ${key}`,

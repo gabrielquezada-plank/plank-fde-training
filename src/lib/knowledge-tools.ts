@@ -52,13 +52,20 @@ async function documentAt(
 const cut = (line: string, max: number) =>
   line.length > max ? `${line.slice(0, max - 1)}…` : line;
 
-/** The 4 knowledge tools over the given sections, every section by default. */
+/**
+ * The 4 knowledge tools over the given sections, every section by default.
+ * They are public only while all their sections are the customers'.
+ */
 export function knowledgeTools(
   sections: readonly Section[] = SECTIONS,
   embedder: Embedder | undefined = defaultEmbedder,
 ): Tool[] {
+  const access = sections.every((s) => customerSections.includes(s))
+    ? "public"
+    : "viewer";
   const findTool = tool({
     name: "find",
+    access,
     description: `Searches the knowledge base and returns the ${FIND_LIMIT} sections that best match, best first, each as its score, its path (document#section) and its title and heading. Call it first for any question about the company, then read the sections that look right with cat.`,
     input: z.object({
       query: z.string().min(1).describe("The question or its key words"),
@@ -77,6 +84,7 @@ export function knowledgeTools(
 
   const ls = tool({
     name: "ls",
+    access,
     description:
       'Lists the knowledge base: with no path, its sections; with a section, such as "faq", its documents with their summaries; with a document, such as "faq/returns", its sections, as paths for cat. Call it to see what exists or how a document is laid out.',
     input: z.object({
@@ -112,6 +120,7 @@ export function knowledgeTools(
 
   const cat = tool({
     name: "cat",
+    access,
     description:
       'Reads the knowledge base: one section by its path, such as "policies/customer-refunds#what-agents-can-approve", as find and ls list it, or a whole document by "<section>/<slug>". Call it before relying on anything find returned.',
     input: z.object({
@@ -141,6 +150,7 @@ export function knowledgeTools(
 
   const grepTool = tool({
     name: "grep",
+    access,
     description: `Searches the documents' text for a regular expression of at most ${GREP_PATTERN_LENGTH} characters, ignoring case, and returns each matching line with its document, section and line number. Call it for an exact phrase or figure, such as \\$200 or "store credit", optionally in one section or document.`,
     input: z.object({
       pattern: z

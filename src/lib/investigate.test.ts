@@ -1,11 +1,13 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
+import { withTrace } from "@/lib/caller";
+import { actingAs } from "@/lib/fixtures/acting-as";
 import type { Browser } from "@/lib/browser-agent";
 import {
   browseSite,
   formatEntry,
-  investigate,
+  investigate as investigateAs,
   investigationTools,
   promptFor,
   type Entry,
@@ -13,6 +15,10 @@ import {
 } from "@/lib/investigate";
 import { searchPolicies } from "@/lib/policies";
 import { costOf } from "@/lib/providers";
+
+/** An agent's investigation: the tools refuse a caller without a role. */
+const investigate: typeof investigateAs = (...args) =>
+  withTrace({ role: "agent" }, () => investigateAs(...args));
 
 type Call = { name: string; input: unknown };
 
@@ -386,13 +392,15 @@ describe("the tools", () => {
 
   it("says so when the browser and the text fallback both fail, instead of throwing", async () => {
     const { run } = testRun();
-    const tool = browseSite(
-      run,
-      async () => {
-        throw new Error("Chrome did not start");
-      },
-      { lookup: async () => ["10.0.0.7"] },
-    );
+    const [tool] = actingAs("agent", [
+      browseSite(
+        run,
+        async () => {
+          throw new Error("Chrome did not start");
+        },
+        { lookup: async () => ["10.0.0.7"] },
+      ),
+    ]);
 
     const result = await tool.run({ url: PORTAL, task: "Find INV-4411" });
 

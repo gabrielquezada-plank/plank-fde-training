@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-
 import type {
   LanguageModelV4,
   LanguageModelV4Middleware,
@@ -10,6 +8,7 @@ import { wrapLanguageModel } from "ai";
 import { io } from "next/cache";
 import { z } from "zod";
 
+import { currentTrace, type TraceContext, withTrace } from "@/lib/caller";
 import { query } from "@/lib/db";
 import { callCost } from "@/lib/providers";
 
@@ -20,35 +19,7 @@ import { callCost } from "@/lib/providers";
  * never the prompt or the reply, so the table holds no personal data.
  */
 
-/** Who a call is for and what it's for, set once at the top of a request. */
-export type TraceContext = {
-  /** Whom the cost is charged to: a visitor's id, api, admin, workflow… */
-  caller: string;
-  /** What the call does: chat, intake, extract… */
-  name: string;
-  /** The prompt and its version, such as workbot/system@1. */
-  prompt?: string;
-};
-
-const store = new AsyncLocalStorage<TraceContext>();
-
-/** Outside any withTrace, such as in a script: charged to nobody in particular. */
-const UNTRACED: TraceContext = { caller: "unknown", name: "call" };
-
-/**
- * Runs fn with a trace context that every model call inside reads, through
- * everything it awaits. A nested withTrace keeps what it doesn't set, so a
- * route can name a call without repeating its caller.
- */
-export function withTrace<T>(context: Partial<TraceContext>, fn: () => T): T {
-  const parent = store.getStore() ?? UNTRACED;
-  return store.run({ ...parent, ...context }, fn);
-}
-
-/** The trace context of the code running now. */
-export function currentTrace(): TraceContext {
-  return store.getStore() ?? UNTRACED;
-}
+export { currentTrace, type TraceContext, withTrace };
 
 export type TraceRecord = TraceContext & {
   model: string;

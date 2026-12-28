@@ -199,6 +199,7 @@ describe("the tool loop", () => {
     const run = vi.fn(async () => "ran");
     const spy = tool({
       name: "calculator",
+      access: "public",
       description: "Spy.",
       input: z.object({ expression: z.string() }),
       run,
@@ -220,6 +221,7 @@ describe("the tool loop", () => {
   it("returns unknown tools, invalid input and failures as error results", async () => {
     const failing = tool({
       name: "explode",
+      access: "public",
       description: "Fails.",
       input: z.object({}),
       run: () => {

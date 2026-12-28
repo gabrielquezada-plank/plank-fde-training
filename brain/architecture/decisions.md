@@ -455,7 +455,31 @@ that owns nothing.**
 - **Cost:** a query per request. The policies are no longer prerendered. A page has started to
   stream when it learns the role, so its 403 page, and an unknown policy, answer with a 200
   status.
-- **Not covered:** passwords, single sign-on and changing a role. The chat's tools don't check a
-  role yet.
+- **Not covered:** passwords, single sign-on and changing a role. D26 adds the check inside
+  the chat's tools.
 - **To reverse:** return a fixed admin from `currentUser` and `authorized`, and drop the 3 tables.
 - **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#users-roles-and-keys)
+
+## D26
+
+**Every tool names the lowest role that may call it, and checks that role itself.**
+
+- **Context:** the model chooses the tool, and it reads tickets and web pages that anyone can write.
+  A list of offered tools or a line in the prompt is advice to the model, not a boundary.
+- **Decision:**
+  - `tool()` requires `access`. Its `run` compares it with the role in the request's context before
+    it reads the input. A context with no role is the public.
+  - `toolsFor(role)` offers only what the role reaches, so a viewer's chat isn't even shown the
+    writes. Knowledge tools are public only while all their sections are the customers'.
+  - A signed-in person's memory and conversations are their own, not the browser's: an employee's
+    chat can now hold internal documents and tickets.
+  - Commands work as an admin, since a terminal here has the database too. The evals stay the
+    public, whom they measure.
+- **Evidence:** in `src/app/api/chat/route.roles.test.ts`, a ticket orders a comment and a scripted
+  model obeys. A viewer's is refused in the tool. `src/lib/tools.test.ts` runs every tool that
+  needs a role with none and with the role below it.
+- **Cost:** the chat's prompt cache is kept per set of tools, 3 instead of 1.
+- **What it doesn't stop:** the same ticket read by an agent's assistant, whose role allows the
+  comment. The same test records it. An action worth a person's sign-off needs a confirmation step.
+- **To reverse:** drop the check in `tool()`; `access` can stay as documentation.
+- **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#roles-in-the-tools)
