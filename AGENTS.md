@@ -49,8 +49,9 @@ to rerun everything, such as after installing ffmpeg or Chrome or changing Node.
 build that reads a new environment variable needs it listed in `turbo.json`.
 
 **Claude Code setup:** skills `/pr-loop`, `/feature-dev`, `/component`, `/api-route`,
-`/pre-deploy`, `/pr-review` and `/explainlikeiam5` live in `.claude/skills/`
-(`/explainlikeiam5 <anything>` explains a ticket, feature or file plainly, from Linear,
+`/pre-deploy`, `/pr-review`, `/explainlikeiam5` and `/walkthrough` live in `.claude/skills/`
+(`/walkthrough [area]` explains the system design, the folders, the trade-offs and the
+differences from the course to an engineer; `/explainlikeiam5 <anything>` explains a ticket, feature or file plainly, from Linear,
 the backlog, the git history and the code, including how to test it; `/pr-loop` and
 `/feature-dev` run `/explainlikeiam5 entry WB-N` to keep `docs/explain-like-five.md`); the reviewers `bug-hunter`, `performance-reviewer`,
 `security-reviewer` and `brief-reviewer` live in `.claude/agents/`; and a PostToolUse hook in
