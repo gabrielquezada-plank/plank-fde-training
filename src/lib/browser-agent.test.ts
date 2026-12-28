@@ -12,8 +12,11 @@ const lookup = async (host: string) =>
 const PORTAL = "https://portal.acme.example/invoices";
 
 describe("bounds", () => {
-  it("allows the portal the browser started at, even when it resolves privately", async () => {
-    const allowed = bounds("https://intranet.example/login", lookup);
+  it("allows the portal a person chose, even when it resolves privately", async () => {
+    const allowed = bounds("https://intranet.example/login", {
+      trusted: true,
+      lookup,
+    });
     expect(await allowed("https://intranet.example/login")).toBe(true);
     expect(await allowed("https://intranet.example/invoices?id=4411")).toBe(
       true,
@@ -23,7 +26,7 @@ describe("bounds", () => {
   });
 
   it("blocks private addresses", async () => {
-    const allowed = bounds(PORTAL, lookup);
+    const allowed = bounds(PORTAL, { trusted: true, lookup });
     for (const url of [
       "http://127.0.0.1:3000/",
       "http://localhost/",
@@ -39,20 +42,20 @@ describe("bounds", () => {
   });
 
   it("blocks local files", async () => {
-    const allowed = bounds(PORTAL, lookup);
+    const allowed = bounds(PORTAL, { trusted: true, lookup });
     expect(await allowed("file:///etc/passwd")).toBe(false);
     expect(await allowed("file:///Users/me/.ssh/id_ed25519")).toBe(false);
   });
 
   it("allows public sites, and addresses that reach no network", async () => {
-    const allowed = bounds(PORTAL, lookup);
+    const allowed = bounds(PORTAL, { trusted: true, lookup });
     expect(await allowed("https://cdn.example/logo.png")).toBe(true);
     expect(await allowed("about:blank")).toBe(true);
     expect(await allowed("data:image/png;base64,iVBORw0KGgo=")).toBe(true);
   });
 
   it("blocks other schemes and addresses that don't parse", async () => {
-    const allowed = bounds(PORTAL, lookup);
+    const allowed = bounds(PORTAL, { trusted: true, lookup });
     for (const url of [
       "ftp://files.example/",
       "chrome://settings",
@@ -65,7 +68,7 @@ describe("bounds", () => {
 
   it("allows exactly the start file when the start is a file, and no other", async () => {
     const start = "file:///work/src/lib/fixtures/legacy-portal.html";
-    const allowed = bounds(start, lookup);
+    const allowed = bounds(start, { trusted: true, lookup });
     expect(await allowed(start)).toBe(true);
     expect(await allowed(`${start}#invoice`)).toBe(true);
     expect(await allowed("file:///work/src/lib/fixtures/other.html")).toBe(
@@ -76,9 +79,25 @@ describe("bounds", () => {
     expect(await allowed("http://127.0.0.1/")).toBe(false);
   });
 
+  it("gives a start nobody vouched for no exception: not a file, not this machine, not the network", async () => {
+    for (const start of [
+      "file:///work/.env.local",
+      "http://localhost:3000/admin",
+      "http://127.0.0.1/",
+      "http://169.254.169.254/latest/meta-data/",
+      "https://intranet.example/login",
+      "http://rebind.example/",
+    ]) {
+      expect(await bounds(start, { lookup })(start), start).toBe(false);
+    }
+    expect(await bounds(PORTAL, { lookup })(PORTAL)).toBe(true);
+  });
+
   it("blocks a host whose lookup fails", async () => {
-    const allowed = bounds(PORTAL, async () => {
-      throw new Error("ENOTFOUND");
+    const allowed = bounds(PORTAL, {
+      lookup: async () => {
+        throw new Error("ENOTFOUND");
+      },
     });
     expect(await allowed("https://nowhere.example/")).toBe(false);
   });
@@ -120,6 +139,17 @@ describe("proxyRequest", () => {
       headers: { accept: "text/html" },
       body: undefined,
     });
+  });
+
+  it("keeps every cookie a page sets", async () => {
+    const headers = new Headers();
+    headers.append("set-cookie", "a=1; Path=/");
+    headers.append("set-cookie", "b=2; Path=/");
+    const response = await proxyRequest(
+      { url: "https://portal.example/", method: "GET", headers: {} },
+      async () => new Response("", { headers }),
+    );
+    expect(response.headers["set-cookie"]).toBe("a=1; Path=/\nb=2; Path=/");
   });
 
   it("hands a redirect back to the browser, so its next hop is checked too", async () => {

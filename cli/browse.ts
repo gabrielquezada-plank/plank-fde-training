@@ -48,6 +48,7 @@ async function main() {
   }
 
   const browser = await chromeBrowser(values.start, {
+    trusted: true,
     onBlocked: (url) => console.error(`  (blocked ${url})`),
   });
   try {

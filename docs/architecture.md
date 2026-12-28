@@ -236,6 +236,11 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 - **Guards:** `assertPublic` refuses private addresses on every fetch and redirect
   (`lib/tools/web.ts`). `recordTrace` never throws into a call. Memory extraction never
   breaks the chat.
+- **A start the model picked gets no exception:** `browse_site` opens public sites only, never a
+  file, this machine or the private network. Only `pnpm browse`, where a person types the start,
+  trusts it (`trusted`, `lib/browser-agent.ts`).
+- **Images in a reply never load** (`components/chat/markdown.tsx`): a browser fetches one by
+  itself, so its address could carry the conversation out.
 - **Watching:** an hourly `watch` alerts the customer's `alerts` team (Fieldstone's is
   `operations`) when over 10% of at least 10 calls failed
   in the last hour, or the day's spend passes `ALERT_DAILY_DOLLARS` ($5).
