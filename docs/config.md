@@ -379,6 +379,9 @@ knowledge search is restricted before it ranks.
 - **Rows from before** go to the deployment that starts first on that database. If 2 customers
   already shared one, their rows can't be told apart: move one customer's rows by hand first.
 - **Each tenant indexes the knowledge base for itself,** with its own `CUSTOMER`.
+- **The database's owner** makes the role `workbot_app` on the first start, so it needs
+  `CREATEROLE`, as Neon's owner has. Without it the start fails: have an administrator run
+  `create role workbot_app nologin; grant workbot_app to <owner>;` first.
 - **What it doesn't stop:** someone with the database credentials, who can name any tenant or
   connect as the owner. Foreign keys also look past the policy.
 - **Deploying the change, and going back:** the new code renames `tenant` to `caller` in `traces`
