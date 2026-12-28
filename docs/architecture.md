@@ -93,6 +93,9 @@ each tool: no text can make a write run. For an agent, whose role allows the wri
 model's judgment. The injection eval tests that judgment with 20 attempts and fails a change on one
 breach (D29). It is evidence about those attempts, not a boundary.
 
+Who may do what, what is kept, which company receives what, and what isn't built are in the
+[security note](security.md), each with its evidence.
+
 **Why these patterns.** The chat answers one person in one thread, so one agent with a small
 toolset is enough. A second agent would add hand-offs without adding knowledge. The
 investigation is one agent too: it once delegated to a knowledge and a web specialist, and on

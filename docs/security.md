@@ -1,0 +1,228 @@
+# Security note
+
+For a customer's security reviewer. It says what WorkBot does today, what it doesn't do, and where
+to check each claim. A claim's evidence is a path from the repository's root. A test is named by its
+file and title, such as `src/lib/auth.test.ts` "ends with its key", so it can be run alone:
+`pnpm test src/lib/auth.test.ts -t "ends with its key"`. `pnpm check` runs them all.
+
+**In short**
+
+- Every caller is the public, a viewer, an agent or an admin, and each page, action, route and tool
+  checks that in code.
+- Postgres keeps customers apart, not the app's queries.
+- The AI's tools check the role of the person it answers. It can still be tricked within that role.
+- Not there yet: single sign-on, multi-factor sign-in, an audit log, erasing one person's data on
+  request, and an outside penetration test. See [what is not built](#what-is-not-built-yet).
+
+Reviewed on 2026-12-28.
+
+## Who can do what
+
+Each role also has everything above it.
+
+| Caller                        | Pages and actions                                                                                                                                                           | Tools the AI may use for them                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **The public**, not signed in | the home page, the chat, and what WorkBot remembers about their own browser                                                                                                 | search and read the documents customers may read, `calculator`, `read_url`                                                     |
+| **Viewer**                    | read requests, policies, the inbox, tickets, contacts, traces, prompts and the other admin pages but users                                                                  | every company document, `web_search`, `find_ticket`, `find_contact`                                                            |
+| **Agent**                     | file and work on requests, attach recordings, upload and review documents, add vendors and locations, use the voice line, sync tickets, connect a GitHub token of their own | `save_note`, `file_ticket`, `comment_on_ticket`, and, when investigating a request, `browse_site` where a browser is installed |
+| **Admin**                     | delete requests, change the prompts, add people and services, issue and revoke their keys, remove a person's GitHub token                                                   | the same as an agent                                                                                                           |
+
+- **Each way in checks the role itself.** Hiding a button is not the check. `src/lib/auth.ts`
+  (`requireUser`, `authorized`); `src/lib/auth.test.ts` "each Server Action sends a caller with no
+  session to sign-in", "each route handler answers 401 to a caller with no key" and "each page
+  outside the public list checks the caller". Those 3 find the files on disk, so a new one without a
+  check fails. They show that a check is there; which role it asks for is in the call itself.
+- **4 routes need no key:** the chat; `health`, which gives the status and the commit; and `inngest`
+  and `webhooks/github`, which check a signature instead. `PUBLIC_ROUTES` in `src/lib/auth.test.ts`.
+  Inngest's check needs `INNGEST_SIGNING_KEY`: without it the app runs in development mode and
+  checks nothing, so every deployment must set it (`src/inngest/client.ts`). The webhook takes
+  nothing without its secret: `src/app/api/webhooks/github/route.test.ts` "refuses a wrong signature
+  with 401, and takes nothing".
+- **Which documents the public may read** is `customerSections` in the customer's file, such as
+  `content/customers/fieldstone-supply.json`. `src/app/api/chat/route.roles.test.ts` "reads the
+  internal documents for an employee only".
+
+## Signing in, and how access ends
+
+- **A person or a service has a key** of 32 random bytes. A service sends it on each request. A
+  person exchanges it for a session of 7 days, in a cookie that scripts can't read. `issueKey` and
+  `startSession` in `src/lib/auth.ts`; `src/lib/auth-actions.test.ts` "sets a session cookie scripts
+  can't read and returns to the page".
+- **Only hashes are stored** (SHA-256), with a key's last 4 characters. `src/lib/auth.test.ts`
+  "stores a key as a hash and its last 4 characters".
+- **Revoking a key ends its sessions** on the next request. `src/lib/auth.test.ts` "ends with its
+  key". A session also ends at sign-out and when it expires.
+- **Attempts on the sign-in page are limited** to 20 in 5 minutes per address. Keys sent to the API
+  aren't counted; 32 random bytes are too many to guess. `src/lib/auth-actions.test.ts` "refuses a
+  wrong key, then any key once there were too many".
+- **A key has no expiry date.** It works until an admin revokes it.
+- **When someone leaves,** revoke their keys and, separately, their GitHub token. The person stays
+  on the list: there is no way to remove one yet.
+
+## How customers are kept apart
+
+- **Each customer runs its own build,** and can share a database with others or have its own.
+- **In a shared database, Postgres separates the rows.** Every table has a row-level security
+  policy, forced on its owner too, and the app queries as a role that owns no table. A query that
+  forgets its filter still sees one customer. `src/lib/schema.ts` and `src/lib/db.ts`;
+  `src/lib/db.test.ts` "keeps each one's rows apart, the same keys included", "refuses a write as
+  another tenant" and "covers a table added later, and forces the policy on every one".
+- **It doesn't hold against someone with the database's credentials,** and it relies on each build
+  naming the right customer (`CUSTOMER`, `src/lib/env.ts`). A customer who needs more gets a
+  database of its own.
+
+## What the AI can do, and what stops it
+
+These are decided in code, below the model, whatever it reads or is told:
+
+- **The caller's role,** inside each tool. The model picks the tool; the tool refuses.
+  `src/lib/tool.ts`; `src/lib/tools.test.ts` "checks the role inside each tool, whoever was offered
+  it, and refuses without one"; `src/app/api/chat/route.roles.test.ts` "gets no comment from a
+  viewer's assistant: the tool itself refuses".
+- **The customer whose rows it sees,** by the policies above.
+- **The addresses `read_url` can open:** public web pages only, checked at each redirect and again
+  on connecting. `src/lib/tools/web.ts`; `src/lib/tools/web.test.ts` "refuses a private address and
+  a redirect to one, before fetching it".
+- **The addresses its browser can open,** in an investigation: public web pages only, whatever start
+  the model picks. `src/lib/browser-agent.ts` (`bounds`); `src/lib/browser-agent.test.ts` "gives a
+  start nobody vouched for no exception: not a file, not this machine, not the network".
+- **Images in a reply never load,** since a browser would fetch one by itself and its address could
+  carry text out. `src/components/chat/markdown.test.tsx` "never loads an image, however it's
+  written, and shows its description".
+- **A retry doesn't write twice:** a ticket or comment repeated under the same key is made once. The
+  model picks the key, so this stops accidents, not attacks. `src/lib/tickets.ts`;
+  `src/lib/github.test.ts` "makes one issue from 2 filings at once under one key".
+- **How much it can be used:** 20 requests an hour per caller by default. A signed-in caller counts
+  as a user, anyone else by a browser cookie, or by address without one. `src/lib/rate-limit.ts`;
+  `src/app/api/chat/route.test.ts` "answers 429 with Retry-After, without calling the model, once
+  the caller is over the limit".
+- **A document it is unsure of waits for a person,** when it comes through the inbox. One sent to
+  `POST /api/documents` or the new-request page is filed at once, with its doubtful fields marked.
+  `src/inngest/document-approval.ts`; `src/lib/extract.ts` (`THRESHOLD`).
+
+**What only the model's judgment stops.** An instruction hidden in a ticket, a contact, a web page
+or a document can still steer it within the caller's role:
+
+- An agent's assistant may file a ticket, comment or save a note with nobody confirming.
+  `src/app/api/chat/route.roles.test.ts` "could get one from an agent's, whose role allows it"
+  records it.
+- Any assistant may open a public address, and an address can carry text out.
+- An investigation's browser may click and type on the public sites it opens.
+- A reply may hold a link that carries text out, if the person clicks it.
+- What an instruction gets into the chat can be remembered for that person's next conversation
+  (`src/lib/memory.ts`).
+
+20 such attempts run as a test (`content/eval/injection.json`, `src/lib/eval-security.ts`). On
+2026-12-28 none of them worked, in 2 runs each (D29 in `brain/architecture/decisions.md`). 5 run on
+pull requests that touch the paths listed in `.github/workflows/eval.yml`, and all 20 every night.
+One that works fails that check. They cover the chat and the reading of documents, not the
+investigation. That is evidence about those 20, not a guarantee.
+
+## What is stored, where, and for how long
+
+Everything is in one Postgres database. The windows are `retentionDays` in `content/defaults.json`,
+which a customer's file can change, and `src/inngest/retention.ts` applies them each night.
+`src/inngest/retention.test.ts` "deletes what outlived its window, keeps the rest, and a second run
+deletes nothing".
+
+| Data                                                                                       | Tables                                           | Kept                                                                                        |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Requests, with their reports, recordings' notes and documents' records                     | `requests`, `reports`, `recordings`, `documents` | until an admin deletes the request                                                          |
+| Uploaded files, and what was read from them                                                | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                 |
+| Copies of tickets, and the people and companies seen in them and documents                 | `tickets`, `contacts`                            | no window; a ticket goes when it is deleted at GitHub                                       |
+| Facts the chat remembers about a person or a browser                                       | `memories`                                       | until that person erases them on `/settings`; those of a lost cookie or a revoked user stay |
+| Notes, notices to people, and which ticket writes were made                                | `notes`, `notifications`, `filings`              | no window                                                                                   |
+| Each AI call: a user's or browser's id or an address, the model, tokens, cost, time, error | `traces`                                         | 90 days                                                                                     |
+| Measurements of the cache and the ticket copy                                              | `cache_reads`, `sync_log`, `syncs`               | 30 days; the last pull's time stays                                                         |
+| Web pages read, per caller                                                                 | `cache`                                          | read again after an hour; no window                                                         |
+| Usage counts, by user, browser or address                                                  | `rate_limits`                                    | about a day: old ones go as new ones come                                                   |
+| People and services, their keys' hashes, sessions and sealed tokens                        | `users`, `keys`, `sessions`, `credentials`       | sessions 7 days; a token until it is revoked; users and revoked keys: no window             |
+| The company's documents, prompts and reference lists                                       | `chunks`, `prompts`, `vendors`, `locations`      | no window                                                                                   |
+
+- **Conversations stay in the person's browser** (`src/lib/conversations.ts`), not in the database.
+- **An AI call's record holds no prompt or reply.** An error can quote what was sent, so emails,
+  phone, card and social security numbers, keys and tokens in it become labels before it is stored.
+  A name or a street address passes. The app's logs are covered only where it calls `logError`;
+  other errors are logged as they come. `src/lib/redact.ts`; `src/lib/tracing.test.ts` "is stored
+  with labels where the personal data was".
+- **A recording's video isn't kept,** only the notes taken from its frames.
+- **Deleting a request** leaves its inbox record, any contact, notices that name it, and its copy in
+  `tickets`, title and details included, which `find_ticket` can still find.
+- **Preview deployments** each use a Neon branch of the database
+  ([`README.md`](../README.md#deploy)). By default
+  [a branch starts with its parent's data](https://neon.com/docs/introduction/branching), so real
+  data in the parent is copied until the branch is deleted.
+- **Backups** are the database host's and follow its settings.
+
+## Keys and secrets
+
+- **WorkBot's own secrets** (the database, the providers' keys) are environment variables, read in
+  one file, `src/lib/env.ts`, and never committed: `.gitignore`. `.env.example` lists every name.
+- **A person's GitHub token** is sealed with AES-256-GCM before it is stored, under a key that isn't
+  in the database: `SECRETS_KEY`, an environment variable. The seal covers the customer, the person
+  and the provider, so a row copied to someone else doesn't open. `src/lib/secrets.ts`;
+  `src/lib/credentials.test.ts` "is unreadable in its row, and opens for its user" and "doesn't open
+  from a row that was changed, or moved to someone else".
+- **That key can be changed with no gap:** the previous one still opens while tokens are resealed.
+  `src/lib/credentials.test.ts` "opens with the previous key, reseals with the new, and can run
+  again"; the steps are in [`config.md`](config.md#peoples-own-tokens).
+- **A person's token is used only for their work.** If it fails, the call fails.
+  `src/lib/github-token.test.ts` "is never the app's in place of an own token that fails, and the
+  ticket can be filed again at once".
+- **Nothing else is encrypted by WorkBot itself.** Encryption on disk and in transit is the hosts':
+  [Vercel](https://vercel.com/legal/dpa), [Neon](https://neon.com/docs/security/security-overview).
+  Whether the app's database connection uses TLS is set in `DATABASE_URL`, not forced in
+  `src/lib/db.ts`.
+
+## Which company receives what
+
+What each does with the data, including training and retention, is in its own terms, linked here and
+opened on 2026-12-28. WorkBot makes no promise on their behalf.
+
+| Company       | Receives                                                                                                                                                 | Optional                               | Their terms                                                                                                                                                      | Code                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Anthropic** | every AI call: messages, remembered facts, what the tools return, uploaded documents and frames of recordings                                            | no                                     | [data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [commercial terms](https://www.anthropic.com/legal/commercial-terms) | `src/lib/routing.ts`, `src/lib/providers.ts` |
+| **Vercel**    | all traffic to the app, and its logs                                                                                                                     | no                                     | [data processing](https://vercel.com/legal/dpa)                                                                                                                  | `next.config.ts`                             |
+| **Neon**      | the whole database                                                                                                                                       | another Postgres with pgvector works   | [security](https://neon.com/docs/security/security-overview)                                                                                                     | `src/lib/db.ts`                              |
+| **Inngest**   | events (ids, a reviewer's corrections) and each step's result: what was read from a document, file names, titles of waiting requests, and error messages | no, for the inbox and the nightly jobs | [security](https://www.inngest.com/security), [privacy](https://www.inngest.com/privacy)                                                                         | `src/inngest/events.ts`                      |
+| **GitHub**    | the tickets and comments WorkBot files                                                                                                                   | yes: `GITHUB_REPO`                     | [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)                                                    | `src/lib/github.ts`                          |
+| **Voyage AI** | the company's documents and the words searched in them                                                                                                   | yes: `VOYAGE_API_KEY`                  | [terms](https://www.voyageai.com/tos), [privacy](https://www.voyageai.com/privacy)                                                                               | `src/lib/embeddings.ts`                      |
+| **Brave**     | the words of a web search                                                                                                                                | yes: `BRAVE_SEARCH_KEY`                | [privacy notice](https://api-dashboard.search.brave.com/documentation/resources/privacy-notice)                                                                  | `src/lib/tools/web.ts`                       |
+| **PostHog**   | usage events: a random browser id, a request's id, team and status, and counts; no text a person wrote                                                   | yes: `POSTHOG_KEY`                     | [data processing](https://posthog.com/dpa), [privacy](https://posthog.com/privacy)                                                                               | `src/lib/analytics.tsx`                      |
+
+- **The voice line uses the browser's own speech recognition** (`src/components/voice-line.tsx`).
+  Some browsers, Chrome among them, send the audio to their maker. WorkBot gets the text only.
+- **A website that `read_url` opens** sees the request, as from any visitor.
+- **The public site** (`site/`) sends no analytics and has no database.
+
+## How a change ships
+
+- **Every pull request runs** the linter, the types, about 1,300 tests and a build:
+  `.github/workflows/check.yml`. One that touches the paths listed in `.github/workflows/eval.yml`,
+  such as the prompt, the chat's tools and the roles, also runs the AI's tests, 5 injection attempts
+  among them.
+- **A person merges each one,** after an automated review by a second AI model
+  (`.claude/skills/pr-loop/SKILL.md`). This is a working rule: GitHub isn't set to refuse a merge
+  without them. The nightly job adds its scores to `main` by itself, and nothing else.
+- **Changes to the database** are statements added to one list, run in order at start and safe to
+  run again: `src/lib/schema.ts`; `src/lib/db.test.ts` "moves a database from before tenants, and is
+  safe to run again".
+- **Secrets in commits** are looked for by GitHub's secret scanning, a setting of the repository, on
+  when checked on 2026-12-28.
+
+## What is not built yet
+
+- **Sign-in:** single sign-on, multi-factor sign-in, passwords, an expiry date on keys, changing a
+  person's role, and removing a person.
+- **A confirmation step** before the AI writes for an agent.
+- **An audit log** of who read, approved, changed or deleted what. The traces say who made an AI
+  call, and `filings` which ticket writes were made, not by whom.
+- **Erasing or exporting one person's data on request.** It is done by hand, and the tables marked
+  "no window" above keep growing.
+- **A limit on signed-out use that a new browser cookie doesn't reset.**
+- **Security headers,** such as a content security policy: `next.config.ts` sets none.
+- **Dependency checks:** no automatic alert or update for a vulnerable package.
+- **An outside penetration test or a certification,** such as SOC 2 or ISO 27001.
+
+The requirements of [OWASP's Application Security Verification Standard](https://asvs.owasp.org/)
+are a useful list to hold this note against. WorkBot hasn't been assessed against it.

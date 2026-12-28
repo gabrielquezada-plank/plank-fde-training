@@ -131,6 +131,11 @@ Records from a source map into one shape in `src/lib/unified.ts`, rules go in
 `content/rules.rules` (or the customer's `.rules`), and a read of a source that isn't copied goes through `cached` and
 states its age; `docs/data-layer.md` holds the measurements, and D21 is the rule.
 
+**Security note:** `docs/security.md` answers a customer's security reviewer. Update it in the same
+change as a role, a tool's access, a table, a provider or a retention window.
+`scripts/security-note.test.ts` fails on a missing file, quoted test or table, not on a claim that
+stopped being true.
+
 **Architecture:** `docs/architecture.md` describes WorkBot as built: what runs, where the
 state is, which model does what, and why. `docs/design/` holds designs for other briefs
 built from the same parts, starting with `docs/design/brief-a.md`.
