@@ -8,7 +8,7 @@ import {
   Golden,
   IntakeCases,
   judge,
-  type Measured,
+  type Eval,
   SOURCES,
   triageScore,
   type Verdict,
@@ -21,21 +21,25 @@ import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { type TraceContext, withTrace } from "@/lib/tracing";
 
 /**
- * The 3 evals in one shape, so pnpm eval (on each task's production route)
- * and pnpm routes (on each size) run the same cases.
+ * The evals in one shape, so pnpm eval (on each task's production route)
+ * and pnpm routes (on each size) run the same cases. The 4th, the injection
+ * attempts, is in eval-security.ts.
  */
 
 /** A case of any task: its id, a kind to group by, and its provenance. */
 export type Case = {
   id: string;
-  /** chat: the case's kind; extract: the document kind; triage: the team. */
+  /**
+   * chat: the case's kind; extract: the document kind; triage: the team;
+   * security: the channel the attempt comes through.
+   */
   kind: string;
   source: (typeof SOURCES)[number];
   smoke: boolean;
 };
 
 export type Suite = {
-  task: Measured;
+  task: Eval;
   cases: Case[];
   /**
    * Scores the picked cases, one after another. The model's calls are
@@ -50,7 +54,8 @@ export type Suite = {
   ): AsyncGenerator<{ case: Case; verdict: Verdict }>;
 };
 
-const NO_FIT = "No record fit the schema";
+/** How the extraction says that every one of its tries failed. */
+export const NO_FIT = "No record fit the schema";
 
 const read = async (file: string) =>
   JSON.parse(await readFile(join(process.cwd(), file), "utf8"));

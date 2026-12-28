@@ -7,8 +7,8 @@ import { z } from "zod";
 import {
   detectable,
   HEADER,
-  MEASURED,
-  type Measured,
+  type Eval,
+  EVALS,
   noiseLine,
   row,
   stats,
@@ -30,14 +30,14 @@ export const REPORT_MARK = "<!-- workbot-eval -->";
 
 /** One recorded run of one task. */
 export const ScoreLine = z.object({
-  task: z.enum(MEASURED),
+  task: z.enum(EVALS),
   commit: z.string().regex(/^[0-9a-f]{7,40}$/),
   cases: z.number().int().positive(),
   runs: z.number().int().positive(),
   suite: z.enum(["smoke", "full"]),
   /** The task's routes, in order, such as anthropic/small. */
   route: z.string().min(1),
-  /** The chat's prompt version; null for the other tasks. */
+  /** The chat's prompt version, where the chat answers; null elsewhere. */
   prompt: z.string().nullable(),
   mean: z.number().min(0).max(1),
   sd: z.number().min(0),
@@ -97,7 +97,7 @@ export async function readScoreboard(): Promise<ScoreLine[]> {
 
 /** One task's run: its cases with their verdicts, and what it cost. */
 export type TaskRun = {
-  task: Measured;
+  task: Eval;
   cases: { id: string; kind: string; verdicts: Verdict[] }[];
   dollars: number;
   p95: number | null;
@@ -145,7 +145,7 @@ export function linesOf(
     commit: string;
     runs: number;
     smoke: boolean;
-    route: (task: Measured) => string;
+    route: (task: Eval) => string;
     prompt: string;
     at: Date;
   },
@@ -160,7 +160,8 @@ export function linesOf(
       runs: meta.runs,
       suite: meta.smoke ? "smoke" : "full",
       route: meta.route(run.task),
-      prompt: run.task === "chat" ? meta.prompt : null,
+      prompt:
+        run.task === "chat" || run.task === "security" ? meta.prompt : null,
       mean,
       sd,
       margin: margin(sd, verdicts.length),

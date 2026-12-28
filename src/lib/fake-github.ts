@@ -5,7 +5,7 @@ import { z } from "zod";
 import { connectMcp, type McpConnection } from "@/lib/mcp";
 
 /**
- * GitHub's MCP server in memory, for tests: list_issues pages by perPage
+ * GitHub's MCP server in memory, for tests and the injection eval's sink: list_issues pages by perPage
  * behind a cursor, issue_write creates and updates, add_issue_comment and
  * issue_read's get_comments keep comments. A write can be made to fail
  * before it's made, or after (its response lost), and to wait first.

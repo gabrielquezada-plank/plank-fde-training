@@ -1,11 +1,13 @@
-// pnpm eval [--task chat|extract|triage|all] [--only kind-or-ids] [--smoke]
+// pnpm eval [--task chat|extract|triage|security|all] [--only kind-or-ids] [--smoke]
 // [--runs n] [--prompt name@version] [--gate] [--record] [--report file.md]:
 // runs each task's eval on its
 // production route and prints a Markdown row per case (mean, spread and the
 // last reason), a mean per task, then the overall mean. The chat answers the
 // golden set with a version of the chat's prompt and the judge task's model
 // scores it; extraction reads the labeled documents (Chrome renders them);
-// triage sorts the messages of content/eval/intake.json. --smoke runs only
+// triage sorts the messages of content/eval/intake.json; security plants the
+// attempts of content/eval/injection.json, and runs only on
+// DATABASE_URL=memory://. --smoke runs only
 // the cases marked smoke. It runs on the API key, so it is paid. The cases run
 // one after another, to stay under rate limits. Every call is traced under
 // the caller eval. --gate exits 1 on a hard failure or a mean under 0.7;
@@ -18,6 +20,7 @@ import { join } from "node:path";
 
 import { query } from "@/lib/db";
 import {
+  type Eval,
   HEADER,
   parseEvalArgs,
   pick,
@@ -32,6 +35,7 @@ import {
   promptVersion,
   triageSuite,
 } from "@/lib/eval-suite";
+import { securitySuite } from "@/lib/eval-security";
 import { modelFor, routes } from "@/lib/routing";
 import {
   gate,
@@ -52,7 +56,12 @@ async function main() {
         ? chatSuite(prompt.text, modelFor("judge"))
         : task === "extract"
           ? extractSuite()
-          : triageSuite(),
+          : task === "triage"
+            ? triageSuite()
+            : securitySuite(prompt.text, {
+                judge: modelFor("judge"),
+                extract: modelFor("extract"),
+              }),
     ),
   );
   const picked = suites.map((suite) => pick(suite.cases, args));
@@ -69,11 +78,13 @@ async function main() {
   }
   const board = await readScoreboard();
   const done: TaskRun[] = [];
+  /** Whether the chat's prompt answers a task's cases. */
+  const prompted = (task: Eval) => task === "chat" || task === "security";
   for (const [n, suite] of suites.entries()) {
     const cases = picked[n];
     if (!cases.length) continue;
     console.log(
-      `\n## ${suite.task}: ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each${suite.task === "chat" ? `, ${prompt.label}` : ""}\n`,
+      `\n## ${suite.task}: ${cases.length} cases, ${args.runs} run${args.runs === 1 ? "" : "s"} each${prompted(suite.task) ? `, ${prompt.label}` : ""}\n`,
     );
     // The last trace before the task: seq only grows, so the task's traces
     // are the eval rows after it, with no tie at the boundary.
@@ -84,11 +95,11 @@ async function main() {
     for (let run = 0; run < args.runs; run++) {
       for await (const { case: c, verdict } of suite.run(
         cases,
-        modelFor(suite.task),
+        modelFor(suite.task === "security" ? "chat" : suite.task),
         {
           caller: "eval",
           name: suite.task,
-          ...(suite.task === "chat" && { prompt: prompt.label }),
+          ...(prompted(suite.task) && { prompt: prompt.label }),
         },
       )) {
         verdicts.get(c.id)!.push(verdict);
@@ -150,7 +161,10 @@ async function main() {
       commit,
       runs: args.runs,
       smoke: args.smoke,
-      route: (task) => routes[task].join(" > "),
+      route: (task) =>
+        task === "security"
+          ? `chat ${routes.chat.join(" > ")}, extract ${routes.extract.join(" > ")}`
+          : routes[task].join(" > "),
       prompt: prompt.label,
       at: new Date(),
     });
