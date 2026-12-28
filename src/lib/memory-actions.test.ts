@@ -6,6 +6,8 @@ import { listMemories, remember } from "@/lib/memory";
 const visitor = vi.hoisted(() => ({ id: "ana" as string | undefined }));
 
 vi.mock("@/lib/visitor", () => ({ visitorId: async () => visitor.id }));
+const user = vi.hoisted(() => ({ current: undefined as unknown }));
+vi.mock("@/lib/auth", () => ({ currentUser: async () => user.current }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const { forgetAllMemories, forgetMemory } =
@@ -15,6 +17,7 @@ const { refresh } = await import("next/cache");
 beforeEach(async () => {
   await query("delete from memories");
   visitor.id = "ana";
+  user.current = undefined;
   vi.mocked(refresh).mockClear();
   await remember("ana", [
     { kind: "preference", text: "The person prefers short answers." },
@@ -66,6 +69,16 @@ describe("forgetMemory", () => {
 });
 
 describe("forgetAllMemories", () => {
+  it("forgets a signed-in user's memories, not the browser's", async () => {
+    await remember("user:u1", [{ kind: "case", text: "The person files." }]);
+    user.current = { id: "u1" };
+
+    await forgetAllMemories();
+
+    expect(await listMemories("user:u1")).toEqual([]);
+    expect(await listMemories("ana")).toHaveLength(2);
+  });
+
   it("forgets everything for the visitor and nobody else", async () => {
     await forgetAllMemories();
 

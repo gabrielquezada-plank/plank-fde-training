@@ -18,7 +18,8 @@ import {
 } from "@/app/api/chat/types";
 import { MAX_ROUNDS } from "@/lib/providers";
 import { modelFor } from "@/lib/routing";
-import { chatTools } from "@/lib/chat";
+import { userOf } from "@/lib/auth";
+import { chatToolsFor, withOffered } from "@/lib/chat";
 import {
   extractMemories,
   listMemories,
@@ -34,7 +35,7 @@ import {
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
 import { promptOf } from "@/lib/prompts";
-import { CHAT_BURST, callerKey, rateLimited } from "@/lib/rate-limit";
+import { CHAT_BURST, callerKey, rateLimited, userKey } from "@/lib/rate-limit";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
@@ -79,9 +80,12 @@ export async function POST(request: Request) {
     );
   }
 
+  // Without a user, or with a key that proves nobody, it's the public chat.
+  const user = await userOf(request.headers);
+  const tools = chatToolsFor(user?.role);
   const messages = await safeValidateUIMessages({
-    messages: envelope.data.messages,
-    tools: chatTools,
+    messages: withOffered(envelope.data.messages, tools),
+    tools,
   });
   if (!messages.success) {
     return badRequest([
@@ -116,16 +120,16 @@ export async function POST(request: Request) {
     (await rateLimited(request)) ?? (await rateLimited(request, CHAT_BURST));
   if (limited) return limited;
 
-  // Without a visitor id, nothing is read and nothing is kept.
-  const visitor = await visitorId();
-  // The calls are charged to the visitor, or to the caller's key without one.
-  const caller = visitor ?? (await callerKey(request));
+  // Memory follows the user, or else the browser. A caller with neither, such
+  // as a script, has nothing read or kept, and is charged by its address.
+  const owner = user ? userKey(user) : await visitorId();
+  const caller = owner ?? (await callerKey(request));
   // The most recent memories only, so the prompt stays small.
   // Memory must never break the chat: when it can't be read, answer without it.
   let known: Awaited<ReturnType<typeof listMemories>> = [];
-  if (visitor) {
+  if (owner) {
     try {
-      known = recentMemories(await listMemories(visitor));
+      known = recentMemories(await listMemories(owner));
     } catch (error) {
       console.error("Could not read the memories", error);
     }
@@ -168,12 +172,19 @@ export async function POST(request: Request) {
 
   const modelMessages = await convertToModelMessages(context.messages);
   // Every round of the tool loop starts inside the trace and keeps it.
-  const result = withTrace({ caller, name: "chat", prompt: prompt.label }, () =>
+  // The role goes with it, and every tool checks it there.
+  const trace = {
+    caller,
+    name: "chat",
+    prompt: prompt.label,
+    role: user?.role,
+  };
+  const result = withTrace(trace, () =>
     streamText({
       model: modelFor("chat"),
       system,
       messages: modelMessages,
-      tools: chatTools,
+      tools,
       // The same 8 rounds as the terminal's tool loop.
       stopWhen: isStepCount(MAX_ROUNDS),
     }),
@@ -182,7 +193,7 @@ export async function POST(request: Request) {
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
-      tools: chatTools,
+      tools,
       // By default the browser would read "An error occurred."; it gets one
       // sentence, and the provider's message stays in the trace.
       onError: () => MODEL_UNREACHABLE,
@@ -191,7 +202,7 @@ export async function POST(request: Request) {
           messages.data.findLast((message) => message.role === "user"),
         );
         const assistant = textOf(responseMessage);
-        if (!visitor || isAborted || !user || !assistant) return;
+        if (!owner || isAborted || !user || !assistant) return;
         // After the reply has gone out, so it adds nothing to its latency.
         // The next conversation sees the new facts; this one does not.
         after(async () => {
@@ -199,7 +210,7 @@ export async function POST(request: Request) {
             const facts = await withTrace({ caller, name: "memory" }, () =>
               extractMemories(modelFor("extract"), { user, assistant }, known),
             );
-            await remember(visitor, facts);
+            await remember(owner, facts);
           } catch (error) {
             // Memory must never break the chat.
             console.error("Could not extract memories", error);

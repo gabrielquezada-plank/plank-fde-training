@@ -12,6 +12,7 @@ import {
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
+import { currentTrace, withTrace } from "@/lib/caller";
 import { claudeCliEnv } from "@/lib/env";
 import { chunksOf, readKnowledge, type Section } from "@/lib/knowledge";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
@@ -28,9 +29,14 @@ export const KNOWLEDGE_SERVER = "knowledge";
 
 /** Wraps a WorkBot tool for the SDK. A tool that throws answers as an error. */
 export function toSdkTool(t: Tool) {
+  const context = currentTrace();
   return sdkTool(t.name, t.description, t.input.shape, async (input) => {
     try {
-      return { content: [{ type: "text", text: await t.run(input) }] };
+      return {
+        content: [
+          { type: "text", text: await withTrace(context, () => t.run(input)) },
+        ],
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { content: [{ type: "text", text: message }], isError: true };

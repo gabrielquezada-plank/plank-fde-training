@@ -49,6 +49,7 @@ function scriptedModel(script: Step[]) {
 
 const lookup = tool({
   name: "lookup",
+  access: "public",
   description: "Looks up a word.",
   input: z.object({ word: z.string() }),
   run: ({ word }) => `${word} means a small thing.`,
@@ -56,6 +57,7 @@ const lookup = tool({
 
 const broken = tool({
   name: "broken",
+  access: "public",
   description: "Always fails.",
   input: z.object({}),
   run: () => {
@@ -65,6 +67,7 @@ const broken = tool({
 
 const report = tool({
   name: "write_report",
+  access: "public",
   description: "Ends the task with a report.",
   input: z.object({ report: z.string() }),
   run: ({ report }) => `Report saved: ${report}`,
@@ -319,6 +322,7 @@ describe("runAgent's limits", () => {
     let calls = 0;
     const slowThenStuck = tool({
       name: "lookup",
+      access: "public",
       description: "Looks up a word, slowly the second time.",
       input: z.object({ word: z.string() }),
       run: async () =>

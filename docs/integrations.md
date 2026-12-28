@@ -163,9 +163,9 @@ Ticketing, end to end, on the route chosen above:
   replacement**: a webhook or a pull replaces a ticket's row, so it follows the system's own
   events, and a ticket WorkBot files reaches the copy the same way rather than by a
   write-through.
-- **4 tools** (`githubTools` in `src/lib/github.ts`), in the terminal chat (`pnpm chat`)
-  whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. The web chat answers customers and
-  doesn't get them.
+- **4 tools** (`githubTools` in `src/lib/github.ts`), in the chat
+  whenever `GITHUB_TOKEN` and `GITHUB_REPO` are set. A viewer gets the 2 that read, and an agent
+  or admin all 4; the public chat gets none. Each checks the role when it runs (D26).
 
 | Tool                | Inputs                             | Side effect                                                                                | What it refuses                                                                                                                                  |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |

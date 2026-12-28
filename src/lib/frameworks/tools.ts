@@ -46,6 +46,7 @@ export function researchTools(
 ): Tool[] {
   const webSearch = tool({
     name: "web_search",
+    access: "viewer",
     description: braveKey
       ? "Searches the web and returns up to 5 results, each as its title, address and a snippet. Read a result with read_url before relying on it."
       : `Searches the company's knowledge base and returns up to ${SEARCH_LIMIT} documents, each as its title, the best matching section and its ${KNOWLEDGE} address. Read a result with read_url before relying on it.`,
@@ -64,6 +65,7 @@ export function researchTools(
 
   const readUrl = tool({
     name: "read_url",
+    access: "viewer",
     description: `Reads a search result by its address, a web page (http or https) or a knowledge base document (${KNOWLEDGE}section/slug), and returns its text under its title. Cite that title as the source.`,
     input: z.object({
       url: z
@@ -87,6 +89,7 @@ export function researchTools(
 
   const saveFinding = tool({
     name: "save_finding",
+    access: "agent",
     description:
       "Saves one fact you read, with the title of its source. Save each fact the report will use, as soon as you read it.",
     input: Finding,
@@ -98,6 +101,7 @@ export function researchTools(
 
   const writeReport = tool({
     name: "write_report",
+    access: "agent",
     description:
       "Writes the final report, in Markdown, from the saved findings, citing each source by its title. Call it once, last.",
     input: z.object({

@@ -3,6 +3,7 @@
 // and prints each pair graded with its tokens, then the totals. It spends
 // money: run it once, with a go.
 
+import { asOperator } from "@/lib/caller";
 import {
   compareRetrieval,
   formatPair,
@@ -50,7 +51,8 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((error: unknown) => {
+// The tools check the caller's role, and a command works as the operator.
+asOperator(main).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

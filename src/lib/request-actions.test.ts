@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
+import { currentTrace } from "@/lib/caller";
 import { investigate } from "@/lib/investigate";
 import { ingest } from "@/lib/documents";
 import {
@@ -231,8 +232,19 @@ describe("investigateRequest", () => {
       priority: "normal",
     });
 
+    const seen = vi.fn();
+    vi.mocked(investigate).mockImplementationOnce(async (...args) => {
+      seen(currentTrace());
+      return (await vi.mocked(investigate).getMockImplementation()!(...args))!;
+    });
     await investigateRequest(request.id);
 
+    // Its tools check the role of whoever pressed the button.
+    expect(seen).toHaveBeenCalledWith({
+      caller: `user:${TESTER.id}`,
+      role: "admin",
+      name: "investigate",
+    });
     expect(vi.mocked(investigate).mock.calls[0][0]).toBe(
       "A $250 refund\n\nCan a support agent approve it alone?",
     );

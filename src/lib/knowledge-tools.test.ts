@@ -6,9 +6,10 @@ import {
   GREP_PATTERN_LENGTH,
   knowledgeTools,
 } from "@/lib/knowledge-tools";
-import { customerTools, employeeTools, runTool } from "@/lib/tools";
+import { actingAs } from "@/lib/fixtures/acting-as";
+import { runTool, toolsFor } from "@/lib/tools";
 
-const employee = knowledgeTools(undefined, undefined);
+const employee = actingAs("viewer", knowledgeTools(undefined, undefined));
 const customer = knowledgeTools(customerSections, undefined);
 
 const call = (tools = employee, name: string, input: unknown) =>
@@ -207,17 +208,13 @@ describe("grep", () => {
 
 describe("the tool sets", () => {
   it("scope the same ls: customers see faq and policies, employees all 5 sections", async () => {
-    const root = async (tools: ReturnType<typeof customerTools>) =>
+    const root = async (tools: ReturnType<typeof toolsFor>) =>
       (await runTool(tools, "ls", {})).result
         .split("\n")
         .map((line) => line.split("/")[0]);
-    expect(await root(customerTools())).toEqual(["faq", "policies"]);
-    expect(await root(employeeTools(undefined))).toEqual([
-      "policies",
-      "manuals",
-      "it",
-      "faq",
-      "people",
-    ]);
+    expect(await root(toolsFor(undefined))).toEqual(["faq", "policies"]);
+    expect(
+      await root(actingAs("viewer", toolsFor("viewer", undefined))),
+    ).toEqual(["policies", "manuals", "it", "faq", "people"]);
   });
 });

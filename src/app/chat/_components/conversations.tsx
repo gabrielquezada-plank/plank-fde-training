@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 
 import { ConversationsView } from "@/app/chat/_components/conversations-view";
+import { currentUser } from "@/lib/auth";
 import { customer } from "@/lib/customer";
 
 /**
@@ -10,10 +11,12 @@ import { customer } from "@/lib/customer";
  */
 export async function Conversations() {
   await io();
+  const user = await currentUser();
   return (
     <ConversationsView
       assistant={customer.assistant}
       newId={crypto.randomUUID()}
+      owner={user?.id}
     />
   );
 }

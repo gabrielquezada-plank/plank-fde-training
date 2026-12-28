@@ -110,7 +110,10 @@ add a rule or add an entity.
 only place that decides. Start every page's data and every Server Action with
 `await requireUser(role)`, before any validation and outside any `try`, and every route with
 `authorized(request, role)`. `src/lib/auth.test.ts` fails on one without a check. Offer a control
-only to a role that can use it, with `Allowed` or `permits`. `docs/config.md` has the roles.
+only to a role that can use it, with `Allowed` or `permits`. Every `tool()` names its `access`, the
+lowest role that may call it, and checks it when it runs against the role in `withTrace`
+(`src/lib/caller.ts`); a command that runs tools starts with `asOperator`, and a test uses
+`actingAs`. Never lower a tool's access to make a test pass. `docs/config.md` has the roles.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes

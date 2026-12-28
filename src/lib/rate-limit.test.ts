@@ -83,11 +83,11 @@ describe("callerKey", () => {
     expect(
       await callerKey(
         request({
-          cookie: "theme=dark; visitor=abc-123",
+          cookie: "theme=dark; visitor=5f0c2a1e-0000-4000-8000-000000000001",
           "x-forwarded-for": "1.2.3.4",
         }),
       ),
-    ).toBe("visitor:abc-123");
+    ).toBe("visitor:5f0c2a1e-0000-4000-8000-000000000001");
   });
 
   it("falls back to the first forwarded IP without a cookie", async () => {

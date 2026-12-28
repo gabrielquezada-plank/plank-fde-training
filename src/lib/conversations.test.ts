@@ -168,3 +168,19 @@ describe("blocked storage", () => {
     expect(() => saveConversation("a", [user("1", "Hello")])).not.toThrow();
   });
 });
+
+describe("a signed-in user's conversations", () => {
+  it("are a list of their own, apart from other users' and the signed-out one", () => {
+    saveConversation("c1", [user("m1", "What is ticket #4?")], "ana");
+    saveConversation("c2", [user("m2", "Opening hours?")]);
+
+    expect(getConversations("ana").map((c) => c.id)).toEqual(["c1"]);
+    expect(getConversations("bo")).toEqual([]);
+    expect(getConversations().map((c) => c.id)).toEqual(["c2"]);
+
+    clearConversations();
+    expect(getConversations("ana")).toHaveLength(1);
+    deleteConversation("c1", "ana");
+    expect(getConversations("ana")).toEqual([]);
+  });
+});

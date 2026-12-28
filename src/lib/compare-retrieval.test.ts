@@ -1,8 +1,9 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
+import { asOperator } from "@/lib/caller";
 import {
-  compareRetrieval,
+  compareRetrieval as compareAs,
   formatPair,
   formatSummary,
   grade,
@@ -11,6 +12,10 @@ import {
   type ComparisonQuestion,
 } from "@/lib/compare-retrieval";
 import { chunksOf, readKnowledge } from "@/lib/knowledge";
+
+/** As the command runs it: the tools refuse a caller without a role. */
+const compareRetrieval: typeof compareAs = (...args) =>
+  asOperator(() => compareAs(...args));
 
 type Step = { text?: string; calls?: { name: string; input: unknown }[] };
 

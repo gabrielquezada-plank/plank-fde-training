@@ -5,7 +5,7 @@ const env = vi.hoisted(() => ({
   POSTHOG_HOST: "https://us.i.posthog.com",
 }));
 const visitor = vi.hoisted(() => ({
-  value: "visitor-1" as string | undefined,
+  value: "5f0c2a1e-0000-4000-8000-000000000001" as string | undefined,
 }));
 const method = vi.hoisted(() => ({ value: "GET" as string | undefined }));
 
@@ -35,7 +35,7 @@ const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
 
 beforeEach(() => {
   env.POSTHOG_KEY = "phc_test";
-  visitor.value = "visitor-1";
+  visitor.value = "5f0c2a1e-0000-4000-8000-000000000001";
   method.value = "GET";
   pending.length = 0;
   fetchMock.mockClear();
@@ -62,7 +62,7 @@ describe("track", () => {
         body: {
           api_key: "phc_test",
           event: "request_submitted",
-          distinct_id: "visitor-1",
+          distinct_id: "5f0c2a1e-0000-4000-8000-000000000001",
           properties: { requestId: "r1", team: "support" },
           timestamp: expect.any(String),
         },

@@ -11,7 +11,7 @@ import {
   type Once,
   type Written,
 } from "@/lib/tickets";
-import { tool, type Tool } from "@/lib/tool";
+import { fromOutside, tool, type Tool } from "@/lib/tool";
 import { GitHubIssue, ticketRef } from "@/lib/unified";
 
 /**
@@ -115,6 +115,7 @@ export function githubTools(
 
   const findTicket = tool({
     name: "find_ticket",
+    access: "viewer",
     description:
       'Searches the customer\'s tickets (a copy refreshed every 15 minutes) for ones whose title or body holds every word, or for one by its number ("#3"). Call it before filing, to see whether the problem already has a ticket. Returns each match\'s number (or "request" for a WorkBot request), state, title, team when known (with the rule that set it), and link, or says nothing matched.',
     input: z.object({
@@ -128,16 +129,20 @@ export function githubTools(
     run: async ({ words }) => {
       const found = await findTickets(words);
       if (found.length === 0) return `No ticket matches "${words}".`;
-      return found
-        .map(
-          (t) => `${ticketRef(t)} [${t.state}] ${t.title}${team(t)}: ${t.link}`,
-        )
-        .join("\n");
+      return fromOutside(
+        found
+          .map(
+            (t) =>
+              `${ticketRef(t)} [${t.state}] ${t.title}${team(t)}: ${t.link}`,
+          )
+          .join("\n"),
+      );
     },
   });
 
   const fileTicket = tool({
     name: "file_ticket",
+    access: "agent",
     description:
       "Files a new ticket in the customer's ticketing system, which everyone with access to it can read. Call find_ticket first, and file only for a problem someone must act on, never for a question you can answer. Put nothing personal in the title or body: no names, emails or phone numbers. The body ends with a line naming WorkBot and the key. With dry_run, says what it would file and files nothing. Returns the ticket's number and link.",
     input: z.object({
@@ -199,6 +204,7 @@ export function githubTools(
 
   const commentOnTicket = tool({
     name: "comment_on_ticket",
+    access: "agent",
     description:
       "Adds a comment to an existing ticket, which everyone with access to it can read. Use it to add news to a ticket found with find_ticket, rather than filing a second one. Put nothing personal in it. The comment ends with a line naming WorkBot and the key. With dry_run, says what it would add and adds nothing. Returns the comment's link.",
     input: z.object({
@@ -254,6 +260,7 @@ export function githubTools(
 
   const findContact = tool({
     name: "find_contact",
+    access: "viewer",
     description:
       "Searches the people and businesses outside the company that WorkBot has seen: vendors, customers and the senders of documents, and the logins on tickets. They are not employees, so the rule against sharing an employee's details doesn't apply to them. Call it whenever someone asks who a phone number, email, name or company belongs to, such as \"who is at (510) 555-0142?\"; a phone may be typed any way. Returns each match's name, company, email and phone, and where it was seen. Use the details to reply to someone, never to put them in a ticket or a comment.",
     input: z.object({
@@ -267,19 +274,21 @@ export function githubTools(
     run: async ({ words }) => {
       const found = await findContacts(words);
       if (found.length === 0) return `No contact matches "${words}".`;
-      return found
-        .map((c) =>
-          [
-            c.name ?? "(no name)",
-            c.company,
-            c.email,
-            c.phone,
-            `seen in ${c.source === "github" ? "tickets" : "documents"}`,
-          ]
-            .filter(Boolean)
-            .join(" | "),
-        )
-        .join("\n");
+      return fromOutside(
+        found
+          .map((c) =>
+            [
+              c.name ?? "(no name)",
+              c.company,
+              c.email,
+              c.phone,
+              `seen in ${c.source === "github" ? "tickets" : "documents"}`,
+            ]
+              .filter(Boolean)
+              .join(" | "),
+          )
+          .join("\n"),
+      );
     },
   });
 

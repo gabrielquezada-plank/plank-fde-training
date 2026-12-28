@@ -20,7 +20,10 @@ import {
   recorder,
   unsourcedFacts,
   type TraceEntry,
+  toSdkTool,
 } from "@/lib/explainer";
+import { withTrace } from "@/lib/caller";
+import { knowledgeTools } from "@/lib/knowledge-tools";
 
 const base = { session_id: "s1", transcript_path: "/t", cwd: "/" };
 const signal = { signal: new AbortController().signal };
@@ -283,6 +286,18 @@ describe("the pipeline's setup", () => {
     expect(ORCHESTRATOR_PROMPT).toMatch(/at most 2 times/);
     expect(ORCHESTRATOR_PROMPT).toMatch(/^- APPROVED/m);
     expect(ORCHESTRATOR_PROMPT).toMatch(/^- NOT APPROVED/m);
+  });
+
+  it("keeps the caller's role for a tool the SDK calls outside the request", async () => {
+    const whole = () => toSdkTool(knowledgeTools()[1]);
+    const asViewer = withTrace({ role: "viewer" }, whole);
+    // Called here, with no context, as from the SDK's own callback.
+    expect(await asViewer.handler({ path: "" }, {})).not.toHaveProperty(
+      "isError",
+    );
+    expect(await whole().handler({ path: "" }, {})).toMatchObject({
+      isError: true,
+    });
   });
 
   it("serves the knowledge tools over an in-process server named knowledge", () => {

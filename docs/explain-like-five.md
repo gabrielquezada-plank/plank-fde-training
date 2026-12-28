@@ -400,3 +400,12 @@ person types their key once and stays signed in for 7 days. A key is shown only 
 WorkBot keeps just a scrambled copy that can't be turned back into the key. Buttons you can't use
 aren't shown, and even if someone sends the click anyway, WorkBot checks the badge again before
 doing anything. The front page and the chat stay open to everyone.
+
+**Check roles inside every tool (a toolbox where each tool has its own lock).** The chat now
+knows who is asking. A customer who isn't signed in gets the same few tools as before. A viewer
+can also ask about tickets and internal documents, and an agent can also have the chat file a
+ticket or save a note. The lock is on the tool itself: if a sneaky ticket tells a viewer's chat
+to post a comment, and the chat tries, the tool says no. It can't protect an agent in the same
+way, because an agent is allowed to post comments, so there WorkBot still relies on the AI's good
+sense. What the chat remembers, and the list of past chats, now belong to the person who signed in
+rather than to the computer.
