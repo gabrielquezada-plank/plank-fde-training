@@ -128,6 +128,7 @@ describe("databaseServer", () => {
       "documents",
       "filings",
       "inbox",
+      "keys",
       "locations",
       "memories",
       "notes",
@@ -137,10 +138,12 @@ describe("databaseServer", () => {
       "recordings",
       "reports",
       "requests",
+      "sessions",
       "sync_log",
       "syncs",
       "tickets",
       "traces",
+      "users",
       "vendors",
     ]);
   });

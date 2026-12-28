@@ -9,6 +9,7 @@ import { RequestDetail } from "@/app/requests/[id]/_components/request-detail";
 import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { TESTER } from "@/lib/fixtures/signed-in";
 import { listRecordings } from "@/lib/recordings";
 import { askAboutRecording, attachRecording } from "@/lib/request-actions";
 import { createRequest } from "@/lib/requests";
@@ -19,6 +20,10 @@ import {
   extractFrames,
   summarize,
 } from "@/lib/video";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 // ffmpeg and the model are mocked: the action's own work is tested here. The
 // pure helpers, such as clock(), stay real for the page's render.
@@ -32,8 +37,10 @@ vi.mock("@/lib/video", async (original) => ({
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 // No visitor cookie and no request headers outside a real request.
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => "tester" }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/visitor", async (original) => ({
+  ...(await original<typeof import("@/lib/visitor")>()),
+  visitorId: async () => "tester",
+}));
 // refresh() only works inside a real Server Action; record the call instead.
 vi.mock("next/cache", async (original) => ({
   ...(await original<typeof import("next/cache")>()),
@@ -71,7 +78,7 @@ async function fillLimit() {
   await query(
     "insert into rate_limits (key, window_start, count) values ($1, $2, $3)",
     [
-      "visitor:tester",
+      `user:${TESTER.id}`,
       new Date(Math.floor(Date.now() / hour) * hour).toISOString(),
       RATE_LIMIT_PER_HOUR,
     ],

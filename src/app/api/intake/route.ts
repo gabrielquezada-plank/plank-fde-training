@@ -10,12 +10,15 @@ import { rateLimited } from "@/lib/rate-limit";
 import type { WorkRequest } from "@/lib/request-model";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
+import { authorized } from "@/lib/auth";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
 
 /** Triages a message with the small model and files it as a request. */
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let input: unknown;
   try {
     input = await request.json();

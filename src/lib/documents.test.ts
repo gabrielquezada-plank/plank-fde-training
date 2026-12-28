@@ -14,8 +14,13 @@ import {
   toRequest,
 } from "@/lib/documents";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { TESTER } from "@/lib/fixtures/signed-in";
 import { submitDocument } from "@/lib/request-actions";
 import { createRequest, deleteRequest, getRequest } from "@/lib/requests";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("@/lib/routing", async (original) => ({
@@ -24,7 +29,10 @@ vi.mock("@/lib/routing", async (original) => ({
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 // No visitor cookie and no request headers outside a real request.
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => "tester" }));
+vi.mock("@/lib/visitor", async (original) => ({
+  ...(await original<typeof import("@/lib/visitor")>()),
+  visitorId: async () => "tester",
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 /** A model that answers each call with the next of the given JSON values. */
@@ -362,7 +370,7 @@ describe("submitDocument", () => {
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
     await query(
       "insert into rate_limits (key, window_start, count) values ($1, $2, $3)",
-      ["visitor:tester", hour.toISOString(), RATE_LIMIT_PER_HOUR],
+      [`user:${TESTER.id}`, hour.toISOString(), RATE_LIMIT_PER_HOUR],
     );
     expect((await submitDocument({}, form("application/pdf"))).error).toMatch(
       /too many/i,

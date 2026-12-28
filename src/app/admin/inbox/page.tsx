@@ -7,6 +7,7 @@ import { Outbox } from "@/app/admin/inbox/_components/outbox";
 import { RunRemindersButton } from "@/app/admin/inbox/_components/run-reminders-button";
 import { FileUpload } from "@/components/file-upload";
 import { uploadDocuments } from "@/lib/inbox-actions";
+import { Allowed } from "@/components/signed-in";
 
 export const metadata: Metadata = {
   title: "Inbox · Admin",
@@ -22,16 +23,18 @@ export default function AdminInboxPage() {
         Documents on their way to becoming requests. Each one is a run of the
         approval workflow; a doubtful field pauses it here for you.
       </p>
-      <FileUpload
-        action={uploadDocuments}
-        name="documents"
-        accept=".pdf,image/png,image/jpeg,image/webp"
-        multiple
-        icon={<FileUpIcon aria-hidden />}
-        label="Upload documents"
-        busyLabel="Uploading…"
-        className="mt-6 items-start"
-      />
+      <Allowed role="agent">
+        <FileUpload
+          action={uploadDocuments}
+          name="documents"
+          accept=".pdf,image/png,image/jpeg,image/webp"
+          multiple
+          icon={<FileUpIcon aria-hidden />}
+          label="Upload documents"
+          busyLabel="Uploading…"
+          className="mt-6 items-start"
+        />
+      </Allowed>
       <div className="mt-6">
         {/* The rows render on each request; the fallback is in the static shell. */}
         <Suspense
@@ -53,7 +56,9 @@ export default function AdminInboxPage() {
               What the workflows and the morning reminders would send.
             </p>
           </div>
-          <RunRemindersButton />
+          <Allowed role="agent">
+            <RunRemindersButton />
+          </Allowed>
         </div>
         <div className="mt-4">
           <Suspense

@@ -90,7 +90,7 @@ export function ConfirmButton({
         </AlertDialogHeader>
         {failed && (
           <p role="alert" className="text-sm text-destructive">
-            That didn&apos;t work. Nothing was deleted; try again.
+            That didn&apos;t work. Nothing was changed; try again.
           </p>
         )}
         <AlertDialogFooter>
@@ -101,7 +101,7 @@ export function ConfirmButton({
             disabled={pending}
             className="bg-destructive text-white hover:bg-destructive/90"
           >
-            {pending ? "Deleting…" : confirmLabel}
+            {pending ? "Working…" : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

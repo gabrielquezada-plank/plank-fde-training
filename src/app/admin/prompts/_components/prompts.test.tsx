@@ -1,10 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prompts } from "@/app/admin/prompts/_components/prompts";
 import { query } from "@/lib/db";
 import { addVersion, setShares } from "@/lib/prompts";
 import { PROMPT_NAME } from "@/lib/system-prompt";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 beforeEach(async () => {
   await query("delete from prompts where name = $1", [PROMPT_NAME]);

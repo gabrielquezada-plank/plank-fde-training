@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 
 import { buttonVariants } from "@/components/ui/button";
 import { ENTITY_PAGES } from "@/lib/entities/pages";
+import { permits, type Role } from "@/lib/roles";
 
 export const NAV_LINKS = [
   { href: "/chat", label: "Chat" },
   { href: "/requests", label: "Requests" },
-  { href: "/voice", label: "Voice" },
+  { href: "/voice", label: "Voice", role: "agent" as const },
   { href: "/policies", label: "Policies" },
   { href: "/dashboards", label: "Dashboards" },
   { href: "/admin", label: "Admin" },
@@ -21,11 +22,23 @@ export const NAV_LINKS = [
   ),
 ];
 
-/** The header's links, with the section you're in highlighted. */
-export function NavLinks({ pathname = "" }: { pathname?: string }) {
+/**
+ * The header's links, with the section you're in highlighted. A link that
+ * needs more than the signed-in user's role is left out; signed out, each
+ * one stays and leads to sign-in.
+ */
+export function NavLinks({
+  pathname = "",
+  role,
+}: {
+  pathname?: string;
+  role?: Role;
+}) {
   return (
     <nav aria-label="Main" className="flex items-center gap-1">
-      {NAV_LINKS.map(({ href, label }) => {
+      {NAV_LINKS.filter(
+        (link) => !role || !link.role || permits(role, link.role),
+      ).map(({ href, label }) => {
         const current = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
@@ -50,6 +63,6 @@ export function NavLinks({ pathname = "" }: { pathname?: string }) {
  * Reads the current path to highlight its section. It must render inside
  * Suspense, with plain NavLinks as the fallback, so pages still prerender.
  */
-export function SiteNav() {
-  return <NavLinks pathname={usePathname() ?? ""} />;
+export function SiteNav({ role }: { role?: Role }) {
+  return <NavLinks pathname={usePathname() ?? ""} role={role} />;
 }

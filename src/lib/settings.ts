@@ -2,7 +2,7 @@
 // (content/defaults.json), a customer's overrides (the settings in its file
 // under content/customers/), then the environment (ROUTES). resolve holds the
 // order in one place; customer.ts reads the files and calls it at start.
-// User preferences, a fourth level, aren't built: WorkBot has no users yet.
+// User preferences, a fourth level, aren't built: users have a role, no settings.
 
 import { z } from "zod";
 

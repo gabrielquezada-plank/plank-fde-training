@@ -1,11 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestFilters } from "@/app/requests/_components/request-filters";
 import { RequestList } from "@/app/requests/_components/request-list";
 import type { SearchParams } from "@/lib/request-filters";
 import { createRequest, updateRequest } from "@/lib/requests";
 import { query } from "@/lib/db";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 // Both are async Server Components: await them, then render their JSX.
 const renderFilters = async (query: SearchParams = {}) =>

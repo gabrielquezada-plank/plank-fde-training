@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     "/**": ["./content/customers/**", "./content/rules.rules"],
   },
   experimental: {
+    // forbidden(), the 403 page and status for a role that is too low.
+    authInterrupts: true,
     // A recording attached to a request reaches its Server Action as FormData;
     // the default limit is 1 MB.
     serverActions: { bodySizeLimit: "50mb" },

@@ -391,3 +391,12 @@ its company's name, and the database itself hands over only the rows of the comp
 asking, even when the code forgets to say which one. If no company is named, it hands over
 nothing. It doesn't stop someone who holds the database's own password, so a customer who
 needs that still gets a separate database.
+
+**Sign-in, roles and keys (a badge at the door, checked again in every room).** Until now
+anyone who opened the admin pages could approve a document or delete a request. Now each person
+and each program gets a key, and the key says what they may do: a viewer can look, an agent can
+also do the work, and an admin can also change the prompts, delete things and hand out keys. A
+person types their key once and stays signed in for 7 days. A key is shown only one time, and
+WorkBot keeps just a scrambled copy that can't be turned back into the key. Buttons you can't use
+aren't shown, and even if someone sends the click anyway, WorkBot checks the badge again before
+doing anything. The front page and the chat stay open to everyone.

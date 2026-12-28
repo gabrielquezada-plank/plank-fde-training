@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EntityForm } from "@/components/entity-form";
+import { Allowed } from "@/components/signed-in";
 import {
   Table,
   TableBody,
@@ -12,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { requireUser } from "@/lib/auth";
 import { listVendors } from "@/lib/entities/vendor";
 import { addVendor } from "@/lib/entities/vendor-actions";
 import type { Field } from "@/lib/entity-model";
@@ -42,6 +44,7 @@ export const metadata: Metadata = {
 };
 
 async function Rows() {
+  await requireUser("viewer");
   const rows = await listVendors();
   if (rows.length === 0)
     return <p className="text-sm text-muted-foreground">No vendors yet.</p>;
@@ -91,14 +94,16 @@ export default function VendorsPage() {
           <Rows />
         </Suspense>
       </div>
-      <h2 className="mt-10 text-xl font-semibold">Add a vendor</h2>
-      <div className="mt-4">
-        <EntityForm
-          fields={FIELDS}
-          action={addVendor}
-          submitLabel="Add the vendor"
-        />
-      </div>
+      <Allowed role="agent">
+        <h2 className="mt-10 text-xl font-semibold">Add a vendor</h2>
+        <div className="mt-4">
+          <EntityForm
+            fields={FIELDS}
+            action={addVendor}
+            submitLabel="Add the vendor"
+          />
+        </div>
+      </Allowed>
     </>
   );
 }

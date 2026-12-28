@@ -5,12 +5,18 @@ import { query } from "@/lib/db";
 import { getItem, listInbox, receive, updateItem } from "@/lib/inbox";
 import { review, runReminders, uploadDocuments } from "@/lib/inbox-actions";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 vi.mock("next/cache", async (original) => ({
   ...(await original<typeof import("next/cache")>()),
   refresh: vi.fn(),
 }));
-vi.mock("@/lib/visitor", () => ({ visitorId: async () => "visitor-1" }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/visitor", async (original) => ({
+  ...(await original<typeof import("@/lib/visitor")>()),
+  visitorId: async () => "visitor-1",
+}));
 
 const send = vi.spyOn(inngest, "send");
 

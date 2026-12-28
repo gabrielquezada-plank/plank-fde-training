@@ -1,3 +1,4 @@
+import { userOf } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 import { visitorIdOf } from "@/lib/visitor";
@@ -6,15 +7,23 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 /**
- * Who a paid request counts against: the visitor cookie, or the caller's IP
- * address when there is none, as for an API call. The prefixes keep the two
+ * Who a paid request counts against: the signed-in user or service, or else
+ * the visitor cookie, or else the caller's address. The prefixes keep the
  * kinds of key from ever colliding.
  */
-export function callerKey(request: Request): string {
+export async function callerKey(request: Request): Promise<string> {
+  const user = await userOf(request.headers);
+  if (user) return userKey(user);
   const visitor = visitorIdOf(request);
-  if (visitor) return `visitor:${visitor}`;
-  // Vercel sets x-forwarded-for; its first entry is the client.
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return visitor ? `visitor:${visitor}` : addressOf(request.headers);
+}
+
+/** A signed-in caller's key, the same from an action and from a route. */
+export const userKey = ({ id }: { id: string }) => `user:${id}`;
+
+/** The caller's address. Vercel sets the header; the client comes first. */
+export function addressOf(from: Headers): string {
+  const ip = from.get("x-forwarded-for")?.split(",")[0]?.trim();
   return `ip:${ip || "unknown"}`;
 }
 
@@ -77,6 +86,14 @@ export const CHAT_BURST: Limit = {
     "Too many requests. You have reached the limit of 20 messages per 5 minutes; try again in a few minutes.",
 };
 
+/** Attempts to sign in: a person needs a few, a guesser needs far more. */
+export const SIGN_IN = {
+  scope: "sign-in",
+  limit: 20,
+  per: 5 * MINUTE,
+  message: "Too many attempts. Try again in a few minutes.",
+} satisfies Limit;
+
 /**
  * Checks a paid request against its caller's limit. Returns the 429 response
  * to send when the caller is over it, or undefined to go on. Call it after
@@ -90,12 +107,12 @@ export async function rateLimited(
 ): Promise<Response | undefined> {
   const { allowed, retryAfter } = limit
     ? await hit(
-        `${limit.scope}:${callerKey(request)}`,
+        `${limit.scope}:${await callerKey(request)}`,
         limit.limit,
         new Date(),
         limit.per,
       )
-    : await hit(callerKey(request));
+    : await hit(await callerKey(request));
   if (allowed) return undefined;
   return Response.json(
     { error: limit?.message ?? TOO_MANY_REQUESTS },

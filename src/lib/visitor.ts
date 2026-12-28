@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 export const VISITOR_COOKIE = "visitor";
 
 /**
- * Who is asking: the visitor cookie's value, until sign-in arrives. Returns
+ * Which browser is asking: the visitor cookie's value, signed in or not (who
+ * is asking is src/lib/auth.ts's to say). Returns
  * undefined for a request without the cookie, such as an API call (the proxy
  * skips /api), and never invents an id: a caller without one gets no memory,
  * rather than a bucket shared with strangers.
@@ -20,9 +21,14 @@ export async function visitorId(): Promise<string | undefined> {
  * request itself, such as the rate limiter.
  */
 export function visitorIdOf(request: Request): string | undefined {
-  for (const pair of (request.headers.get("cookie") ?? "").split(";")) {
+  return cookieOf(request.headers, VISITOR_COOKIE);
+}
+
+/** A cookie's value from a request's headers; undefined when it's empty. */
+export function cookieOf(from: Headers, cookie: string): string | undefined {
+  for (const pair of (from.get("cookie") ?? "").split(";")) {
     const [name, ...value] = pair.trim().split("=");
-    if (name === VISITOR_COOKIE) return value.join("=") || undefined;
+    if (name === cookie) return value.join("=") || undefined;
   }
   return undefined;
 }

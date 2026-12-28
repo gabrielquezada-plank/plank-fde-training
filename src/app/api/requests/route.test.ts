@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/requests/route";
 import {
@@ -7,6 +7,10 @@ import {
   PostResponse,
 } from "@/app/api/requests/types";
 import { query } from "@/lib/db";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 const url = "http://localhost/api/requests";
 const post = (body: string) =>
@@ -57,7 +61,7 @@ describe("/api/requests", () => {
       JSON.stringify({ title: "Second", details: "b", team: "finance" }),
     );
 
-    const response = await GET();
+    const response = await GET(new Request(url));
 
     expect(response.status).toBe(200);
     const { requests } = GetResponse.parse(await response.json());
@@ -83,7 +87,9 @@ describe("/api/requests", () => {
       "team",
     ]);
     expectBadRequestIssueKeys(body);
-    const { requests } = GetResponse.parse(await (await GET()).json());
+    const { requests } = GetResponse.parse(
+      await (await GET(new Request(url))).json(),
+    );
     expect(requests).toEqual([]);
   });
 

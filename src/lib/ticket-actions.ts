@@ -6,6 +6,7 @@ import { GITHUB_REPO } from "@/lib/env";
 import { githubConnect, githubEnabled } from "@/lib/github";
 import { withMcp } from "@/lib/mcp";
 import { pullTickets } from "@/lib/tickets";
+import { requireUser } from "@/lib/auth";
 
 /** What Sync now and Reconcile now return for their forms. */
 export type SyncState = {
@@ -39,6 +40,7 @@ async function run(full: boolean): Promise<SyncState> {
 
 /** Pulls what changed since the last pull, as the 15-minute schedule does. */
 export async function syncNow(): Promise<SyncState> {
+  await requireUser("agent");
   return run(false);
 }
 
@@ -47,5 +49,6 @@ export async function syncNow(): Promise<SyncState> {
  * other paths missed and drops what GitHub deleted.
  */
 export async function reconcileNow(): Promise<SyncState> {
+  await requireUser("agent");
   return run(true);
 }

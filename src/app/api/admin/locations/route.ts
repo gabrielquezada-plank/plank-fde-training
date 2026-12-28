@@ -5,6 +5,7 @@ import {
   type GetResponse,
   type PostResponse,
 } from "@/app/api/admin/locations/types";
+import { authorized } from "@/lib/auth";
 import {
   createLocation,
   listLocations,
@@ -14,12 +15,16 @@ import {
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const user = await authorized(request, "viewer");
+  if (user instanceof Response) return user;
   const body: GetResponse = { locations: await listLocations() };
   return Response.json(body);
 }
 
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let input: unknown;
   try {
     input = await request.json();

@@ -2,16 +2,26 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { createUser, issueKey, startSession } from "@/lib/auth";
 import { createRequest } from "@/lib/requests";
 import { config, proxy } from "@/proxy";
 import nextConfig from "../next.config";
 import { query } from "@/lib/db";
 
-const visit = (path: string) =>
-  proxy(new NextRequest(new URL(path, "http://localhost")));
+const visit = (path: string, session = token, method = "GET") =>
+  proxy(
+    new NextRequest(new URL(path, "http://localhost"), {
+      method,
+      headers: session ? { cookie: `session=${session}` } : {},
+    }),
+  );
+let token: string;
 
 beforeEach(async () => {
   await query("delete from requests");
+  await query("delete from users");
+  const user = await createUser({ name: "V", kind: "person", role: "viewer" });
+  token = (await startSession(await issueKey(user.id)))!;
 });
 
 describe("proxy", () => {
@@ -53,7 +63,7 @@ describe("proxy", () => {
   it("tells the page the request's method, overwriting a client's value", async () => {
     const get = await proxy(
       new NextRequest(new URL("/requests", "http://localhost"), {
-        headers: { "x-workbot-method": "POST" },
+        headers: { "x-workbot-method": "POST", cookie: "session=x" },
       }),
     );
     expect(get.headers.get("x-middleware-request-x-workbot-method")).toBe(
@@ -98,6 +108,34 @@ describe("proxy", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    }
+  });
+
+  it("sends a visit with no session to sign-in, with the page to return to", async () => {
+    for (const path of ["/requests?team=it", "/admin", "/no-such-page"]) {
+      const response = await visit(path, "");
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(
+        `http://localhost/sign-in?next=${encodeURIComponent(path)}`,
+      );
+    }
+    for (const path of ["/", "/chat", "/settings", "/sign-in?next=%2F"]) {
+      expect((await visit(path, "")).status).toBe(200);
+    }
+  });
+
+  it("tells a caller without a real session nothing about which ids exist", async () => {
+    const { id } = await createRequest({
+      title: "Fix the door",
+      details: "It sticks.",
+      team: "support",
+    });
+    for (const path of [`/requests/${id}`, "/requests/not-a-request"]) {
+      for (const session of ["", "made-up"]) {
+        expect((await visit(path, session)).status).toBe(307);
+        // A POST passes: the action behind it checks the caller itself.
+        expect((await visit(path, session, "POST")).status).toBe(200);
+      }
     }
   });
 });

@@ -5,6 +5,10 @@ import { addPromptVersion, saveSplit } from "@/lib/prompt-actions";
 import { promptOf, versions } from "@/lib/prompts";
 import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 vi.mock("next/cache", async (original) => ({
   ...(await original<typeof import("next/cache")>()),
   refresh: vi.fn(),

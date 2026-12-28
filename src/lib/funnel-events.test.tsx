@@ -8,6 +8,10 @@ import { query } from "@/lib/db";
 import { setStatus, submitRequest } from "@/lib/request-actions";
 import { createRequest } from "@/lib/requests";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 // Record which funnel events each step sends; analytics.test checks sending.
 vi.mock("@/lib/analytics", () => ({
   track: vi.fn(async () => {}),

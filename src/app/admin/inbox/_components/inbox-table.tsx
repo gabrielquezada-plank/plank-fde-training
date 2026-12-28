@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/table";
 import type { Kind } from "@/lib/document-model";
 import { type InboxItem, type InboxStatus, listInbox } from "@/lib/inbox";
+import { requireUser } from "@/lib/auth";
+import { permits } from "@/lib/roles";
 
 const KIND_LABELS: Record<Kind, string> = {
   invoice: "Invoice",
@@ -42,13 +44,13 @@ export const timeOf = (iso: string) =>
     timeZone: "UTC",
   }).format(new Date(iso));
 
-function Status({ item }: { item: InboxItem }) {
+function Status({ item, reviews }: { item: InboxItem; reviews: boolean }) {
   const label = STATUS_LABELS[item.status];
   if (item.status === "awaiting_review") {
     return (
       <span className="inline-flex flex-wrap items-center gap-3">
         <span>{label}</span>
-        <ReviewButtons id={item.id} name={item.name} />
+        {reviews && <ReviewButtons id={item.id} name={item.name} />}
       </span>
     );
   }
@@ -73,6 +75,8 @@ function Status({ item }: { item: InboxItem }) {
 
 /** The documents in the inbox, newest first, each at its run's step. */
 export async function InboxTable() {
+  const { role } = await requireUser("viewer");
+  const reviews = permits(role, "agent");
   const items = await listInbox();
   if (items.length === 0) {
     return (
@@ -113,7 +117,7 @@ export async function InboxTable() {
                 {item.kind ? KIND_LABELS[item.kind] : "—"}
               </TableCell>
               <TableCell className="px-3 py-3">
-                <Status item={item} />
+                <Status item={item} reviews={reviews} />
               </TableCell>
               <TableCell className="px-3 py-3 text-muted-foreground">
                 {item.status === "awaiting_review" && item.review?.length

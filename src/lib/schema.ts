@@ -283,6 +283,36 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
   ...ENTITY_TABLES,
+  // Who may call. Keys and sessions are stored as hashes, so a copy of these
+  // tables signs nobody in. The natural keys start with tenant, which the
+  // policy's loop below would otherwise add too late for them.
+  `create table if not exists users (
+    id uuid primary key default gen_random_uuid(),
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    name text not null,
+    kind text not null check (kind in ('person', 'service')),
+    role text not null check (role in ('viewer', 'agent', 'admin')),
+    created_at timestamptz not null default now(),
+    unique (tenant, name)
+  )`,
+  `create table if not exists keys (
+    id uuid primary key default gen_random_uuid(),
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    user_id uuid not null references users (id) on delete cascade,
+    hash text not null,
+    last4 text not null,
+    created_at timestamptz not null default now(),
+    last_used_at timestamptz,
+    revoked_at timestamptz,
+    unique (tenant, hash)
+  )`,
+  `create table if not exists sessions (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    hash text not null,
+    key_id uuid not null references keys (id) on delete cascade,
+    expires_at timestamptz not null,
+    primary key (tenant, hash)
+  )`,
   // Day 30: a tenant is a customer. The column that held who made a call, a
   // visitor or the terminal, becomes caller. The guard looks for caller, not
   // tenant: the next statements add a tenant column of their own.

@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Freshness, lag } from "@/app/admin/tickets/_components/freshness";
 import { query } from "@/lib/db";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 beforeEach(async () => {
   await query("delete from tickets");

@@ -17,6 +17,7 @@ import { rateLimited } from "@/lib/rate-limit";
 import { assertPublic, defaultLookup } from "@/lib/tools/web";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
+import { authorized } from "@/lib/auth";
 
 // Classifying and extracting are 2 model calls, more on a retry.
 export const maxDuration = 120;
@@ -33,6 +34,8 @@ const issue = (code: string, path: string[], message: string) =>
  * and the record kept on it.
  */
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let source: Source;
   let name: string;
 

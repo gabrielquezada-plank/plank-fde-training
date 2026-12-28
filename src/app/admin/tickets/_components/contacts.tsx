@@ -7,11 +7,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listContacts } from "@/lib/tickets";
+import { requireUser } from "@/lib/auth";
 
 const head = "px-3";
 
 /** The contacts in one shape, each with what the rules changed on it. */
 export async function Contacts() {
+  await requireUser("viewer");
   const contacts = await listContacts();
   if (contacts.length === 0)
     return <p className="text-sm text-muted-foreground">No contacts yet.</p>;

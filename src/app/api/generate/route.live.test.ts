@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/generate/route";
 import { LIVE_PROVIDER } from "@/lib/env";
 import { createRequest } from "@/lib/requests";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn("agent"),
+);
 
 // The route calls the API through the AI SDK, which the Claude Code CLI
 // cannot stand in for, so this runs only on the API key, on the generate

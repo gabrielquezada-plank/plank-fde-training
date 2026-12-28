@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { addVersion, NewVersion, PromptError, setShares } from "@/lib/prompts";
 import { PROMPT_NAME } from "@/lib/system-prompt";
+import { requireUser } from "@/lib/auth";
 
 /** What a prompts form returns: an error to show in place, or nothing. */
 export type PromptState = { error?: string; saved?: boolean };
@@ -21,6 +22,7 @@ export async function saveSplit(
   _state: PromptState,
   form: FormData,
 ): Promise<PromptState> {
+  await requireUser("admin");
   const shares: Record<string, number> = {};
   for (const [key, value] of form.entries()) {
     const version = /^share-(\d+)$/.exec(key)?.[1];
@@ -50,6 +52,7 @@ export async function addPromptVersion(
   _state: PromptState,
   form: FormData,
 ): Promise<PromptState> {
+  await requireUser("admin");
   const input = NewVersion.safeParse({
     text: form.get("text") ?? "",
     note: form.get("note") ?? "",

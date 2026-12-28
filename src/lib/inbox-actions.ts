@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
 import { z } from "zod";
 
 import { inngest } from "@/inngest/client";
@@ -10,6 +9,7 @@ import {
   documentReviewed,
   remindersRequested,
 } from "@/inngest/events";
+import { requireUser } from "@/lib/auth";
 import {
   looksLike,
   MAX_FILE_BYTES,
@@ -17,7 +17,7 @@ import {
   type MediaType,
 } from "@/lib/extract";
 import { discard, getItem, receive, updateItem } from "@/lib/inbox";
-import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
+import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
 
 /** The most files one upload takes. */
@@ -34,14 +34,6 @@ const NOT_STARTED =
 const ENGINE_DOWN =
   "The workflow engine didn't take the documents. Check that it's running (pnpm inngest locally), then upload them again.";
 
-/** The caller, as the rate limit and the uploader's notices know them. */
-async function caller(): Promise<{ key: string; uploader: string }> {
-  const visitor = await visitorId();
-  if (visitor) return { key: `visitor:${visitor}`, uploader: visitor };
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
-  return { key: `ip:${ip || "unknown"}`, uploader: "uploader" };
-}
-
 /**
  * Keeps up to 10 files in the inbox and starts one approval run per file,
  * with one send of all their events, so the runs go in parallel. Returns
@@ -52,6 +44,7 @@ export async function uploadDocuments(
   _state: InboxState,
   formData: FormData,
 ): Promise<InboxState> {
+  const user = await requireUser("agent");
   const files = formData
     .getAll("documents")
     .filter((file): file is File => file instanceof File && file.size > 0);
@@ -70,13 +63,12 @@ export async function uploadDocuments(
   }
 
   // Each document is 2 paid model calls, so each counts against the limit.
-  // Each document is 2 paid model calls, so each counts against the limit.
-  const { key, uploader } = await caller();
-  const hits = await Promise.all(files.map(() => hit(key)));
+  const hits = await Promise.all(files.map(() => hit(userKey(user))));
   if (hits.some((result) => !result.allowed)) {
     return { error: TOO_MANY_REQUESTS };
   }
 
+  const uploader = (await visitorId()) ?? "uploader";
   const documents = await Promise.all(
     files.map(async (file) => ({
       name: file.name.trim().slice(0, 200) || "document",
@@ -136,6 +128,7 @@ export async function review(
   id: unknown,
   decision: unknown,
 ): Promise<InboxState> {
+  await requireUser("agent");
   const parsed = Review.safeParse({ id, decision });
   if (!parsed.success) return { error: "That isn't a review WorkBot knows." };
   const item = await getItem(parsed.data.id);
@@ -154,6 +147,7 @@ export async function review(
 
 /** Runs the reminders now, as the morning schedule would. */
 export async function runReminders(): Promise<InboxState> {
+  await requireUser("agent");
   try {
     await inngest.send(remindersRequested.create({ by: "admin inbox" }));
   } catch (error) {

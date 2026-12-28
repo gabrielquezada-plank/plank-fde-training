@@ -19,9 +19,12 @@ const written = new Intl.DateTimeFormat("en-GB", {
 export function Research({
   id,
   report,
+  works,
 }: {
   id: string;
   report: Report | undefined;
+  /** Whether the caller may run one. */
+  works: boolean;
 }) {
   return (
     <section aria-labelledby="research" className="mt-12 border-t pt-8">
@@ -46,9 +49,11 @@ export function Research({
             )}
           </p>
         </div>
-        <form action={investigateRequest.bind(null, id)}>
-          <InvestigateButton again={Boolean(report)} />
-        </form>
+        {works && (
+          <form action={investigateRequest.bind(null, id)}>
+            <InvestigateButton again={Boolean(report)} />
+          </form>
+        )}
       </div>
       {report && (
         <div className="prose prose-sm prose-neutral mt-6 max-w-prose rounded-lg border p-6 dark:prose-invert">

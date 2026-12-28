@@ -6,6 +6,10 @@ import { query } from "@/lib/db";
 import type { readBoard, ScoreLine } from "@/lib/scoreboard";
 import { recordTrace } from "@/lib/tracing";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 const board = vi.hoisted(() => ({
   value: undefined as Awaited<ReturnType<typeof readBoard>> | undefined,
 }));

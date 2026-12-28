@@ -5,11 +5,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { STATUS_LABELS, STATUSES } from "@/lib/request-model";
 import { listRequests } from "@/lib/requests";
+import { requireUser } from "@/lib/auth";
 
 const LATEST = 5;
 
 /** A card per status with its count, then the latest requests. */
 export async function Overview() {
+  await requireUser("viewer");
   const requests = await listRequests();
   const latest = requests.slice(0, LATEST);
 

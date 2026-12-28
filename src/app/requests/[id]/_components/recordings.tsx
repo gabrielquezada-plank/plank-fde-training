@@ -21,9 +21,12 @@ const read = new Intl.DateTimeFormat("en-GB", {
 export function Recordings({
   id,
   recordings,
+  works,
 }: {
   id: string;
   recordings: Recording[];
+  /** Whether the caller may attach one, and ask about one. */
+  works: boolean;
 }) {
   return (
     <section aria-labelledby="recordings" className="mt-12 border-t pt-8">
@@ -38,14 +41,16 @@ export function Recordings({
               : "No recordings yet. WorkBot reads a video frame by frame and writes its timeline."}
           </p>
         </div>
-        <FileUpload
-          action={attachRecording.bind(null, id)}
-          name="file"
-          accept="video/*"
-          icon={<Film aria-hidden />}
-          label="Attach a recording"
-          busyLabel="Reading the recording…"
-        />
+        {works && (
+          <FileUpload
+            action={attachRecording.bind(null, id)}
+            name="file"
+            accept="video/*"
+            icon={<Film aria-hidden />}
+            label="Attach a recording"
+            busyLabel="Reading the recording…"
+          />
+        )}
       </div>
       <ul className="mt-6 flex max-w-prose flex-col gap-6">
         {recordings.map((recording) => (
@@ -70,7 +75,7 @@ export function Recordings({
                   <p key={index}>{line}</p>
                 ))}
             </div>
-            <RecordingQuestion recordingId={recording.id} />
+            {works && <RecordingQuestion recordingId={recording.id} />}
           </li>
         ))}
       </ul>

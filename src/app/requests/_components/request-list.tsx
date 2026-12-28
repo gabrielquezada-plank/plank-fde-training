@@ -10,6 +10,8 @@ import {
   type SearchParams,
 } from "@/lib/request-filters";
 import { listRequests } from "@/lib/requests";
+import { requireUser } from "@/lib/auth";
+import { permits } from "@/lib/roles";
 
 /**
  * Every request that matches the team, status and search in the query, in
@@ -21,6 +23,7 @@ export async function RequestList({
 }: {
   searchParams?: Promise<SearchParams>;
 } = {}) {
+  const { role } = await requireUser("viewer");
   const filters = parseRequestFilters(await searchParams);
   const requests = await listRequests(filters);
   const narrowed = Boolean(filters.team || filters.status || filters.q);
@@ -51,12 +54,17 @@ export async function RequestList({
         <p className="text-sm text-muted-foreground">
           When someone files a request, it shows up here.
         </p>
-        <Link
-          href="/requests/new"
-          className={buttonVariants({ variant: "outline", className: "mt-3" })}
-        >
-          File the first request
-        </Link>
+        {permits(role, "agent") && (
+          <Link
+            href="/requests/new"
+            className={buttonVariants({
+              variant: "outline",
+              className: "mt-3",
+            })}
+          >
+            File the first request
+          </Link>
+        )}
       </div>
     );
   }

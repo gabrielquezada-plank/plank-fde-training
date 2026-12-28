@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EntityForm } from "@/components/entity-form";
+import { Allowed } from "@/components/signed-in";
 import {
   Table,
   TableBody,
@@ -12,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { requireUser } from "@/lib/auth";
 import { listLocations } from "@/lib/entities/location";
 import { addLocation } from "@/lib/entities/location-actions";
 import type { Field } from "@/lib/entity-model";
@@ -36,6 +38,7 @@ export const metadata: Metadata = {
 };
 
 async function Rows() {
+  await requireUser("viewer");
   const rows = await listLocations();
   if (rows.length === 0)
     return <p className="text-sm text-muted-foreground">No locations yet.</p>;
@@ -83,14 +86,16 @@ export default function LocationsPage() {
           <Rows />
         </Suspense>
       </div>
-      <h2 className="mt-10 text-xl font-semibold">Add a location</h2>
-      <div className="mt-4">
-        <EntityForm
-          fields={FIELDS}
-          action={addLocation}
-          submitLabel="Add the location"
-        />
-      </div>
+      <Allowed role="agent">
+        <h2 className="mt-10 text-xl font-semibold">Add a location</h2>
+        <div className="mt-4">
+          <EntityForm
+            fields={FIELDS}
+            action={addLocation}
+            submitLabel="Add the location"
+          />
+        </div>
+      </Allowed>
     </>
   );
 }

@@ -9,6 +9,7 @@ import { rateLimited } from "@/lib/rate-limit";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 import { voiceTurn, type VoiceReply } from "@/lib/voice";
+import { authorized } from "@/lib/auth";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
@@ -19,6 +20,8 @@ const badRequest = (issues: BadRequest["issues"]) =>
  * and team.
  */
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let input: unknown;
   try {
     input = await request.json();

@@ -39,7 +39,8 @@ const versions: PromptVersion[] = [
   },
 ];
 
-const render = () => renderToStaticMarkup(<SplitForm versions={versions} />);
+const render = () =>
+  renderToStaticMarkup(<SplitForm readOnly={false} versions={versions} />);
 
 beforeEach(() => {
   actionState.current = {};

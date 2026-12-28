@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { traceSummary } from "@/lib/tracing";
+import { requireUser } from "@/lib/auth";
 
 /** Spend to the hundredth of a cent, as a call costs fractions of one. */
 export const money = (dollars: number | null) =>
@@ -60,6 +61,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** The last 24 hours of model calls: totals, spend by caller and prompt, and the latest. */
 export async function Traces() {
+  await requireUser("viewer");
   const summary = await traceSummary(24);
   const errorRate = summary.calls ? (summary.errors / summary.calls) * 100 : 0;
 
