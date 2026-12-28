@@ -16,7 +16,7 @@ describe.runIf(LIVE_PROVIDER === "anthropic" && findBrowser())(
   "browse live",
   () => {
     it("reads an invoice's status off the legacy portal, word for word", async () => {
-      const browser = await chromeBrowser(PORTAL);
+      const browser = await chromeBrowser(PORTAL, { trusted: true });
       try {
         const result = await browse(
           "Find the payment status of invoice INV-4411 and report it word for word.",

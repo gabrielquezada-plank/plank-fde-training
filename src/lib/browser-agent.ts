@@ -44,17 +44,20 @@ export const VIEWPORT = { width: 1024, height: 768 } as const;
 const INLINE = new Set(["about:", "data:", "blob:"]);
 
 /**
- * The rule for every request the browser makes. Allowed: the start site
- * (same scheme, host and port as start, even an internal portal); when start
- * is a file, exactly that file; inline addresses (about:blank, data: and
- * blob:), which reach no network; and http or https addresses whose host
- * resolves only to public addresses, by readPage's rule. Everything else is
- * blocked: other files, localhost, private, loopback and link-local
- * addresses, and other schemes.
+ * The rule for every request the browser makes. Allowed: inline addresses
+ * (about:blank, data: and blob:), which reach no network, and http or https
+ * addresses whose host resolves only to public addresses, by readPage's rule.
+ * Everything else is blocked: files, localhost, private, loopback and
+ * link-local addresses, and other schemes. Only a start that a person chose
+ * (trusted) is let through whatever it is: its site (same scheme, host and
+ * port), even an internal portal, or exactly that file.
  */
 export function bounds(
   start: string,
-  lookup: (hostname: string) => Promise<string[]> = defaultLookup,
+  {
+    trusted = false,
+    lookup = defaultLookup,
+  }: Pick<ChromeOptions, "trusted" | "lookup"> = {},
 ): (url: string) => Promise<boolean> {
   const home = new URL(start);
   return async (address) => {
@@ -66,9 +69,9 @@ export function bounds(
     }
     if (INLINE.has(url.protocol)) return true;
     if (url.protocol === "file:") {
-      return home.protocol === "file:" && samePath(url, home);
+      return trusted && home.protocol === "file:" && samePath(url, home);
     }
-    if (url.origin === home.origin && home.protocol !== "file:") return true;
+    if (trusted && url.origin === home.origin) return true;
     try {
       await assertPublic(url, lookup);
       return true;
@@ -168,6 +171,9 @@ export async function proxyRequest(
   response.headers.forEach((value, name) => {
     if (!HOP_HEADERS.has(name.toLowerCase())) out[name] = value;
   });
+  // One header per cookie, which Playwright takes as lines.
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) out["set-cookie"] = cookies.join("\n");
   return {
     status: response.status,
     headers: out,
@@ -176,15 +182,20 @@ export async function proxyRequest(
 }
 
 export type ChromeOptions = {
+  /**
+   * Whether a person chose the start. Never set it for one a model chose:
+   * what the model reads can tell it to open this machine's own addresses.
+   */
+  trusted?: boolean;
   lookup?: (hostname: string) => Promise<string[]>;
-  /** The fetch that makes requests outside the start site; tests pass a fake. */
+  /** The fetch that makes requests outside a trusted start; tests pass a fake. */
   fetch?: typeof globalThis.fetch;
   /** Called with each request the bounds block. */
   onBlocked?: (url: string) => void;
 };
 
 /**
- * Starts a headless browser at start, 1024 by 768, inside bounds(start).
+ * Starts a headless browser at start, 1024 by 768, inside bounds(start, options).
  * The route sits on the context, not the page, so every request is checked,
  * whether a goto, a click, a redirect, an embedded image or a popup makes
  * it. Service workers are blocked, since they could fetch around the route,
@@ -201,8 +212,8 @@ export async function chromeBrowser(
       "No browser found: install Google Chrome, or run `pnpm exec playwright-core install chromium`.",
     );
   }
-  const allowed = bounds(start, options.lookup);
-  const home = new URL(start).origin;
+  const allowed = bounds(start, options);
+  const home = options.trusted ? new URL(start).origin : undefined;
   const blocked = new Set<string>();
 
   const browser: PlaywrightBrowser = await chromium.launch({
@@ -230,8 +241,8 @@ export async function chromeBrowser(
       const outside =
         (target.protocol === "http:" || target.protocol === "https:") &&
         target.origin !== home;
-      // The start site is trusted and keeps Chromium's own network, cookies
-      // and all; everything else goes through the guarded fetch.
+      // A trusted start keeps Chromium's own network; everything else goes
+      // through the guarded fetch.
       if (!outside) return route.continue();
       try {
         const response = await proxyRequest(
@@ -249,6 +260,11 @@ export async function chromeBrowser(
         return route.abort("blockedbyclient");
       }
     });
+    // Sockets don't pass through the route above, so an untrusted start's
+    // pages get none.
+    if (!options.trusted) {
+      await context.routeWebSocket(/.*/, (socket) => void socket.close());
+    }
     const watch = (p: Page) => {
       p.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
     };
