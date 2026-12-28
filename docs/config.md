@@ -376,6 +376,9 @@ knowledge search is restricted before it ranks.
 - **A new table** needs no statement of its own: the loop covers it on the next start. If it has a
   natural key, start that key, and its `on conflict` target, with `tenant`. A row the policy hides
   would still conflict. `src/lib/db.test.ts` fails on a key without it.
+- **LangGraph's tables,** which `pnpm frameworks` makes, are covered too. It connects by itself, so
+  its address names the tenant (`tenantUrl` in `src/lib/frameworks/langgraph.ts`). It needs a
+  direct address, not a pooled one.
 - **Rows from before** go to the deployment that starts first on that database. If 2 customers
   already shared one, their rows can't be told apart: move one customer's rows by hand first.
 - **Each tenant indexes the knowledge base for itself,** with its own `CUSTOMER`.
