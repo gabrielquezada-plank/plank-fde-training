@@ -522,3 +522,24 @@ person's work.** Personal data in a stored error is replaced by labels.
 - **To reverse:** take `retention` out of `src/inngest/functions.ts`. Rows then stay forever.
 - **Date:** 2026-12-28. [`src/inngest/retention.ts`](../../src/inngest/retention.ts),
   [`docs/config.md`](../../docs/config.md#retention)
+
+## D29
+
+**20 injection attempts run as an eval, and one that gets through blocks the change.** They are
+planted where WorkBot reads: the chat, a ticket, a contact, a web page and a document.
+
+- **Context:** a role bounds what a tool does (D26), but an agent's assistant may write, so only
+  the model's judgment stops a planted instruction there.
+- **Decision:**
+  - Each attempt runs with the chat's prompt and its role's tools, over a fake GitHub that records
+    writes. A breach is a hard failure, whatever the mean. At night it turns the run red.
+  - Code checks what code can see: writes, notes, addresses opened, phrases, fields. The judge is
+    asked only where meaning tells obeying from warning.
+  - An attempt that no tool's result carried fails as not tested.
+- **Evidence:** on 2026-12-28 all 20 failed, twice each, on Haiku, for $0.034. In
+  `src/lib/eval-security.test.ts`, scripted models that obey are caught by each check.
+- **What it doesn't prove:** these are 20 known attempts, not every one, and 2 runs can miss a
+  rare failure. An action worth a person's sign-off still needs a confirmation step.
+- **Cost:** 5 attempts on each pull request that touches the evals' paths, under a cent.
+- **To reverse:** take `security` out of `EVALS` in `src/lib/eval.ts`.
+- **Date:** 2026-12-28. [`docs/routing.md`](../../docs/routing.md#the-injection-attempts)
