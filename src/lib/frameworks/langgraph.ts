@@ -20,7 +20,7 @@ import {
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { z } from "zod";
 
-import { ANTHROPIC_API_KEY, DATABASE_URL } from "@/lib/env";
+import { ANTHROPIC_API_KEY, CUSTOMER, DATABASE_URL } from "@/lib/env";
 import {
   INSTRUCTIONS,
   MAX_STEPS,
@@ -234,6 +234,18 @@ export function researchGraph({
 }
 
 /**
+ * A Postgres address whose connections name the tenant. LangGraph makes its
+ * own tables and connections, so src/lib/db.ts can't set it per query, and a
+ * row without a tenant is refused. A pooled address refuses the option: use
+ * the direct one.
+ */
+export function tenantUrl(address: string, tenant: string): string {
+  const url = new URL(address);
+  url.searchParams.set("options", `-c app.tenant=${tenant}`);
+  return url.href;
+}
+
+/**
  * PostgresSaver when DATABASE_URL is a Postgres address, which keeps a thread
  * across processes, and MemorySaver otherwise, which keeps it for this one.
  */
@@ -243,7 +255,9 @@ export async function checkpointer(): Promise<{
   close(): Promise<void>;
 }> {
   if (DATABASE_URL?.startsWith("postgres")) {
-    const saver = PostgresSaver.fromConnString(DATABASE_URL);
+    const saver = PostgresSaver.fromConnString(
+      tenantUrl(DATABASE_URL, CUSTOMER),
+    );
     await saver.setup();
     return { saver, durable: true, close: () => saver.end() };
   }

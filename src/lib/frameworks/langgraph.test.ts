@@ -6,6 +6,7 @@ import {
   type ChatModel,
   researchGraph,
   runLangGraph,
+  tenantUrl,
 } from "@/lib/frameworks/langgraph";
 
 const topic = {
@@ -177,5 +178,16 @@ describe("the LangGraph research graph", () => {
     expect(
       result.toolCalls.filter((c) => c.name === "save_finding"),
     ).toHaveLength(1);
+  });
+});
+
+describe("tenantUrl", () => {
+  it("names the tenant as a startup option and keeps the rest of the address", () => {
+    const url = new URL(
+      tenantUrl("postgres://me:pw@localhost:5432/wb?sslmode=require", "acme"),
+    );
+    expect(url.searchParams.get("options")).toBe("-c app.tenant=acme");
+    expect(url.searchParams.get("sslmode")).toBe("require");
+    expect(url.pathname).toBe("/wb");
   });
 });
