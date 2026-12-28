@@ -5,6 +5,10 @@ import { query } from "@/lib/db";
 import { listRequests } from "@/lib/requests";
 import { submitRequest } from "@/lib/submit-request";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 /** A fetch that runs the real POST /api/requests handler, with no server. */
 const viaApi: typeof fetch = async (url, init) =>
   POST(new Request(`http://localhost${url}`, init as RequestInit));

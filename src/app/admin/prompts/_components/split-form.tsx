@@ -19,9 +19,15 @@ export const dateOf = (iso: string) =>
 
 /**
  * One card per version, newest first, each with its share of the traffic,
- * and a button that saves the whole split at once.
+ * and a button that saves the whole split at once, unless it is read-only.
  */
-export function SplitForm({ versions }: { versions: PromptVersion[] }) {
+export function SplitForm({
+  versions,
+  readOnly,
+}: {
+  versions: PromptVersion[];
+  readOnly: boolean;
+}) {
   const [state, action] = useActionState(saveSplit, {});
   // Controlled, because React resets a form's fields after each action: an
   // uncontrolled split would jump back to the saved one after an error.
@@ -50,6 +56,7 @@ export function SplitForm({ versions }: { versions: PromptVersion[] }) {
                 inputMode="numeric"
                 min={0}
                 max={100}
+                disabled={readOnly}
                 step={1}
                 value={shares[version.version] ?? ""}
                 onChange={(event) =>
@@ -71,22 +78,24 @@ export function SplitForm({ versions }: { versions: PromptVersion[] }) {
           </CardContent>
         </Card>
       ))}
-      <div className="flex flex-col items-start gap-2">
-        <PendingButton label="Save the split" busyLabel="Saving…" />
-        <p className="text-sm text-muted-foreground">
-          The shares must add up to 100.
-        </p>
-        {state.saved && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Split saved.
+      {!readOnly && (
+        <div className="flex flex-col items-start gap-2">
+          <PendingButton label="Save the split" busyLabel="Saving…" />
+          <p className="text-sm text-muted-foreground">
+            The shares must add up to 100.
           </p>
-        )}
-        {state.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
-      </div>
+          {state.saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Split saved.
+            </p>
+          )}
+          {state.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {state.error}
+            </p>
+          )}
+        </div>
+      )}
     </form>
   );
 }

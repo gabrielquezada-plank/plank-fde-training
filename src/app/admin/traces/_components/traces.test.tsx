@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Traces } from "@/app/admin/traces/_components/traces";
 import { query } from "@/lib/db";
 import { recordTrace } from "@/lib/tracing";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 beforeEach(async () => {
   await query("delete from traces");

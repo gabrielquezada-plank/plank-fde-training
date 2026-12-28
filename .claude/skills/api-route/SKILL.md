@@ -46,6 +46,10 @@ Write these three files in `src/app/api/$0/`, and nothing else:
 - Export one function per method, named in capitals (`GET`, `POST`), taking
   `request: Request`. Keep schemas and helpers in `types.ts`, so `route.ts`
   exports only handlers.
+- Start each handler with the caller's role, before reading the body:
+  `const user = await authorized(request, "agent");` then
+  `if (user instanceof Response) return user;` (`@/lib/auth`): `viewer` to read,
+  `agent` to change something, `admin` to delete or configure.
 - Read input from the JSON body for `POST`, `PUT` and `PATCH`, and from the
   query string (`new URL(request.url).searchParams`) for `GET` and `DELETE`.
 - Validate with `schema.safeParse(input)`. On failure answer
@@ -63,6 +67,8 @@ Write these three files in `src/app/api/$0/`, and nothing else:
 
 - Import the handlers from `@/app/api/$0/route` and call them with a
   `new Request("http://localhost/api/$0", ...)`; no server is needed.
+- Sign the tests in with
+  `vi.mock("@/lib/auth", async () => (await import("@/lib/fixtures/signed-in")).signedIn())`.
 - One test per method: send valid input, assert the status is 200 and parse the
   body with the response schema from `types.ts`. If a method needs existing
   data, such as a record to update, create it in the test first.

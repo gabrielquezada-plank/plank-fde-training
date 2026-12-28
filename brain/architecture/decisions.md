@@ -377,7 +377,7 @@ paths, cleaned by rules before the model, and cache what isn't copied with its a
   second made-up customer, starts from 2 files and no code.
 - **Cost:** a page prerendered at build carries the build's customer, so serving a second
   customer means a second build with its own `CUSTOMER`. User preferences, a fourth level,
-  aren't built: WorkBot has no users yet.
+  aren't built: WorkBot had no users then (D25 added them).
 - **To reverse:** inline the defaults into `src/lib/routing.ts` and import one customer file
   statically, as before.
 - **Date:** 2026-12-23. [`docs/routing.md`](../../docs/routing.md)
@@ -432,3 +432,30 @@ that owns nothing.**
   a database of its own.
 - **To reverse:** drop the policies and run `query` as the owner; the columns can stay.
 - **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#tenants-in-one-database)
+
+## D25
+
+**A caller is a user with a key, and every page, action and route checks the role itself.**
+
+- **Context:** anyone who opened `/admin` could approve a document or delete a request. A Server
+  Action is a POST anyone can send, so hiding a button or redirecting a page protects nothing.
+- **Decision:**
+  - 3 roles, each granting the ones below: viewer reads, agent works, admin manages prompts,
+    users and deletions. The home page, the chat and a browser's own memory stay public.
+  - People and services both get keys. A service sends its key; a person exchanges it for a 7-day
+    session. Both are stored as plain SHA-256 hashes: 32 random bytes can't be guessed, so the
+    slow hash a password needs would only slow each request.
+  - A session points at its key, so revoking the key ends it. A signed token would need no
+    query, but couldn't be ended before it expired.
+  - The check is the first line of each action and route. The proxy only sends a visit without a
+    cookie to sign-in, except on `/requests/<id>`, where it looks the user up before it says
+    whether the id exists.
+- **Evidence:** `src/lib/auth.test.ts` finds every action, route and page on disk and calls each
+  action and route with no user.
+- **Cost:** a query per request. The policies are no longer prerendered. A page has started to
+  stream when it learns the role, so its 403 page, and an unknown policy, answer with a 200
+  status.
+- **Not covered:** passwords, single sign-on and changing a role. The chat's tools don't check a
+  role yet.
+- **To reverse:** return a fixed admin from `currentUser` and `authorized`, and drop the 3 tables.
+- **Date:** 2026-12-28. [`docs/config.md`](../../docs/config.md#users-roles-and-keys)

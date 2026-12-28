@@ -8,6 +8,10 @@ import { receive, updateItem } from "@/lib/inbox";
 import { notify } from "@/lib/notify";
 import { createRequest } from "@/lib/requests";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 beforeEach(async () => {

@@ -3,6 +3,38 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { NavLinks, SiteNav } from "@/components/site-nav";
+import { PendingButton } from "@/components/pending-button";
+import { buttonVariants } from "@/components/ui/button";
+import { currentUser } from "@/lib/auth";
+import { signOut } from "@/lib/auth-actions";
+
+/** The links for the user's role, then their name, or a way to sign in. */
+async function UserNav() {
+  const user = await currentUser();
+  return (
+    <div className="flex items-center gap-3">
+      <SiteNav role={user?.role} />
+      {user ? (
+        <form
+          action={signOut}
+          className="flex items-center gap-2 border-l pl-3"
+        >
+          <span className="max-w-32 truncate text-sm" title={user.role}>
+            {user.name}
+          </span>
+          <PendingButton label="Sign out" busyLabel="Signing out…" />
+        </form>
+      ) : (
+        <Link
+          href="/sign-in"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Sign in
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export function SiteHeader() {
   return (
@@ -17,9 +49,9 @@ export function SiteHeader() {
           </span>
           WorkBot
         </Link>
-        {/* The path is request data; the plain links render in the shell. */}
+        {/* The path and the user are request data; the plain links render in the shell. */}
         <Suspense fallback={<NavLinks />}>
-          <SiteNav />
+          <UserNav />
         </Suspense>
       </div>
     </header>

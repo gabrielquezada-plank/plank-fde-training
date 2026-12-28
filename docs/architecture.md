@@ -11,11 +11,12 @@ what, and why each choice won over its alternative. Every claim names the file t
 flowchart LR
   subgraph Clients
     Web["Web app<br>chat, requests, voice, admin"]
-    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes,<br>rule, generate"]
+    Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes,<br>rule, generate, users"]
     Api["API callers<br>/api/chat, intake, documents,<br>voice, generate, requests"]
     Site["Public site<br>site/, static, no database"]
   end
   subgraph Vercel["Next.js app on Vercel"]
+    Auth["src/proxy.ts and lib/auth.ts:<br>sessions, keys and roles"]
     Routes["Route handlers and<br>Server Actions"]
     Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
     Serve["/api/inngest"]
@@ -25,13 +26,14 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>tickets, contacts, sync_log, cache,<br>vendors, locations")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>tickets, contacts, sync_log, cache,<br>vendors, locations,<br>users, keys, sessions")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
   GH["GitHub issues, a sandbox repository,<br>through GitHub's MCP server"]
-  Web --> Routes
-  Api --> Routes
+  Web -- "session cookie" --> Auth
+  Api -- "bearer key" --> Auth
+  Auth -- "viewer, agent, admin" --> Routes
   Term --> Lib
   Routes --> Lib
   Config --> Lib
@@ -124,7 +126,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 **A chat message** (`app/api/chat/route.ts`):
 
-1. **Limits:** two windows per visitor cookie, or IP without one: 20 requests an hour
+1. **Limits:** two windows per signed-in user, else visitor cookie or IP: 20 requests an hour
    (`RATE_LIMIT_PER_HOUR`) and, for chat only, 20 in 5 minutes (`CHAT_BURST`). Both are counted in
    `rate_limits` (`lib/rate-limit.ts`). Over either, a 429 before any model call.
 2. **Memory:** the visitor cookie names the person. Their 30 newest facts from `memories`
@@ -217,6 +219,10 @@ of 2 prompt versions cost $0.0389 for 137 calls.
   ([`docs/routing.md`](routing.md)).
 - **Fallbacks:** a failed summary falls back to the turns that fit. `browse_site` retries once,
   then reads the page as text. Search falls back to words without Voyage.
+- **Who may call:** the home page, the chat and a browser's own settings are public. Every other
+  page, action and route checks its caller's role first (`lib/auth.ts`, D25,
+  [`docs/config.md`](config.md#users-roles-and-keys)); Inngest and GitHub's webhook prove
+  themselves with a signature.
 - **Guards:** `assertPublic` refuses private addresses on every fetch and redirect
   (`lib/tools/web.ts`). `recordTrace` never throws into a call. Memory extraction never
   breaks the chat.
@@ -247,11 +253,12 @@ has a partial one; Voyage and Brave degrade:
 - **Hedging and timeouts:** no call is sent to 2 models at once, and no call has its own
   timeout (`abortSignal`).
 - **A response cache:** reuse answers to repeated customer questions.
-- **A shared rate limit beyond the visitor cookie:** a new cookie today gets a new hourly
-  budget. Limit by IP and account as well.
+- **A rate limit beyond the visitor cookie on the public chat:** a new cookie today gets a new
+  hourly budget. Limit by IP as well. Signed-in callers count by user.
 - **Transcripts of recordings:** a speech-to-text service for the audio track.
-- **Sign-in:** the admin area (`/admin`) has no sign-in today, so anyone who opens it can
-  approve or reject a document, and reviewers are not identified.
+- **Who did it:** each action checks its caller (D25), but the inbox and the requests don't
+  record which user approved, moved or deleted something.
+- **Roles inside the chat's tools:** the chat is public, and its tools don't check a role.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
 - **An alert on a stale ticket copy:** `sync` runs its pull in one step that Inngest retries,

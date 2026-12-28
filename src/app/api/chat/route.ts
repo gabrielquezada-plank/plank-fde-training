@@ -119,7 +119,7 @@ export async function POST(request: Request) {
   // Without a visitor id, nothing is read and nothing is kept.
   const visitor = await visitorId();
   // The calls are charged to the visitor, or to the caller's key without one.
-  const caller = visitor ?? callerKey(request);
+  const caller = visitor ?? (await callerKey(request));
   // The most recent memories only, so the prompt stays small.
   // Memory must never break the chat: when it can't be read, answer without it.
   let known: Awaited<ReturnType<typeof listMemories>> = [];

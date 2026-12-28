@@ -39,5 +39,5 @@ From the backlog ([`docs/backlog.md`](../../docs/backlog.md)), as built:
 issues, in a sandbox repository; its calendar and mail aren't connected
 ([`docs/integrations.md`](../../docs/integrations.md)).
 
-**Not promised:** transcripts of recordings (an open ticket for later), sign-in, or any
+**Not promised:** transcripts of recordings (an open ticket for later), single sign-on, or any
 action on orders.

@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +9,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { track } from "@/lib/analytics";
+import { requireUser } from "@/lib/auth";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { ingest } from "@/lib/documents";
 import {
@@ -20,10 +20,11 @@ import {
 } from "@/lib/extract";
 import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
-import { hit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
+import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
 import { getRecording, saveRecording } from "@/lib/recordings";
 import { saveReport } from "@/lib/reports";
 import { modelFor } from "@/lib/routing";
+import type { User } from "@/lib/roles";
 import { RequestStatus } from "@/lib/request-model";
 import {
   createRequest,
@@ -60,6 +61,7 @@ export async function submitRequest(
   _state: SubmitRequestState,
   formData: FormData,
 ): Promise<SubmitRequestState> {
+  await requireUser("agent");
   const read = (name: Field) => {
     const value = formData.get(name);
     return typeof value === "string" ? value : "";
@@ -88,12 +90,13 @@ export async function submitRequest(
 
 /**
  * The status buttons' Server Action. Each button binds the request id and its
- * own status. Anyone can POST to an action with any bound values, so both are
+ * own status. An agent can POST to an action with any bound values, so both are
  * checked here: a status outside the enum throws before anything changes, and
  * an unknown id answers with a 404. refresh() re-renders the page in the same
  * response, so it shows the new badge and buttons.
  */
 export async function setStatus(id: string, status: unknown): Promise<void> {
+  await requireUser("agent");
   const parsed = RequestStatus.safeParse(status);
   if (!parsed.success) {
     throw new Error("Invalid status.");
@@ -117,12 +120,13 @@ export async function setStatus(id: string, status: unknown): Promise<void> {
 }
 
 /**
- * The admin console's Delete button. Deletes the request for good, which
- * anyone could POST to, so the id is checked as a string here and as a UUID
+ * The admin console's Delete button. Deletes the request for good. An
+ * admin can POST anything, so the id is checked as a string here and as a UUID
  * by deleteRequest: an unknown or invalid id deletes nothing. The event
  * records what was deleted, and refresh() re-renders the list without it.
  */
 export async function removeRequest(id: unknown): Promise<void> {
+  await requireUser("admin");
   if (typeof id !== "string") return;
   const deleted = await deleteRequest(id);
   if (!deleted) return;
@@ -149,11 +153,12 @@ export async function removeRequest(id: unknown): Promise<void> {
  * specialist reads pages as text.
  */
 export async function investigateRequest(id: unknown): Promise<void> {
+  const user = await requireUser("agent");
   if (typeof id !== "string") notFound();
   const request = await getRequest(id);
   if (!request) notFound();
 
-  if (!(await allowed())) throw new Error(TOO_MANY_REQUESTS);
+  if (!(await allowed(user))) throw new Error(TOO_MANY_REQUESTS);
 
   const result = await asVisitor("investigate", () =>
     investigate(
@@ -179,18 +184,8 @@ export async function investigateRequest(id: unknown): Promise<void> {
   refresh();
 }
 
-/**
- * Counts a paid action against the caller's hourly limit, with the same key
- * as the API's callerKey: the visitor, or else the IP.
- */
-async function allowed(): Promise<boolean> {
-  const visitor = await visitorId();
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
-  const { allowed } = await hit(
-    visitor ? `visitor:${visitor}` : `ip:${ip || "unknown"}`,
-  );
-  return allowed;
-}
+/** Counts a paid action against the user's hourly limit, as the API does. */
+const allowed = async (user: User) => (await hit(userKey(user))).allowed;
 
 /**
  * Runs a visitor's model calls under their trace, so their cost is charged
@@ -218,6 +213,7 @@ export async function attachRecording(
   _state: AttachState,
   formData: FormData,
 ): Promise<AttachState> {
+  const user = await requireUser("agent");
   if (typeof id !== "string") notFound();
   const request = await getRequest(id);
   if (!request) notFound();
@@ -233,7 +229,7 @@ export async function attachRecording(
   if (file.size > MAX_RECORDING_BYTES) {
     return { error: "Recordings can be at most 50 MB." };
   }
-  if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
+  if (!(await allowed(user))) return { error: TOO_MANY_REQUESTS };
 
   const model = modelFor("read");
   let dir: string | undefined;
@@ -300,12 +296,13 @@ export async function askAboutRecording(
   state: AskState,
   formData: FormData,
 ): Promise<AskState> {
+  const user = await requireUser("agent");
   const raw = formData.get("question");
   const question = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
   if (!question || typeof recordingId !== "string") return state;
   const recording = await getRecording(recordingId);
   if (!recording) notFound();
-  if (!(await allowed())) return { question, error: TOO_MANY_REQUESTS };
+  if (!(await allowed(user))) return { question, error: TOO_MANY_REQUESTS };
 
   try {
     const { answer } = await asVisitor("recording-question", () =>
@@ -348,6 +345,7 @@ export async function submitDocument(
   _state: DocumentState,
   formData: FormData,
 ): Promise<DocumentState> {
+  const user = await requireUser("agent");
   const file = formData.get("document");
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Choose a document to file." };
@@ -371,7 +369,7 @@ export async function submitDocument(
   if (!looksLike(head, file.type as MediaType)) {
     return { error: `${file.name} isn't the file its name says it is.` };
   }
-  if (!(await allowed())) return { error: TOO_MANY_REQUESTS };
+  if (!(await allowed(user))) return { error: TOO_MANY_REQUESTS };
 
   let id: string;
   try {

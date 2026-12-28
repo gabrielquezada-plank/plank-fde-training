@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { PolicyTable } from "@/app/policies/_components/policy-table";
 import { SiteHeader } from "@/components/site-header";
 import { listPolicies } from "@/lib/policies";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Policies",
   description: "The rules the company runs on, each owned by a team.",
 };
 
-export default async function PoliciesPage() {
-  const policies = await listPolicies();
+async function Policies() {
+  await requireUser("viewer");
+  return <PolicyTable policies={await listPolicies()} />;
+}
 
+export default function PoliciesPage() {
   return (
     <>
       <SiteHeader />
@@ -21,7 +26,15 @@ export default async function PoliciesPage() {
           The rules the company runs on, each owned by a team.
         </p>
         <div className="mt-8">
-          <PolicyTable policies={policies} />
+          <Suspense
+            fallback={
+              <p className="text-sm text-muted-foreground">
+                Loading the policies…
+              </p>
+            }
+          >
+            <Policies />
+          </Suspense>
         </div>
       </main>
     </>

@@ -4,6 +4,7 @@
 
 import { refresh } from "next/cache";
 
+import { requireUser } from "@/lib/auth";
 import { createVendor, VendorInput } from "@/lib/entities/vendor";
 import { fromForm, type EntityState } from "@/lib/entity-model";
 
@@ -12,6 +13,7 @@ export async function addVendor(
   _state: EntityState,
   form: FormData,
 ): Promise<EntityState> {
+  await requireUser("agent");
   const input = VendorInput.safeParse(fromForm(form, ["payment_terms_days"]));
   if (!input.success) return { error: input.error.issues[0].message };
   try {

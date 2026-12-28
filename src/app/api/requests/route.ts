@@ -4,17 +4,22 @@ import {
   type PostResponse,
 } from "@/app/api/requests/types";
 import { createRequest, listRequests, RequestInput } from "@/lib/requests";
+import { authorized } from "@/lib/auth";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const user = await authorized(request, "viewer");
+  if (user instanceof Response) return user;
   // listRequests awaits io(), so this answers at request time, not build time.
   const body: GetResponse = { requests: await listRequests() };
   return Response.json(body);
 }
 
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let input: unknown;
   try {
     input = await request.json();

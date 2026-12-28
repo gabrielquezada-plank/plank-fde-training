@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { lastSync, listTickets, type StoredTicket } from "@/lib/tickets";
 import { ticketRef } from "@/lib/unified";
+import { requireUser } from "@/lib/auth";
 
 /** A day and time in UTC, such as 22 Dec 2026, 16:39. */
 const when = (iso: string) =>
@@ -45,6 +46,7 @@ function Applied({
 
 /** The local copy of the tickets, and when it was last pulled. */
 export async function Tickets() {
+  await requireUser("viewer");
   const [tickets, sync] = await Promise.all([listTickets(), lastSync()]);
   return (
     <div className="space-y-4">

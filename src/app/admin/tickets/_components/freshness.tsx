@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/card";
 import { cacheSummary } from "@/lib/cache";
 import { freshness } from "@/lib/freshness";
+import { requireUser } from "@/lib/auth";
 
 /** A lag in seconds as people read it: 2 s, 80 s, 14 min, 3 h. */
 export function lag(seconds: number | null): string {
@@ -25,6 +26,7 @@ const plural = (n: number, one: string, many = `${one}s`) =>
  * did: a hit or a stale read is served from the cache.
  */
 export async function Freshness() {
+  await requireUser("viewer");
   const [f, c] = await Promise.all([freshness(), cacheSummary()]);
   const served = c.hits + c.stale;
   const cards = [

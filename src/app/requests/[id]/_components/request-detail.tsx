@@ -15,6 +15,8 @@ import { customer } from "@/lib/customer";
 import { listRecordings } from "@/lib/recordings";
 import { latestReport } from "@/lib/reports";
 import { getRequest } from "@/lib/requests";
+import { requireUser } from "@/lib/auth";
+import { permits } from "@/lib/roles";
 
 // UTC so the server renders the same text wherever it runs.
 const fullTime = new Intl.DateTimeFormat("en-US", {
@@ -25,6 +27,8 @@ const fullTime = new Intl.DateTimeFormat("en-US", {
 
 /** One request in full. An unknown id renders the not-found page. */
 export async function RequestDetail({ id }: { id: string }) {
+  const { role } = await requireUser("viewer");
+  const works = permits(role, "agent");
   const [request, report, recordings, documents] = await Promise.all([
     getRequest(id),
     latestReport(id),
@@ -54,12 +58,14 @@ export async function RequestDetail({ id }: { id: string }) {
         </time>
       </p>
       <p className="mt-8 max-w-prose whitespace-pre-wrap">{request.details}</p>
-      <div className="mt-8">
-        <StatusButtons id={request.id} status={request.status} />
-      </div>
+      {works && (
+        <div className="mt-8">
+          <StatusButtons id={request.id} status={request.status} />
+        </div>
+      )}
       <Documents documents={documents} />
-      <Research id={request.id} report={report} />
-      <Recordings id={request.id} recordings={recordings} />
+      <Research id={request.id} report={report} works={works} />
+      <Recordings id={request.id} recordings={recordings} works={works} />
     </article>
   );
 }

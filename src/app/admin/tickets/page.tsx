@@ -8,6 +8,7 @@ import {
   SyncButton,
 } from "@/app/admin/tickets/_components/sync-button";
 import { Tickets } from "@/app/admin/tickets/_components/tickets";
+import { Allowed } from "@/components/signed-in";
 
 export const metadata: Metadata = {
   title: "Tickets · Admin",
@@ -28,8 +29,10 @@ export default function AdminTicketsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-2">
-          <SyncButton />
-          <ReconcileButton />
+          <Allowed role="agent">
+            <SyncButton />
+            <ReconcileButton />
+          </Allowed>
         </div>
       </div>
       <div className="mt-6">

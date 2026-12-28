@@ -9,6 +9,10 @@ import { query } from "@/lib/db";
 import { removeRequest } from "@/lib/request-actions";
 import { createRequest, deleteRequest, listRequests } from "@/lib/requests";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 // refresh() only works inside a real Server Action; record the call instead.
 vi.mock("next/cache", async (original) => ({

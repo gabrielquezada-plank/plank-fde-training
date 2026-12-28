@@ -11,6 +11,10 @@ import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+
 const model = vi.hoisted(() => ({ current: undefined as unknown }));
 
 vi.mock("@/lib/routing", async (importOriginal) => {

@@ -5,24 +5,19 @@ import { notFound } from "next/navigation";
 
 import { MarkdownBody } from "@/app/policies/[slug]/_components/markdown-body";
 import { SiteHeader } from "@/components/site-header";
-import { getPolicy, listPolicies } from "@/lib/policies";
+import { getPolicy } from "@/lib/policies";
+import { currentUser, requireUser } from "@/lib/auth";
 
-// Every policy is prerendered at build time. Any other slug renders on
-// request and calls notFound(), which answers with a 404.
-//
-// The page reads the slug outside <Suspense> on purpose: a streamed shell
-// would send a 200 before notFound() ran. So navigations here block on the
-// server instead of being instant.
+// The whole page waits for the caller, so navigations here block on the server
+// instead of being instant. An unknown slug shows not-found.tsx with a 200:
+// the response has started by the time the caller is known.
 export const instant = false;
-
-export async function generateStaticParams() {
-  const policies = await listPolicies();
-  return policies.map(({ slug }) => ({ slug }));
-}
 
 export async function generateMetadata({
   params,
 }: PageProps<"/policies/[slug]">): Promise<Metadata> {
+  // A title is content too: only a user gets it.
+  if (!(await currentUser())) return {};
   const policy = await getPolicy((await params).slug);
   if (!policy) return {};
   return { title: policy.title, description: policy.summary };
@@ -31,6 +26,7 @@ export async function generateMetadata({
 export default async function PolicyPage({
   params,
 }: PageProps<"/policies/[slug]">) {
+  await requireUser("viewer");
   const policy = await getPolicy((await params).slug);
   if (!policy) notFound();
 

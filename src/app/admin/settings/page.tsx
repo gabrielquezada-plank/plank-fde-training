@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { commit, environment } from "@/lib/config";
+import { SignedIn } from "@/components/signed-in";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -25,26 +26,28 @@ export default function SettingsPage() {
   return (
     <>
       <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Deployment</CardTitle>
-          <CardDescription>
-            Where this copy of WorkBot is running.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3">
-            <dt className="text-muted-foreground">Environment</dt>
-            <dd>
-              <Badge variant={environmentBadge[environment]}>
-                {environment}
-              </Badge>
-            </dd>
-            <dt className="text-muted-foreground">Commit</dt>
-            <dd className="font-mono">{commit}</dd>
-          </dl>
-        </CardContent>
-      </Card>
+      <SignedIn role="viewer">
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Deployment</CardTitle>
+            <CardDescription>
+              Where this copy of WorkBot is running.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3">
+              <dt className="text-muted-foreground">Environment</dt>
+              <dd>
+                <Badge variant={environmentBadge[environment]}>
+                  {environment}
+                </Badge>
+              </dd>
+              <dt className="text-muted-foreground">Commit</dt>
+              <dd className="font-mono">{commit}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+      </SignedIn>
     </>
   );
 }

@@ -11,6 +11,7 @@ import { rateLimited } from "@/lib/rate-limit";
 import { requestSummary } from "@/lib/requests";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
+import { authorized } from "@/lib/auth";
 
 // A page can take a while to write; the same limit as the chat route.
 export const maxDuration = 60;
@@ -20,6 +21,8 @@ const badRequest = (issues: BadRequest["issues"]) =>
 
 /** Streams the model's JSONL patches straight through, as plain text. */
 export async function POST(request: Request) {
+  const user = await authorized(request, "agent");
+  if (user instanceof Response) return user;
   let input: unknown;
   try {
     input = await request.json();

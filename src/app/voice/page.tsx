@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { VoiceLine } from "@/components/voice-line";
 import { customer } from "@/lib/customer";
 import { TEAM_LABELS } from "@/lib/requests";
+import { SignedIn } from "@/components/signed-in";
 
 export const metadata: Metadata = {
   title: "Voice line",
@@ -26,7 +27,12 @@ export default function VoicePage() {
               over it.
             </p>
           </div>
-          <VoiceLine assistant={customer.assistant} teamLabels={TEAM_LABELS} />
+          <SignedIn role="agent">
+            <VoiceLine
+              assistant={customer.assistant}
+              teamLabels={TEAM_LABELS}
+            />
+          </SignedIn>
         </div>
       </main>
     </>

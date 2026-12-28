@@ -392,12 +392,45 @@ knowledge search is restricted before it ranks.
   among them) until it is replaced, rather than storing a caller as a tenant. So rolling back to it needs the
   database restored too.
 
+## Users, roles and keys
+
+A caller proves who they are with a key. A service sends it on every request
+(`Authorization: Bearer wb_…`); a person exchanges it at `/sign-in` for a 7-day session.
+
+| Role   | May                                                                                    |
+| ------ | -------------------------------------------------------------------------------------- |
+| nobody | the home page, the chat, the settings of their own browser's memory                    |
+| viewer | read the requests, the policies, the dashboards page and the admin pages               |
+| agent  | also file and work on requests, use the voice line, review the inbox, sync the tickets |
+| admin  | also delete requests, change the prompts, and add users and keys                       |
+
+**Make the first admin** in the terminal, since `/admin/users` needs one:
+
+```sh
+pnpm users add "<name>" --role admin
+```
+
+It writes to the database `DATABASE_URL` names, for the customer `CUSTOMER` names, and prints
+the key once. A deployment has its own database, so run it once against each. If every admin
+key is lost, `pnpm users key "<name>"` issues another.
+
+- **Replace a key:** issue a second one, move to it, then revoke the first. Both work until then.
+- **Revoking a key** also ends every session it started, on the next request.
+- **What is stored:** a SHA-256 hash of each key and session token, and a key's last 4 characters.
+- **Where the check is:** `requireUser(role)` starts every protected page and Server Action, and
+  `authorized(request, role)` every route (`src/lib/auth.ts`). The redirect in `src/proxy.ts`
+  only looks for a cookie. `src/lib/auth.test.ts` finds every action, route and page on disk,
+  and fails when one has no check and isn't on its public list.
+- **A generated entity** with `access: "employee"` gets the checks: a viewer reads it and an
+  agent adds to it. With `"customer"` it is public.
+
 ## Not built
 
-- **A user's preferences,** the level after the environment. WorkBot has no user accounts
-  yet, only a visitor cookie.
-- **Sign-in.** Anyone who opens `/admin` or calls its API can use it, the generated pages
-  included. `access` in a description only decides where the files go.
+- **A user's preferences,** the level after the environment. WorkBot has users now, but no
+  setting of their own.
+- **Changing a user's role, or removing a user.** Revoke their keys, and add them again under
+  another name.
+- **Sign-in with a customer's own identity provider.** A person signs in with a key.
 - **Several tenants in one deployment.** Each has its own build, though they can share a
   database.
 - **Knowledge per tenant.** Every tenant reads the same `content/knowledge/`, and Harbor Dental

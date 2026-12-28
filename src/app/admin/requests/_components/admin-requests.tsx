@@ -1,9 +1,12 @@
 import { DeleteRequestButton } from "@/app/admin/requests/_components/delete-request-button";
 import { RequestTable } from "@/components/request-table";
 import { listRequests } from "@/lib/requests";
+import { requireUser } from "@/lib/auth";
+import { permits } from "@/lib/roles";
 
-/** Every request, newest first, each with a Delete button. */
+/** Every request, newest first, with a Delete button for an admin. */
 export async function AdminRequests() {
+  const { role } = await requireUser("viewer");
   const requests = await listRequests();
   if (requests.length === 0) {
     return (
@@ -13,9 +16,13 @@ export async function AdminRequests() {
   return (
     <RequestTable
       requests={requests}
-      actions={(request) => (
-        <DeleteRequestButton id={request.id} title={request.title} />
-      )}
+      actions={
+        permits(role, "admin")
+          ? (request) => (
+              <DeleteRequestButton id={request.id} title={request.title} />
+            )
+          : undefined
+      }
     />
   );
 }

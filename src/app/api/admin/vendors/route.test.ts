@@ -1,6 +1,6 @@
 // Generated from content/entities/vendor.json by pnpm generate. Don't edit.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/admin/vendors/route";
 import {
@@ -9,6 +9,10 @@ import {
   PostResponse,
 } from "@/app/api/admin/vendors/types";
 import { query } from "@/lib/db";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 const post = (body: string) =>
   POST(
@@ -59,7 +63,9 @@ describe("/api/admin/vendors", () => {
   it("GET returns every vendor", async () => {
     await post(JSON.stringify({ name: "Sample Name" }));
 
-    const response = await GET();
+    const response = await GET(
+      new Request("http://localhost/api/admin/vendors"),
+    );
 
     expect(response.status).toBe(200);
     expect(GetResponse.parse(await response.json()).vendors).toHaveLength(1);

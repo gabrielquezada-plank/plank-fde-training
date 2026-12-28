@@ -157,6 +157,7 @@ export async function list${Plural}(): Promise<${Name}[]> {
 
 function actionsFile(entity: Entity): string {
   const Name = pascal(entity.name);
+  const signedIn = entity.access === "employee";
   const numbers = entity.fields
     .filter((f) => f.type === "number")
     .map((f) => f.name);
@@ -165,7 +166,7 @@ function actionsFile(entity: Entity): string {
 
 import { refresh } from "next/cache";
 
-import { create${Name}, ${Name}Input } from "@/lib/entities/${entity.name}";
+${signedIn ? 'import { requireUser } from "@/lib/auth";\n' : ""}import { create${Name}, ${Name}Input } from "@/lib/entities/${entity.name}";
 import { fromForm, type EntityState } from "@/lib/entity-model";
 
 /** Adds a ${entity.name} from the form; a refused field comes back by name. */
@@ -173,7 +174,7 @@ export async function add${Name}(
   _state: EntityState,
   form: FormData,
 ): Promise<EntityState> {
-  const input = ${Name}Input.safeParse(fromForm(form, ${q(numbers)}));
+${signedIn ? '  await requireUser("agent");\n' : ""}  const input = ${Name}Input.safeParse(fromForm(form, ${q(numbers)}));
   if (!input.success) return { error: input.error.issues[0].message };
   try {
     await create${Name}(input.data);
@@ -226,24 +227,29 @@ function routeFile(entity: Entity): string {
   const Plural = pascal(entity.plural);
   const { api } = places(entity);
   const types = `@/${api.replace(/^src\//, "")}/types`;
+  const signedIn = entity.access === "employee";
+  const check = (role: string) =>
+    signedIn
+      ? `  const user = await authorized(request, "${role}");\n  if (user instanceof Response) return user;\n`
+      : "";
   return `${header(`${entity.name}.json`)}
 import {
   type BadRequest,
   type GetResponse,
   type PostResponse,
 } from "${types}";
-import { create${Name}, list${Plural}, ${Name}Input } from "@/lib/entities/${entity.name}";
+${signedIn ? 'import { authorized } from "@/lib/auth";\n' : ""}import { create${Name}, list${Plural}, ${Name}Input } from "@/lib/entities/${entity.name}";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
 
-export async function GET() {
-  const body: GetResponse = { ${entity.plural}: await list${Plural}() };
+export async function GET(${signedIn ? "request: Request" : ""}) {
+${check("viewer")}  const body: GetResponse = { ${entity.plural}: await list${Plural}() };
   return Response.json(body);
 }
 
 export async function POST(request: Request) {
-  let input: unknown;
+${check("agent")}  let input: unknown;
   try {
     input = await request.json();
   } catch {
@@ -276,6 +282,13 @@ function sample(field: Field): unknown {
   return `Sample ${field.label}`.slice(0, field.max ?? 100);
 }
 
+/** The generated test runs as a signed-in user; src/lib/auth.test.ts checks that each route refuses without one. */
+const STUB = `
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
+`;
+
 function testFile(entity: Entity): string {
   const { api, url } = places(entity);
   const route = `@/${api.replace(/^src\//, "")}`;
@@ -289,16 +302,17 @@ function testFile(entity: Entity): string {
   const nulls = Object.fromEntries(
     entity.fields.filter(optional).map((f) => [f.name, null]),
   );
+  const signedIn = entity.access === "employee";
   const [first] = required;
   const { [first.name]: _, ...withoutFirst } = body;
   void _;
   return `${header(`${entity.name}.json`)}
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it${signedIn ? ", vi" : ""} } from "vitest";
 
 import { GET, POST } from "${route}/route";
 import { BadRequest, GetResponse, PostResponse } from "${route}/types";
 import { query } from "@/lib/db";
-
+${signedIn ? STUB : ""}
 const post = (body: string) =>
   POST(
     new Request("http://localhost${url}", {
@@ -339,7 +353,7 @@ describe("${url}", () => {
   it("GET returns every ${entity.name}", async () => {
     await post(JSON.stringify(${q(body)}));
 
-    const response = await GET();
+    const response = await GET(${signedIn ? `new Request("http://localhost${url}")` : ""});
 
     expect(response.status).toBe(200);
     expect(GetResponse.parse(await response.json()).${entity.plural}).toHaveLength(1);
@@ -367,16 +381,16 @@ function pageFile(entity: Entity): string {
           <Rows />
         </Suspense>
       </div>
-      <h2 className="mt-10 text-xl font-semibold">Add a ${entity.name}</h2>
+      ${admin ? '<Allowed role="agent">' : ""}<h2 className="mt-10 text-xl font-semibold">Add a ${entity.name}</h2>
       <div className="mt-4">
         <EntityForm fields={FIELDS} action={add${Name}} submitLabel="Add the ${entity.name}" />
-      </div>`;
+      </div>${admin ? "</Allowed>" : ""}`;
   return `${header(`${entity.name}.json`)}
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EntityForm } from "@/components/entity-form";
-${admin ? "" : 'import { SiteHeader } from "@/components/site-header";\n'}import {
+${admin ? 'import { Allowed } from "@/components/signed-in";\n' : ""}${admin ? "" : 'import { SiteHeader } from "@/components/site-header";\n'}import {
   Table,
   TableBody,
   TableCell,
@@ -384,7 +398,7 @@ ${admin ? "" : 'import { SiteHeader } from "@/components/site-header";\n'}import
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { list${Plural} } from "@/lib/entities/${entity.name}";
+${admin ? 'import { requireUser } from "@/lib/auth";\n' : ""}import { list${Plural} } from "@/lib/entities/${entity.name}";
 import { add${Name} } from "@/lib/entities/${entity.name}-actions";
 import type { Field } from "@/lib/entity-model";
 
@@ -396,7 +410,7 @@ export const metadata: Metadata = {
 };
 
 async function Rows() {
-  const rows = await list${Plural}();
+${admin ? '  await requireUser("viewer");\n' : ""}  const rows = await list${Plural}();
   if (rows.length === 0)
     return <p className="text-sm text-muted-foreground">No ${entity.plural} yet.</p>;
   return (

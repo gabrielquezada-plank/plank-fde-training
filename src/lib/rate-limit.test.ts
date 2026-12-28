@@ -79,9 +79,9 @@ describe("callerKey", () => {
   const request = (headers: Record<string, string>) =>
     new Request("http://localhost/api/chat", { headers });
 
-  it("is the visitor cookie when there is one", () => {
+  it("is the visitor cookie when there is one", async () => {
     expect(
-      callerKey(
+      await callerKey(
         request({
           cookie: "theme=dark; visitor=abc-123",
           "x-forwarded-for": "1.2.3.4",
@@ -90,14 +90,14 @@ describe("callerKey", () => {
     ).toBe("visitor:abc-123");
   });
 
-  it("falls back to the first forwarded IP without a cookie", () => {
-    expect(callerKey(request({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe(
-      "ip:1.2.3.4",
-    );
+  it("falls back to the first forwarded IP without a cookie", async () => {
+    expect(
+      await callerKey(request({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" })),
+    ).toBe("ip:1.2.3.4");
   });
 
-  it("shares one key when there is neither", () => {
-    expect(callerKey(request({}))).toBe("ip:unknown");
+  it("shares one key when there is neither", async () => {
+    expect(await callerKey(request({}))).toBe("ip:unknown");
   });
 });
 

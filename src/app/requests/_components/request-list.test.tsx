@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestList } from "@/app/requests/_components/request-list";
 import { createRequest } from "@/lib/requests";
 import { query } from "@/lib/db";
+
+vi.mock("@/lib/auth", async () =>
+  (await import("@/lib/fixtures/signed-in")).signedIn(),
+);
 
 // RequestList is an async Server Component: await it, then render its JSX.
 const render = async () => renderToStaticMarkup(await RequestList());

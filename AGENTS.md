@@ -23,6 +23,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm routes`         | Chat, extraction and triage evals per model size (API key)       |
 | `pnpm frameworks`     | Research agent on LangGraph, Claude or OpenAI SDK (paid)         |
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
+| `pnpm users`          | Add people and services, issue and revoke their keys             |
 | `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
 
 **Public site:** `site/` is a second Next.js app, `workbot-site`, in the same pnpm
@@ -104,6 +105,12 @@ with the customer's overrides and the environment in one place, `src/lib/setting
 product's rules (`content/rules.rules`) name no team; a customer's go beside its file, as
 `<id>.rules`. Rules are written in a small language. `docs/config.md` has the steps to bring up a tenant,
 add a rule or add an entity.
+
+**Sign-in:** a caller is a user with a role: viewer, agent or admin. `src/lib/auth.ts` is the
+only place that decides. Start every page's data and every Server Action with
+`await requireUser(role)`, before any validation and outside any `try`, and every route with
+`authorized(request, role)`. `src/lib/auth.test.ts` fails on one without a check. Offer a control
+only to a role that can use it, with `Allowed` or `permits`. `docs/config.md` has the roles.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes

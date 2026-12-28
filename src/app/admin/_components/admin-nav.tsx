@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 
 import { ENTITY_PAGES } from "@/lib/entities/pages";
+import { permits, type Role } from "@/lib/roles";
 
 const links = [
   { href: "/admin", label: "Overview", segment: null },
@@ -15,6 +16,12 @@ const links = [
   { href: "/admin/requests", label: "Requests", segment: "requests" },
   { href: "/admin/tickets", label: "Tickets", segment: "tickets" },
   { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
+  {
+    href: "/admin/users",
+    label: "Users",
+    segment: "users",
+    role: "admin" as const,
+  },
   { href: "/admin/settings", label: "Settings", segment: "settings" },
   // The generated entities' pages (content/entities/), by their folder.
   ...ENTITY_PAGES.filter((page) => page.access === "employee").map(
@@ -22,8 +29,11 @@ const links = [
   ),
 ];
 
-/** The admin side navigation. The link for the current page is highlighted. */
-export function AdminNav() {
+/**
+ * The admin side navigation. The link for the current page is highlighted,
+ * and one that needs a higher role than the user's is left out.
+ */
+export function AdminNav({ role = "viewer" }: { role?: Role }) {
   // The segment below /admin: null on /admin itself, otherwise the page's
   // folder, such as "requests" on /admin/requests.
   const segment = useSelectedLayoutSegment();
@@ -33,22 +43,24 @@ export function AdminNav() {
       <p className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
         Admin
       </p>
-      {links.map((link) => {
-        const current = link.segment === segment;
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={current ? "page" : undefined}
-            className={cn(
-              "-mx-3 rounded-lg px-3 py-2 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-              current && "bg-muted text-foreground",
-            )}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
+      {links
+        .filter((link) => !link.role || permits(role, link.role))
+        .map((link) => {
+          const current = link.segment === segment;
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "-mx-3 rounded-lg px-3 py-2 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                current && "bg-muted text-foreground",
+              )}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
     </nav>
   );
 }
