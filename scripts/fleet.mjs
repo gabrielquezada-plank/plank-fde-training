@@ -980,6 +980,11 @@ function checker({ evalCases }) {
         const result = spawnSync(cmd, args, {
           cwd: checkDir(),
           encoding: "utf8",
+          // The injection eval clears tables, so the evals run in memory, as
+          // in CI. A variable set here wins over the one in .env.local.
+          ...(cmd === "node" && {
+            env: { ...process.env, DATABASE_URL: "memory://" },
+          }),
         });
         log += `$ ${cmd} ${args.join(" ")}\n${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `${result.error}\n` : ""}\n`;
         writeFileSync(path, log);
