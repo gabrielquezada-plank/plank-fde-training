@@ -1,5 +1,8 @@
 import { AddUserForm, NewKeyButton } from "@/app/admin/users/_components/forms";
-import { RevokeButton } from "@/app/admin/users/_components/revoke-button";
+import {
+  RevokeButton,
+  RevokeConnectionButton,
+} from "@/app/admin/users/_components/revoke-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -10,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listUsers, requireUser } from "@/lib/auth";
+import { connections } from "@/lib/credentials";
 
 // UTC so the server renders the same text wherever it runs.
 const used = new Intl.DateTimeFormat("en-GB", {
@@ -18,10 +22,18 @@ const used = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const day = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
 /** Everyone with their live keys, and the form that adds someone. */
 export async function Users() {
   await requireUser("admin");
-  const users = await listUsers();
+  const [users, github] = await Promise.all([
+    listUsers(),
+    connections("github"),
+  ]);
   return (
     <>
       <Table>
@@ -30,6 +42,7 @@ export async function Users() {
             <TableHead>Name</TableHead>
             <TableHead>Role</TableHead>
             <TableHead>Keys</TableHead>
+            <TableHead>Connections</TableHead>
             <TableHead className="text-right">New key</TableHead>
           </TableRow>
         </TableHeader>
@@ -72,6 +85,21 @@ export async function Users() {
                     </li>
                   ))}
                 </ul>
+              </TableCell>
+              <TableCell>
+                {github.has(user.id) ? (
+                  <span className="flex items-center gap-3">
+                    <span>
+                      GitHub
+                      <span className="block text-xs text-muted-foreground">
+                        since {day.format(github.get(user.id))}
+                      </span>
+                    </span>
+                    <RevokeConnectionButton userId={user.id} name={user.name} />
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">None</span>
+                )}
               </TableCell>
               <TableCell className="text-right">
                 <NewKeyButton userId={user.id} name={user.name} />

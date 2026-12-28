@@ -15,6 +15,7 @@ import { extract, type Source } from "@/lib/extract";
 import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { createRequest, RequestInput } from "@/lib/requests";
+import { redact } from "@/lib/redact";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
@@ -37,12 +38,13 @@ async function sourceOf(id: string): Promise<Source> {
 /**
  * Marks a document failed once its run has spent its retries, so it never
  * sits at received. A document already filed stays stored: only a step after
- * filing, such as the uploader's notice, can fail then.
+ * filing, such as the uploader's notice, can fail then. The message can quote
+ * the document, so it is redacted.
  */
 export async function markFailed(id: string, message: string): Promise<void> {
   const item = await getItem(id);
   if (!item || item.status === "stored") return;
-  await updateItem(id, { status: "failed", error: message });
+  await updateItem(id, { status: "failed", error: redact(message) });
 }
 
 /**

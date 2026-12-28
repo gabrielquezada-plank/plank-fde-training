@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     // the default limit is 1 MB.
     serverActions: { bodySizeLimit: "50mb" },
   },
+  // pnpm dev would print every action's arguments, a pasted key or token among them.
+  logging: { serverFunctions: false },
   partialPrefetching: true,
   turbopack: {
     rules: {

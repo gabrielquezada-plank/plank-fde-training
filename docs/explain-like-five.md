@@ -409,3 +409,13 @@ to post a comment, and the chat tries, the tool says no. It can't protect an age
 way, because an agent is allowed to post comments, so there WorkBot still relies on the AI's good
 sense. What the chat remembers, and the list of past chats, now belong to the person who signed in
 rather than to the computer.
+
+**Seal tokens and redact traces (a locked box, and a black marker).** Someone who works in WorkBot
+can now give it their own GitHub token, a kind of password, so the tickets it files for them carry
+their name instead of WorkBot's. The token goes into a locked box, and the key to the box is kept
+outside the database, so a stolen copy of the database can't use it. They can take the token back
+at any time, and an admin can remove it too. If their token stops working, WorkBot says so instead
+of quietly filing under its own name. The black marker is for error messages, which sometimes
+repeat what a person typed: emails, phone numbers, card numbers and keys are covered with a
+label such as `[email]` before the error is saved. It knows the usual shapes only, so a name or a
+street address can still get through.

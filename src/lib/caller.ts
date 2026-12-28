@@ -16,6 +16,8 @@ export type TraceContext = {
   prompt?: string;
   /** The caller's role, read by every tool. Without one, it's the public. */
   role?: Role;
+  /** The signed-in user, whose own token a call to a provider uses. */
+  userId?: string;
 };
 
 const store = new AsyncLocalStorage<TraceContext>();

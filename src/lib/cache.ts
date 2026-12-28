@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
+import { redact } from "@/lib/redact";
 import { currentTrace } from "@/lib/tracing";
 
 /**
@@ -54,7 +55,9 @@ export async function cached(
         await store(caller, key, await fetch());
       } catch (error) {
         console.error(
-          `Cache: kept the old ${key}; its replacement failed: ${(error as Error).message}`,
+          redact(
+            `Cache: kept the old ${key}; its replacement failed: ${(error as Error).message}`,
+          ),
         );
       }
     });

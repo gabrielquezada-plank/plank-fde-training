@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { logError } from "@/lib/redact";
 import { GITHUB_REPO } from "@/lib/env";
 import { githubConnect, githubEnabled } from "@/lib/github";
 import { withMcp } from "@/lib/mcp";
@@ -30,7 +31,7 @@ async function run(full: boolean): Promise<SyncState> {
     refresh();
     return full ? { count, missed, gone } : { count };
   } catch (error) {
-    console.error(full ? "reconcileNow:" : "syncNow:", error);
+    logError(full ? "reconcileNow:" : "syncNow:", error);
     return {
       error:
         "The sync failed: GitHub refused the token or didn't answer. The copy below is the last one.",

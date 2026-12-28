@@ -113,7 +113,9 @@ only place that decides. Start every page's data and every Server Action with
 only to a role that can use it, with `Allowed` or `permits`. Every `tool()` names its `access`, the
 lowest role that may call it, and checks it when it runs against the role in `withTrace`
 (`src/lib/caller.ts`); a command that runs tools starts with `asOperator`, and a test uses
-`actingAs`. Never lower a tool's access to make a test pass. `docs/config.md` has the roles.
+`actingAs`. Never lower a tool's access to make a test pass. A
+person's own token is stored only through `src/lib/credentials.ts`, and an error that may quote
+what was sent is logged with `logError` (`src/lib/redact.ts`). `docs/config.md` has the roles.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
 `extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes

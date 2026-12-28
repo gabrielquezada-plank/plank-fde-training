@@ -5,6 +5,7 @@ import {
   type BadRequest,
   type GenerateFailed,
 } from "@/app/api/generate/types";
+import { logError } from "@/lib/redact";
 import { customer } from "@/lib/customer";
 import { generateInstructions } from "@/lib/generate";
 import { rateLimited } from "@/lib/rate-limit";
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
   // The stream's calls start inside the trace and keep it to the end.
   const result = withTrace({ caller: "api", name: "generate" }, () =>
     streamText({
+      // The default logs the error whole, with the request it carries.
+      onError: ({ error }) => logError("generate:", error),
       model: modelFor("generate"),
       system,
       prompt: body.data.prompt,

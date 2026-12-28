@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ClearChats } from "@/app/settings/_components/clear-chats";
+import { Connections } from "@/app/settings/_components/connections";
 import { Memories } from "@/app/settings/_components/memories";
 import { SiteHeader } from "@/components/site-header";
 import { currentUser } from "@/lib/auth";
@@ -42,6 +43,9 @@ export default function SettingsPage() {
             <Memories />
           </Suspense>
         </section>
+        <Suspense fallback={null}>
+          <Connections />
+        </Suspense>
         <section className="mt-12 grid gap-5">
           <div className="grid gap-1">
             <h2 className="text-xl font-semibold">Chats</h2>

@@ -313,6 +313,17 @@ export const SCHEMA: readonly string[] = [
     expires_at timestamptz not null,
     primary key (tenant, hash)
   )`,
+  // The tokens people connect, sealed by src/lib/secrets.ts: key names which
+  // key sealed one, for a rotation.
+  `create table if not exists credentials (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    user_id uuid not null references users (id) on delete cascade,
+    provider text not null,
+    sealed text not null,
+    key text not null,
+    created_at timestamptz not null default now(),
+    primary key (tenant, user_id, provider)
+  )`,
   // Day 30: a tenant is a customer. The column that held who made a call, a
   // visitor or the terminal, becomes caller. The guard looks for caller, not
   // tenant: the next statements add a tenant column of their own.

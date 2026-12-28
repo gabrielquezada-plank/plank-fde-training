@@ -2,6 +2,7 @@
 
 import { ConfirmButton } from "@/components/confirm-button";
 import { endKey } from "@/lib/auth-actions";
+import { revokeConnection } from "@/lib/credential-actions";
 
 /** Ends a key, behind a confirmation: its sessions end with it. */
 export function RevokeButton({
@@ -21,6 +22,28 @@ export function RevokeButton({
       confirmLabel="Revoke"
       variant="ghost"
       aria-label={`Revoke the key of ${name} ending in ${last4}`}
+    >
+      Revoke
+    </ConfirmButton>
+  );
+}
+
+/** Deletes the token someone connected, behind a confirmation. */
+export function RevokeConnectionButton({
+  userId,
+  name,
+}: {
+  userId: string;
+  name: string;
+}) {
+  return (
+    <ConfirmButton
+      action={() => revokeConnection(userId)}
+      title="Revoke this connection?"
+      description={`WorkBot deletes the GitHub token ${name} connected, and files their tickets with its own from now on. The token still works elsewhere until ${name} deletes it on GitHub.`}
+      confirmLabel="Revoke"
+      variant="ghost"
+      aria-label={`Revoke the GitHub connection of ${name}`}
     >
       Revoke
     </ConfirmButton>
