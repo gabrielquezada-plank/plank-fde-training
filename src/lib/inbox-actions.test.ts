@@ -110,7 +110,9 @@ describe("uploadDocuments", () => {
 
     const state = await uploadDocuments({}, form(pdf("a.pdf"), renamed));
 
-    expect(state.error).toBe("invoice.pdf isn't a PDF, PNG, JPEG, or WebP.");
+    expect(state.error).toBe(
+      "invoice.pdf isn't a PDF, PNG, JPEG, WebP, or Word file.",
+    );
     expect(await query("select * from rate_limits")).toEqual([]);
     expect(await listInbox()).toEqual([]);
     expect(send).not.toHaveBeenCalled();

@@ -23,16 +23,33 @@ import {
 } from "ai";
 import { z } from "zod";
 
-import { formatOf, type MediaType } from "@/lib/files";
+import { docxText } from "@/lib/docx";
+import {
+  checkUpload,
+  formatOf,
+  MAX_WORD_TEXT,
+  type MediaType,
+  type UploadType,
+  WORD,
+} from "@/lib/files";
 import { pdfPages, scanned } from "@/lib/pdf";
 import type { Usage } from "@/lib/providers";
 import { extractText, fetchPage, type WebOptions } from "@/lib/tools/web";
 
-/** Where a document comes from: its text, a public page, or a file. */
+/**
+ * What the model is sent: text, a public page, a Word document's text with
+ * its changes marked, or a file.
+ */
 export type Source =
   | { kind: "text"; text: string }
   | { kind: "url"; url: string }
+  | { kind: "word"; text: string }
   | { kind: "file"; data: Uint8Array; mediaType: MediaType };
+
+/** A document as it came in, before route() chooses how to send it. */
+export type Given =
+  | Exclude<Source, { kind: "file" }>
+  | { kind: "file"; data: Uint8Array; mediaType: UploadType };
 
 /** Text past this many characters is cut. */
 export const MAX_TEXT = 20_000;
@@ -60,16 +77,24 @@ export type Path = (typeof PATHS)[number];
  * that has no text, an image and a PDF
  * whose text can't be read go as the file, and so does one with more text
  * than MAX_TEXT, since the cut would lose its last pages. force sends any
- * file as it is, to compare the 2. Text and web pages have no path.
+ * file as it is, to compare the 2, except a Word document, which the
+ * model takes only as text. Text and web pages have no path.
  */
 export async function route(
-  source: Source,
+  given: Given,
   force?: "file",
 ): Promise<{ source: Source; path: Path | null }> {
-  if (source.kind !== "file") return { source, path: null };
-  const file = { source, path: "file" as const };
-  if (force || source.mediaType !== "application/pdf") return file;
-  const pages = await pdfPages(source.data).catch(() => []);
+  if (given.kind !== "file") return { source: given, path: null };
+  const { data, mediaType } = given;
+  if (mediaType === WORD) {
+    return { source: { kind: "word", text: docxText(data) }, path: "text" };
+  }
+  const file = {
+    source: { kind: "file" as const, data, mediaType },
+    path: "file" as const,
+  };
+  if (force || mediaType !== "application/pdf") return file;
+  const pages = await pdfPages(data).catch(() => []);
   const text = pages.map((page, i) => `Page ${i + 1}\n${page}`).join("\n\n");
   // A page with no text among typed ones is likely a scan the text would lose.
   const wordless = pages.some((page) => !/[\p{L}\p{N}]/u.test(page));
@@ -96,6 +121,16 @@ export async function content(
         { type: "text", text: `Page: ${url}\nTitle: ${title}\n\n${text}` },
       ];
     }
+    case "word":
+      if (source.text.length > MAX_WORD_TEXT) {
+        throw new Error("The Word document has too much text.");
+      }
+      return [
+        {
+          type: "text",
+          text: `A Word document. Its tracked changes are marked in place: [+inserted+] and [-deleted-]. Read it as it stands with them accepted.\n\n${source.text}`,
+        },
+      ];
     case "file":
       if (source.data.byteLength > MAX_FILE_BYTES) {
         throw new Error("The file is over 10 MB.");
@@ -105,19 +140,21 @@ export async function content(
 }
 
 /**
- * A source for a path or an address: http(s) is a page; a PDF or an image, by
- * its bytes, is a file; .html is the page's text; anything else is read as
+ * A document at a path or an address: http(s) is a page; a PDF, an image or a
+ * Word document, by its bytes, is a file; .html is the page's text; anything else is read as
  * text.
  */
-export async function fromPath(path: string): Promise<Source> {
+export async function fromPath(path: string): Promise<Given> {
   if (/^https?:\/\//i.test(path)) return { kind: "url", url: path };
   const data = new Uint8Array(await readFile(path));
   const format = formatOf(data);
-  if (format === "docx" || format === "xlsx") {
-    throw new Error(`${path}: WorkBot can't read Word or Excel files yet.`);
+  if (format === "xlsx") {
+    throw new Error(`${path}: WorkBot can't read Excel files yet.`);
   }
   if (format) {
     if (data.length > MAX_FILE_BYTES) throw new Error(`${path} is over 10 MB.`);
+    const checked = checkUpload(data);
+    if ("problem" in checked) throw new Error(`${path} ${checked.problem}.`);
     return { kind: "file", data, mediaType: format };
   }
   const text = new TextDecoder().decode(data);

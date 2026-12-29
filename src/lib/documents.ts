@@ -2,11 +2,13 @@ import { generateText, type LanguageModel, Output } from "ai";
 import { io } from "next/cache";
 import { z } from "zod";
 
+import { changesIn } from "@/lib/docx";
 import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
 import { applyRules } from "@/lib/rules";
 import { fromDocument, upsertContact } from "@/lib/unified";
 import {
+  type Contract,
   type Email,
   type Invoice,
   type JobPosting,
@@ -18,6 +20,8 @@ import {
 import {
   content,
   extract,
+  type Extraction,
+  type Given,
   type Path,
   PATHS,
   route,
@@ -43,7 +47,7 @@ export const Classification = z.object({
   kind: z
     .enum(KINDS)
     .describe(
-      "What the document is. invoice: a bill or a receipt asking for or confirming payment for goods or services, with amounts. email: an email message, with From and To lines or a greeting and sign-off sent by email. letter: a posted letter, or a form filled in by hand or on screen (sign-in sheets, request forms, applications). job: a job posting or vacancy advertising a position.",
+      "What the document is. invoice: a bill or a receipt asking for or confirming payment for goods or services, with amounts. email: an email message, with From and To lines or a greeting and sign-off sent by email. letter: a posted letter, or a form filled in by hand or on screen (sign-in sheets, request forms, applications), even one about a contract. job: a job posting or vacancy advertising a position. contract: an agreement between named parties that sets out what each must do, with terms such as its dates, termination or governing law, whether signed or still a draft.",
     ),
 });
 
@@ -72,7 +76,8 @@ export type ExtractedDocument =
   | { type: "invoice"; data: Invoice }
   | { type: "email"; data: Email }
   | { type: "letter"; data: Letter }
-  | { type: "job"; data: JobPosting };
+  | { type: "job"; data: JobPosting }
+  | { type: "contract"; data: Contract };
 
 const amount = (value: number) =>
   value.toLocaleString("en-US", {
@@ -191,6 +196,36 @@ export function toRequest(document: ExtractedDocument): RequestInput {
           priority: "normal" as const,
         };
       }
+      case "contract": {
+        const { data } = document;
+        return {
+          title: `Review contract: ${data.title}`,
+          details:
+            lines(
+              [
+                "Parties",
+                data.parties
+                  .map(({ name, role }) => (role ? `${name} (${role})` : name))
+                  .join(", "),
+              ],
+              ["Starts", data.effective],
+              ["Ends", data.ends],
+              ["Renewal", data.renewal],
+              ["Notice to end it", data.termination.notice],
+              ["Governing law", data.law],
+            ) +
+            list(
+              "Changes",
+              data.changes.map(({ type, text }) => `${type}: ${text}`),
+            ) +
+            list(
+              "Obligations",
+              data.obligations.map(({ party, duty }) => `${party}: ${duty}`),
+            ),
+          team: customer.filing.kinds.contract,
+          priority: "normal" as const,
+        };
+      }
     }
   })();
   return {
@@ -306,6 +341,34 @@ export async function listDocuments(
   return rows.map((row) => StoredDocument.parse(row));
 }
 
+/**
+ * Reads a document into its kind's record, with the fields to check. A Word
+ * contract's changes are exact in its text, so they come from there: a
+ * deletion the model missed can't go unnoticed.
+ */
+export async function read(
+  source: Source,
+  kind: Kind,
+  model: LanguageModel,
+  web: WebOptions = {},
+): Promise<Extraction<Record<string, unknown>>> {
+  const { data, confidence, review, ...rest } = await extract(
+    source,
+    schemas[kind],
+    model,
+    { web },
+  );
+  if (kind === "contract" && source.kind === "word") {
+    return {
+      ...rest,
+      data: { ...data, changes: changesIn(source.text) },
+      confidence: { ...confidence, changes: 1 },
+      review: review.filter((field) => field !== "changes"),
+    };
+  }
+  return { ...rest, data, confidence, review: toReview(kind, data, review) };
+}
+
 export type Ingested = {
   request: WorkRequest;
   document: StoredDocument;
@@ -318,21 +381,19 @@ export type Ingested = {
  * if an extraction is retried.
  */
 export async function ingest(
-  given: Source,
+  given: Given,
   name: string,
   model: LanguageModel,
   web: WebOptions = {},
 ): Promise<Ingested> {
   const { source, path } = await route(given);
   const classified = await classify(source, model, web);
-  const extraction = await extract(source, schemas[classified.kind], model, {
-    web,
-  });
+  const extraction = await read(source, classified.kind, model, web);
   const input = RequestInput.parse(
     toRequest({
       type: classified.kind,
       data: extraction.data,
-    } as ExtractedDocument),
+    } as unknown as ExtractedDocument),
   );
   const request = await createRequest(input);
   let document: StoredDocument;
@@ -343,7 +404,7 @@ export async function ingest(
       name: clip(name.trim() || "document", 200),
       data: extraction.data,
       confidence: extraction.confidence,
-      review: toReview(classified.kind, extraction.data, extraction.review),
+      review: extraction.review,
       path,
     });
   } catch (error) {

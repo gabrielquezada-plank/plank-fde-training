@@ -4,7 +4,7 @@ import { z } from "zod";
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
 import { SOURCES } from "@/lib/eval";
-import { extract, route, type Source } from "@/lib/extract";
+import { extract, type Given, route } from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
 
 /**
@@ -95,7 +95,7 @@ export type Row = {
  */
 export async function evaluate(
   file: string,
-  given: Source,
+  given: Given,
   expected: Pick<Expected[string], "kind" | "fields">,
   model: LanguageModel,
 ): Promise<Row> {

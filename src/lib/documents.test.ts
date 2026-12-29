@@ -1,6 +1,8 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WORD } from "@/lib/files";
+import { AGREEMENT, docxFrom } from "@/lib/fixtures/docx";
 import { pdfOf } from "@/lib/fixtures/pdf";
 import { findContacts } from "@/lib/tickets";
 
@@ -272,6 +274,53 @@ describe("ingest's path", () => {
   });
 });
 
+describe("ingest of a Word contract", () => {
+  it("files it with the new law, and takes the changes from the text, not the model", async () => {
+    const contract = {
+      title: "Vehicle Tracking Subscription Agreement",
+      parties: [
+        { name: "Fieldstone Supply", role: "Customer" },
+        { name: "Routewise Telematics, Inc.", role: "Provider" },
+      ],
+      effective: "2026-10-01",
+      ends: "2027-09-30",
+      renewal: "Renews for 12-month terms.",
+      obligations: [{ party: "Fieldstone Supply", duty: "Pay $54 a vehicle" }],
+      termination: { notice: "30 days", causes: ["Insolvency"] },
+      law: "California",
+      // The model missed the deletions.
+      changes: [{ type: "inserted", text: "California" }],
+    };
+    const { mock, calls } = scripted(
+      { kind: "contract" },
+      { data: contract, confidence: scores(contract, ["changes"]) },
+    );
+    const { request, document } = await ingest(
+      { kind: "file", data: docxFrom(AGREEMENT, "Dana"), mediaType: WORD },
+      "routewise.docx",
+      mock,
+    );
+
+    expect(JSON.stringify(calls[1])).toContain("[-Delaware-][+California+]");
+    expect(request).toMatchObject({
+      title: "Review contract: Vehicle Tracking Subscription Agreement",
+      team: "finance",
+    });
+    expect(request.details).toContain("Governing law: California");
+    expect(request.details).toContain("- deleted: Delaware");
+    expect(document).toMatchObject({ path: "text", review: [] });
+    expect(document.data).toMatchObject({
+      law: "California",
+      changes: [
+        { type: "deleted", text: "60" },
+        { type: "inserted", text: "30" },
+        { type: "deleted", text: "Delaware" },
+        { type: "inserted", text: "California" },
+      ],
+    });
+  });
+});
+
 describe("ingest when the record can't be saved", () => {
   it("removes the request it created, so a retry doesn't file it twice", async () => {
     const { mock } = scripted(
@@ -388,7 +437,7 @@ describe("submitDocument", () => {
       error: "Choose a document to file.",
     });
     expect(await submitDocument({}, form("<p>Hello</p>"))).toEqual({
-      error: "acme.pdf isn't a PDF, PNG, JPEG, or WebP.",
+      error: "acme.pdf isn't a PDF, PNG, JPEG, WebP, or Word file.",
     });
     expect(calls).toHaveLength(0);
   });

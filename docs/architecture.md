@@ -159,12 +159,15 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 1. **Upload:** up to 10 files of 10 MB are saved in `inbox`, and one `document/received`
    event per file goes to Inngest (`lib/inbox-actions.ts`). Every upload path decides what a
    file is from its bytes (`lib/files.ts`), never from its name or declared type, and refuses
-   anything but a PDF or an image before the rate limit and any model call.
+   anything but a PDF, an image or a Word file before the rate limit and any model call.
 2. **Choose the path:** a PDF with a text layer goes to the model as its pages' text, and a
    scan or an image goes as the file (`route` in `lib/extract.ts`). A PDF counts as a scan under
    50 letters and digits a page on average (`lib/pdf.ts`), or when any page has no text at all.
    Scanned pages that carry a little text, such as a stamp, can still be lost behind typed ones.
    The path is kept on the document and shown on the request page.
+   A Word file always goes as its text, read from `word/document.xml` with each tracked change
+   in place, `[+inserted+]` or `[-deleted-]` (`lib/docx.ts`). It is never cut: one over 200,000
+   characters is refused at upload. Headers, footers, footnotes and comments are not read.
 3. **Classify, then extract:** each is a step on Haiku. Extraction retries up to 3 times with
    the validation error, and scores each field (`lib/extract.ts`).
 4. **Doubtful fields:** any field under 0.7 confidence (`THRESHOLD`) sends the document to
@@ -187,6 +190,7 @@ request. They file at once and mark the doubtful fields on the request instead o
 | Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                                                                         |
 | Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
+| Word files        | `fflate` and `sax`             | unzip and read the XML ourselves, because a converter drops one side of each tracked change                                                               |
 | PDF text          | pdf.js through `unpdf`         | reads the text layer in our own process, so a typed PDF costs text and no page images                                                                     |
 | Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
 | Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |

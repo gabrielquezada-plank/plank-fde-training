@@ -26,7 +26,7 @@ started with its own `CUSTOMER`.
 1. Copy `content/customers/harbor-dental.json` to `content/customers/<id>.json`. The id is
    lowercase words joined by hyphens, such as `alder-print`.
 2. Change every value. The ones that are easy to get wrong:
-   - **`filing.kinds`** names a team for all 4 kinds: `invoice`, `email`, `letter` and `job`.
+   - **`filing.kinds`** names a team for all 5 kinds: `invoice`, `email`, `letter`, `job` and `contract`.
    - **`departments`** keeps Finance, IT, Operations, People and Support beside the tenant's
      own. They own the documents in `content/knowledge/`, which every tenant shares today.
    - **`color` and `icon`** come from the lists in `src/lib/customer.ts`.

@@ -5,26 +5,38 @@
 
 import { unzipSync } from "fflate";
 
-/** The files WorkBot reads, by media type, each with the name people know. */
-const READABLE = {
+import { docxText } from "@/lib/docx";
+
+/** A Word document is never cut, so a longer one is refused: about 70 pages. */
+export const MAX_WORD_TEXT = 200_000;
+
+/** A Word document's media type. */
+export const WORD =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
+
+/** The files WorkBot takes, by media type, each with the name people know. */
+const UPLOADS = {
   "application/pdf": "PDF",
   "image/png": "PNG",
   "image/jpeg": "JPEG",
   "image/webp": "WebP",
+  [WORD]: "Word",
 } as const;
-export type MediaType = keyof typeof READABLE;
-export const MEDIA_TYPES = Object.keys(READABLE) as MediaType[];
+export type UploadType = keyof typeof UPLOADS;
+export const UPLOAD_TYPES = Object.keys(UPLOADS) as UploadType[];
+
+/** What the model takes as a file. A Word document goes as its text. */
+export type MediaType = Exclude<UploadType, typeof WORD>;
 
 /** For a file input's accept: what its picker offers. */
-export const ACCEPT = MEDIA_TYPES.join(",");
+export const ACCEPT = UPLOAD_TYPES.join(",");
 
-/** "PDF, PNG, JPEG, or WebP", for the message that refuses another file. */
-export const READABLE_NAMES = new Intl.ListFormat("en", {
-  type: "disjunction",
-}).format(Object.values(READABLE));
+const NAMES = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  Object.values(UPLOADS),
+);
 
-/** Word and Excel are recognized, but nothing reads them yet. */
-export type Format = MediaType | "docx" | "xlsx";
+/** Excel is recognized, but nothing reads it yet. */
+export type Format = UploadType | "xlsx";
 
 /**
  * The format a file's bytes show, or undefined for any other file. PDFs and
@@ -42,16 +54,36 @@ export function formatOf(bytes: Uint8Array): Format | undefined {
   if (starts("RIFF") && starts("WEBP", 8)) return "image/webp";
   if (starts("PK\x03\x04")) {
     const parts = partNames(bytes);
-    if (parts.has("word/document.xml")) return "docx";
+    if (parts.has("word/document.xml")) return WORD;
     if (parts.has("xl/workbook.xml")) return "xlsx";
   }
   return undefined;
 }
 
-/** The media type of a file WorkBot reads, or undefined to refuse it. */
-export function readableType(bytes: Uint8Array): MediaType | undefined {
+/**
+ * The type of an uploaded file WorkBot can read, or what is wrong with it, to
+ * follow the file's name: "isn't a PDF, PNG, JPEG, WebP, or Word file".
+ */
+export function checkUpload(
+  bytes: Uint8Array,
+): { mediaType: UploadType } | { problem: string } {
   const format = formatOf(bytes);
-  return MEDIA_TYPES.find((type) => type === format);
+  const mediaType = UPLOAD_TYPES.find((type) => type === format);
+  if (!mediaType) return { problem: `isn't a ${NAMES} file` };
+  if (mediaType !== WORD) return { mediaType };
+  let text: string;
+  try {
+    text = docxText(bytes);
+  } catch {
+    return { problem: "is a Word file WorkBot can't open" };
+  }
+  if (!/[\p{L}\p{N}]/u.test(text)) return { problem: "has no text to read" };
+  if (text.length > MAX_WORD_TEXT) {
+    return {
+      problem: `has more text than WorkBot reads: ${MAX_WORD_TEXT.toLocaleString("en-US")} characters`,
+    };
+  }
+  return { mediaType };
 }
 
 /**

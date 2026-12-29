@@ -11,7 +11,7 @@ import {
 } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { MAX_FILE_BYTES } from "@/lib/extract";
-import { READABLE_NAMES, readableType } from "@/lib/files";
+import { checkUpload } from "@/lib/files";
 import { discard, getItem, receive, updateItem } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
@@ -56,11 +56,14 @@ export async function uploadDocuments(
   }
 
   const uploader = (await visitorId()) ?? "uploader";
-  const documents = [];
+  const documents: Parameters<typeof receive>[0][] = [];
   for (const file of files) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const mediaType = readableType(bytes);
-    if (!mediaType) return { error: `${file.name} isn't a ${READABLE_NAMES}.` };
+    const checked = checkUpload(bytes);
+    if ("problem" in checked) {
+      return { error: `${file.name} ${checked.problem}.` };
+    }
+    const { mediaType } = checked;
     const name = file.name.trim().slice(0, 200) || "document";
     documents.push({ name, mediaType, bytes, uploader });
   }

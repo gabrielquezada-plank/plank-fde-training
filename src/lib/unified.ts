@@ -1,7 +1,14 @@
 import { z } from "zod";
 
 import { query } from "@/lib/db";
-import type { Email, Invoice, Kind, Letter } from "@/lib/document-model";
+import { customer } from "@/lib/customer";
+import type {
+  Contract,
+  Email,
+  Invoice,
+  Kind,
+  Letter,
+} from "@/lib/document-model";
 import type { WorkRequest } from "@/lib/request-model";
 import { applyRules } from "@/lib/rules";
 
@@ -196,6 +203,16 @@ export function fromDocument(document: {
       }
       case "job":
         return null;
+      case "contract": {
+        // The other party, when it's clear which one is the customer.
+        const { parties } = document.data as Contract;
+        const ours = (name: string) =>
+          name.toLowerCase().includes(customer.name.toLowerCase());
+        const others = parties.filter(({ name }) => !ours(name));
+        if (others.length !== 1 || parties.length !== 2) return null;
+        const [{ name }] = others;
+        return { name, email: null, phone: null, company: name };
+      }
     }
   })();
   if (!found) return null;

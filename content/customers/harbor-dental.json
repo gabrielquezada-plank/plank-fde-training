@@ -23,7 +23,8 @@
       "invoice": "billing",
       "email": "frontdesk",
       "letter": "frontdesk",
-      "job": "frontdesk"
+      "job": "frontdesk",
+      "contract": "billing"
     },
     "intents": { "complaint": "frontdesk", "question": "frontdesk" }
   },

@@ -202,6 +202,24 @@ describe("fromDocument", () => {
     });
   });
 
+  it("takes a contract's other party, and nobody when it isn't clear", () => {
+    const contact = (...names: string[]) =>
+      fromDocument({
+        id,
+        type: "contract",
+        data: { parties: names.map((name) => ({ name, role: null })) },
+      });
+    expect(
+      contact("Fieldstone Supply, Inc.", "Routewise Telematics, Inc."),
+    ).toMatchObject({
+      key: id,
+      name: "Routewise Telematics, Inc.",
+      company: "Routewise Telematics, Inc.",
+    });
+    expect(contact("Alder Print", "Routewise Telematics")).toBeNull();
+    expect(contact("Fieldstone Supply", "Alder Print", "Routewise")).toBeNull();
+  });
+
   it("maps a job posting to nobody", () => {
     expect(
       fromDocument({ id, type: "job", data: { title: "Driver" } }),

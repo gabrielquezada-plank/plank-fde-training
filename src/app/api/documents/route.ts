@@ -7,8 +7,8 @@ import {
 import { logError } from "@/lib/redact";
 import { track } from "@/lib/analytics";
 import { ingest } from "@/lib/documents";
-import { MAX_FILE_BYTES, type Source } from "@/lib/extract";
-import { READABLE_NAMES, readableType } from "@/lib/files";
+import { MAX_FILE_BYTES, type Given } from "@/lib/extract";
+import { checkUpload } from "@/lib/files";
 import { rateLimited } from "@/lib/rate-limit";
 import { assertPublic, defaultLookup } from "@/lib/tools/web";
 import { modelFor } from "@/lib/routing";
@@ -32,7 +32,7 @@ const issue = (code: string, path: string[], message: string) =>
 export async function POST(request: Request) {
   const user = await authorized(request, "agent");
   if (user instanceof Response) return user;
-  let source: Source;
+  let source: Given;
   let name: string;
 
   // One check tells the 2 shapes apart: a multipart body is a file.
@@ -51,15 +51,15 @@ export async function POST(request: Request) {
       return issue("too_big", ["document"], "Files can be at most 10 MB.");
     }
     const data = new Uint8Array(await file.arrayBuffer());
-    const mediaType = readableType(data);
-    if (!mediaType) {
+    const checked = checkUpload(data);
+    if ("problem" in checked) {
       return issue(
         "invalid_value",
         ["document"],
-        `Send a ${READABLE_NAMES} file.`,
+        `${file.name} ${checked.problem}.`,
       );
     }
-    source = { kind: "file", data, mediaType };
+    source = { kind: "file", data, mediaType: checked.mediaType };
     name = file.name;
   } else {
     let input: unknown;

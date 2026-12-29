@@ -577,3 +577,23 @@ behind it.** It lists what isn't built as plainly as what is.
 - **To reverse:** make `route` return the file for every PDF.
 - **Date:** 2026-12-29. [`src/lib/pdf.ts`](../../src/lib/pdf.ts),
   [`docs/architecture.md`](../../docs/architecture.md)
+
+## D32
+
+**A Word contract is read from its XML with the tracked changes marked in place, and code, not the
+model, lists the changes.**
+
+- **Why:** a reviewer needs what changed as well as what the contract now says. A converter accepts
+  or rejects the changes, which loses one side. A model can leave one out of a list, and nobody
+  would know.
+- **Decision:** `docxText` writes `[+California+]` and `[-Delaware-]` in the sentence. The model
+  reads the contract as it stands with them accepted, and `changes` comes from the marks. The same
+  marks typed in the text get a backslash, so nobody can fake a change.
+- **Limits:** the model takes no Word file, so there is no other way to send one. The text is never
+  cut: over 200,000 characters it is refused at upload.
+- **Cost:** 2 libraries, `fflate` and `sax`, and our own reading of Word's XML. Headers, footers,
+  footnotes and comments are not read, so a term in a footnote is missed. A contract sent as a PDF
+  has no marks, and there the model's own list of changes is all there is.
+- **To reverse:** take `WORD` out of `UPLOADS` in `src/lib/files.ts`.
+- **Date:** 2026-12-29. [`src/lib/docx.ts`](../../src/lib/docx.ts),
+  [`docs/architecture.md`](../../docs/architecture.md)

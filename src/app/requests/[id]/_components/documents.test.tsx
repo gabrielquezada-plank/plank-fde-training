@@ -63,6 +63,30 @@ describe("DocumentFields", () => {
   });
 });
 
+describe("a contract's changes", () => {
+  it("underlines inserted text, strikes deleted text, and says which aloud", () => {
+    const html = renderToStaticMarkup(
+      <DocumentFields
+        document={{
+          ...DOCUMENT,
+          type: "contract",
+          review: [],
+          data: {
+            law: "California",
+            changes: [
+              { type: "deleted", text: "Delaware" },
+              { type: "inserted", text: "California" },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(html).toMatch(/deleted: <\/span><del[^>]*>Delaware<\/del>/);
+    expect(html).toMatch(/inserted: <\/span><ins[^>]*>California<\/ins>/);
+    expect(html).toContain("<span>California</span>");
+  });
+});
+
 describe("Documents", () => {
   it("lists each document with its kind and name, and is empty without one", () => {
     const html = renderToStaticMarkup(<Documents documents={[DOCUMENT]} />);

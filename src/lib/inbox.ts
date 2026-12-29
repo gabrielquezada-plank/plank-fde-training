@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { query } from "@/lib/db";
 import { KINDS, type Kind } from "@/lib/document-model";
-import { MEDIA_TYPES, type MediaType } from "@/lib/files";
+import { UPLOAD_TYPES, type UploadType } from "@/lib/files";
 
 /**
  * The inbox: documents on their way to becoming requests, one row per run of
@@ -32,7 +32,7 @@ const timestamp = z
 export const InboxItem = z.object({
   id: z.uuid(),
   name: z.string(),
-  mediaType: z.enum(MEDIA_TYPES),
+  mediaType: z.enum(UPLOAD_TYPES),
   uploader: z.string(),
   status: z.enum(INBOX_STATUSES),
   kind: z.enum(KINDS).nullable(),
@@ -56,7 +56,7 @@ const isId = (id: string) => z.uuid().safeParse(id).success;
 /** Keeps an uploaded file in the inbox, at received. */
 export async function receive(input: {
   name: string;
-  mediaType: MediaType;
+  mediaType: UploadType;
   bytes: Uint8Array;
   uploader: string;
 }): Promise<InboxItem> {
@@ -72,7 +72,7 @@ export async function receive(input: {
 
 export type InboxFile = {
   name: string;
-  mediaType: MediaType;
+  mediaType: UploadType;
   bytes: Uint8Array;
 };
 
