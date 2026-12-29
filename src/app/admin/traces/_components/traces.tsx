@@ -108,8 +108,9 @@ export async function Traces() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {summary.byCaller.map((row) => (
-                      <TableRow key={row.caller}>
+                    {summary.byCaller.map((row, index) => (
+                      // Keys reach the browser, and a caller can be a phone number.
+                      <TableRow key={index}>
                         <TableCell className={cell}>
                           <Caller caller={row.caller} />
                         </TableCell>

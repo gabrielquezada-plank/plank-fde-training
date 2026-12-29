@@ -193,8 +193,8 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 A crash between Twilio accepting a message and its id being stored would send it twice, unless
 Twilio's report arrives before the retry. Storing the id is the very next statement, which keeps the
-gap small. 2 messages in a row are answered in order, unless the first one's turn fails and waits for
-its retry.
+gap small. Messages from one phone are answered one at a time, but 2 sent
+in the same moment can be answered in either order.
 
 **A document** through the admin inbox:
 

@@ -14,8 +14,8 @@ export const channelReply = inngest.createFunction(
     id: "channel-reply",
     retries: 4,
     triggers: [messageReceived],
-    // One step at a time for each sender, so that 2 messages in a row are
-    // answered in turn.
+    // One step at a time for each sender, so that 2 turns never write to one
+    // conversation at once. It doesn't promise the order they arrived in.
     concurrency: { key: "event.data.sender", limit: 1 },
     onFailure: async ({ event, error }) => {
       await giveUp(event.data.event.data.id, error.message);
