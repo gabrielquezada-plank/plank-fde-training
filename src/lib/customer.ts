@@ -28,6 +28,10 @@ const Team = z.strictObject({
   icon: z.enum(ICONS),
 });
 
+const Phone = z
+  .string()
+  .regex(/^\+[1-9]\d{6,14}$/, "Write a number as +15105550142.");
+
 export const Customer = z
   .strictObject({
     name: z.string().min(1),
@@ -53,6 +57,10 @@ export const Customer = z
     customerSections: z.array(z.string()).min(1),
     /** The research desk's subjects: a question must name one. */
     remit: z.array(z.string().regex(/^[a-z]+$/)).min(1),
+    /** WorkBot's own phone numbers, for people to write to. */
+    numbers: z
+      .strictObject({ whatsapp: Phone.optional(), sms: Phone.optional() })
+      .default({}),
     /** What this customer changes from the product's defaults. */
     settings: Overrides.optional(),
   })

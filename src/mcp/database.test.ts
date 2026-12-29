@@ -123,6 +123,7 @@ describe("databaseServer", () => {
     expect("text" in resource && JSON.parse(resource.text)).toEqual([
       "cache",
       "cache_reads",
+      "channels",
       "chunks",
       "contacts",
       "conversations",
@@ -131,6 +132,7 @@ describe("databaseServer", () => {
       "filings",
       "inbox",
       "keys",
+      "link_codes",
       "locations",
       "memories",
       "notes",

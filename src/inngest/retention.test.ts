@@ -17,7 +17,7 @@ import {
 } from "@/lib/inbox";
 import { createRequest } from "@/lib/requests";
 
-const { traces, measurements, documentFiles, sheets, conversations } =
+const { traces, measurements, documentFiles, sheets, conversations, senders } =
   settings.retentionDays;
 const NOTHING = {
   traces: 0,
@@ -26,6 +26,8 @@ const NOTHING = {
   documentFiles: 0,
   sheets: 0,
   conversations: 0,
+  senders: 0,
+  linkCodes: 0,
   sessions: 0,
 };
 
@@ -72,6 +74,13 @@ const conversation = (days: number) =>
      values (gen_random_uuid()::text, 'v1', ${ago("$1")})`,
     [days],
   );
+const sender = (days: number, optedOut = false) =>
+  query(
+    `insert into channels
+       (channel, address, person, conversation, linked_at, wrote_at, opted_out)
+     values ('sms', $1::text, 'v1', 'c1', now(), ${ago("$2")}, $3)`,
+    [`+1510555${days}${optedOut}`, days, optedOut],
+  );
 async function upload(status: InboxStatus, days: number) {
   const { id } = await receive({
     name: "invoice.pdf",
@@ -97,6 +106,8 @@ beforeEach(async () => {
     "inbox",
     "sheets",
     "conversations",
+    "channels",
+    "link_codes",
     "users",
     "requests",
   ]) {
@@ -109,6 +120,12 @@ describe("retention", () => {
     for (const days of aged(traces)) await trace(days);
     for (const days of aged(sheets)) await sheet(days);
     for (const days of aged(conversations)) await conversation(days);
+    for (const days of aged(senders)) await sender(days);
+    await query(
+      `insert into link_codes (person, hash, conversation, expires_at) values
+         ('v1', 'a', 'c1', now() - interval '1 second'),
+         ('v2', 'b', 'c1', now() + interval '1 minute')`,
+    );
     for (const days of aged(measurements)) {
       await read(days);
       await synced(days);
@@ -138,6 +155,8 @@ describe("retention", () => {
       documentFiles: 1,
       sheets: 1,
       conversations: 1,
+      senders: 1,
+      linkCodes: 1,
       sessions: 1,
     });
     for (const table of [
@@ -146,6 +165,8 @@ describe("retention", () => {
       "sync_log",
       "sheets",
       "conversations",
+      "channels",
+      "link_codes",
       "sessions",
     ]) {
       expect(await total(table), table).toBe(1);
@@ -154,6 +175,15 @@ describe("retention", () => {
     expect((await fileOf(recent))?.bytes).toHaveLength(4);
 
     expect(await run()).toEqual(NOTHING);
+  });
+
+  it("keeps an opt-out for good, without the person or the chat behind it", async () => {
+    await sender(1000, true);
+    expect((await run()) as object).toEqual(NOTHING);
+    const [row] = await query("select * from channels");
+    expect(row).toMatchObject({ opted_out: true, linked_at: null });
+    expect(row.person).toBe(`sms:${row.address}`);
+    expect(row.conversation).not.toBe("c1");
   });
 
   it("clears a file only once its run has ended, whatever its age", async () => {

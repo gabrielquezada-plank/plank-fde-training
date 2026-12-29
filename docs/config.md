@@ -30,6 +30,9 @@ started with its own `CUSTOMER`.
    - **`departments`** keeps Finance, IT, Operations, People and Support beside the tenant's
      own. They own the documents in `content/knowledge/`, which every tenant shares today.
    - **`color` and `icon`** come from the lists in `src/lib/customer.ts`.
+   - **`numbers`** is optional: WorkBot's own phone numbers, such as
+     `{ "whatsapp": "+15105550100", "sms": "+15105550101" }`. With one, "Continue on your phone" in the
+     chat links to that app. Nothing answers on them yet.
    - **`settings`** holds only what differs from `content/defaults.json`. Leave it out if
      nothing does.
 3. Optional: write its routing rules in `content/customers/<id>.rules`
@@ -481,13 +484,14 @@ or a phone number typed as bare digits passes. Rows stored before this keep thei
 
 How long each kind of row is kept, in days, is `retentionDays` in `content/defaults.json`:
 
-| Field           | What goes                                                                            | Default |
-| --------------- | ------------------------------------------------------------------------------------ | ------- |
-| `traces`        | The record of each model call                                                        | 90      |
-| `measurements`  | The cache's reads and the ticket sync's log                                          | 30      |
-| `documentFiles` | An uploaded document's file, once its run ended: stored, rejected, expired or failed | 30      |
-| `sheets`        | An uploaded spreadsheet, the whole row, from its upload                              | 30      |
-| `conversations` | The server's copy of a chat, from its last message                                   | 30      |
+| Field           | What goes                                                                                      | Default |
+| --------------- | ---------------------------------------------------------------------------------------------- | ------- |
+| `traces`        | The record of each model call                                                                  | 90      |
+| `measurements`  | The cache's reads and the ticket sync's log                                                    | 30      |
+| `documentFiles` | An uploaded document's file, once its run ended: stored, rejected, expired or failed           | 30      |
+| `sheets`        | An uploaded spreadsheet, the whole row, from its upload                                        | 30      |
+| `conversations` | The server's copy of a chat, from its last message                                             | 30      |
+| `senders`       | A phone or Slack account that wrote, from its last message. One that opted out keeps only that | 90      |
 
 **When a contract asks for less,** put the windows that differ in the customer's file, build and
 deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:

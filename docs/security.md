@@ -59,6 +59,28 @@ Each role also has everything above it.
 - **When someone leaves,** revoke their keys and, separately, their GitHub token. The person stays
   on the list: there is no way to remove one yet.
 
+## Phones and Slack
+
+No phone or Slack account can write to WorkBot yet. This is what will hold when one can:
+
+- **An address joins a person only by proof:** a one-time code, shown to the person in the chat or on
+  their settings page and sent from the phone or Slack account. A matching number or name joins
+  nothing. `src/lib/channels.ts`; `src/lib/channels.test.ts` "is a person of its own, with one
+  conversation and the public's tools".
+- **A code** is 8 random characters, stored as a hash, valid for 10 minutes and once.
+  `src/lib/channels.test.ts` "links the address to the person and their conversation, once", "links
+  one of 2 phones that send it at once" and "links nothing when it's wrong, expired or replaced by a
+  newer one". A phone gets 5 tries in 10 minutes.
+- **A linked phone has the person's role,** so a lost phone or a stolen number has it too, with nobody
+  confirming a write. The person can unlink it on `/settings`. The role is read at each message.
+- **Revoking a person's key** ends the links made while it was their only live one. A new key doesn't
+  bring them back. `src/lib/channels.test.ts` "loses the phone's access with their keys, and a new
+  key doesn't bring it back".
+- **Someone can be tricked** into sending a stranger's code, and what they write then lands in the
+  stranger's chat. The reply says so, and "unlink" ends it. The stranger sees the last 4 digits.
+- **WorkBot trusts the address it is given,** so whatever receives messages must check the provider's
+  signature first.
+
 ## How customers are kept apart
 
 - **Each customer runs its own build,** and can share a database with others or have its own.
@@ -135,21 +157,23 @@ which a customer's file can change, and `src/inngest/retention.ts` applies them 
 `src/inngest/retention.test.ts` "deletes what outlived its window, keeps the rest, and a second run
 deletes nothing".
 
-| Data                                                                                       | Tables                                           | Kept                                                                                        |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Requests, with their reports, recordings' notes and documents' records                     | `requests`, `reports`, `recordings`, `documents` | until an admin deletes the request                                                          |
-| Uploaded files, and what was read from them                                                | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                 |
-| Uploaded spreadsheets, with their column names and totals                                  | `sheets`                                         | 30 days                                                                                     |
-| Copies of tickets, and the people and companies seen in them and documents                 | `tickets`, `contacts`                            | no window; a ticket goes when it is deleted at GitHub                                       |
-| Chats: every message, reply and tool result, by user or browser                            | `conversations`                                  | 30 days after the last message, the newest 200 messages; or until that person deletes it    |
-| Facts the chat remembers about a person or a browser                                       | `memories`                                       | until that person erases them on `/settings`; those of a lost cookie or a revoked user stay |
-| Notes, notices to people, and which ticket writes were made                                | `notes`, `notifications`, `filings`              | no window                                                                                   |
-| Each AI call: a user's or browser's id or an address, the model, tokens, cost, time, error | `traces`                                         | 90 days                                                                                     |
-| Measurements of the cache and the ticket copy                                              | `cache_reads`, `sync_log`, `syncs`               | 30 days; the last pull's time stays                                                         |
-| Web pages read, per caller                                                                 | `cache`                                          | read again after an hour; no window                                                         |
-| Usage counts, by user, browser or address                                                  | `rate_limits`                                    | about a day: old ones go as new ones come                                                   |
-| People and services, their keys' hashes, sessions and sealed tokens                        | `users`, `keys`, `sessions`, `credentials`       | sessions 7 days; a token until it is revoked; users and revoked keys: no window             |
-| The company's documents, prompts and reference lists                                       | `chunks`, `prompts`, `vendors`, `locations`      | no window                                                                                   |
+| Data                                                                                                           | Tables                                           | Kept                                                                                        |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Requests, with their reports, recordings' notes and documents' records                                         | `requests`, `reports`, `recordings`, `documents` | until an admin deletes the request                                                          |
+| Uploaded files, and what was read from them                                                                    | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                 |
+| Uploaded spreadsheets, with their column names and totals                                                      | `sheets`                                         | 30 days                                                                                     |
+| Copies of tickets, and the people and companies seen in them and documents                                     | `tickets`, `contacts`                            | no window; a ticket goes when it is deleted at GitHub                                       |
+| Chats: every message, reply and tool result, by user or browser                                                | `conversations`                                  | 30 days after the last message, the newest 200 messages; or until that person deletes it    |
+| Phone numbers and Slack ids that wrote, the person and chat each continues, and who asked not to be written to | `channels`                                       | 90 days after the last message; an opt-out stays, with its number alone                     |
+| The code each person last asked for, as a hash                                                                 | `link_codes`                                     | until used, or the night after its 10 minutes                                               |
+| Facts the chat remembers about a person or a browser                                                           | `memories`                                       | until that person erases them on `/settings`; those of a lost cookie or a revoked user stay |
+| Notes, notices to people, and which ticket writes were made                                                    | `notes`, `notifications`, `filings`              | no window                                                                                   |
+| Each AI call: a user's or browser's id or an address, the model, tokens, cost, time, error                     | `traces`                                         | 90 days                                                                                     |
+| Measurements of the cache and the ticket copy                                                                  | `cache_reads`, `sync_log`, `syncs`               | 30 days; the last pull's time stays                                                         |
+| Web pages read, per caller                                                                                     | `cache`                                          | read again after an hour; no window                                                         |
+| Usage counts, by user, browser, address or phone number                                                        | `rate_limits`                                    | about a day: old ones go as new ones come                                                   |
+| People and services, their keys' hashes, sessions and sealed tokens                                            | `users`, `keys`, `sessions`, `credentials`       | sessions 7 days; a token until it is revoked; users and revoked keys: no window             |
+| The company's documents, prompts and reference lists                                                           | `chunks`, `prompts`, `vendors`, `locations`      | no window                                                                                   |
 
 - **A conversation belongs to one person,** a user or a browser's cookie. Another person's id reads as
   not found and changes nothing, and no page shows one person's chats to another. `src/lib/history.ts`;

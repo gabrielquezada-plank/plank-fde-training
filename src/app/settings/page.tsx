@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Channels } from "@/app/settings/_components/channels";
 import { ClearChats } from "@/app/settings/_components/clear-chats";
 import { Connections } from "@/app/settings/_components/connections";
 import { Memories } from "@/app/settings/_components/memories";
@@ -45,6 +46,9 @@ export default function SettingsPage() {
         </section>
         <Suspense fallback={null}>
           <Connections />
+        </Suspense>
+        <Suspense fallback={null}>
+          <Channels />
         </Suspense>
         <section className="mt-12 grid gap-5">
           <div className="grid gap-1">

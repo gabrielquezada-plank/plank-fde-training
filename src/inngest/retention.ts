@@ -33,8 +33,14 @@ export const retention = inngest.createFunction(
     triggers: [cron("0 4 * * *"), retentionRequested],
   },
   async ({ step }) => {
-    const { traces, measurements, documentFiles, sheets, conversations } =
-      settings.retentionDays;
+    const {
+      traces,
+      measurements,
+      documentFiles,
+      sheets,
+      conversations,
+      senders,
+    } = settings.retentionDays;
     return {
       traces: await step.run("traces", () =>
         count(`delete from traces where ${older("created_at")}`, [traces]),
@@ -63,6 +69,22 @@ export const retention = inngest.createFunction(
         count(`delete from conversations where ${older("updated_at")}`, [
           conversations,
         ]),
+      ),
+      // Someone who asked not to be written to keeps that, and nothing else.
+      senders: await step.run("senders", async () => {
+        await query(
+          `update channels set person = channel || ':' || address,
+             conversation = gen_random_uuid()::text, linked_at = null
+           where opted_out and linked_at is not null and ${older("wrote_at")}`,
+          [senders],
+        );
+        return count(
+          `delete from channels where not opted_out and ${older("wrote_at")}`,
+          [senders],
+        );
+      }),
+      linkCodes: await step.run("link-codes", () =>
+        count("delete from link_codes where expires_at < now()"),
       ),
       sessions: await step.run("sessions", () =>
         count("delete from sessions where expires_at < now()"),

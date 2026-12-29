@@ -94,6 +94,22 @@ export const SIGN_IN = {
   message: "Too many attempts. Try again in a few minutes.",
 } satisfies Limit;
 
+/** Codes sent from one phone or Slack account: right or wrong, all count. */
+export const LINK_ATTEMPTS = {
+  scope: "link",
+  limit: 5,
+  per: 10 * MINUTE,
+  message: "Too many codes. Try again in a few minutes.",
+} satisfies Limit;
+
+/** Codes one person can make. */
+export const LINK_CODES = {
+  scope: "link-code",
+  limit: 10,
+  per: HOUR,
+  message: "You've made too many codes. Try again later.",
+} satisfies Limit;
+
 /**
  * Checks a paid request against its caller's limit. Returns the 429 response
  * to send when the caller is over it, or undefined to go on. Call it after

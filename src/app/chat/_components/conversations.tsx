@@ -19,6 +19,7 @@ export async function Conversations() {
       assistant={customer.assistant}
       newId={crypto.randomUUID()}
       owner={user?.id}
+      numbers={customer.numbers}
     />
   );
 }

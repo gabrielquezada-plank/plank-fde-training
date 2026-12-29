@@ -26,7 +26,7 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -116,7 +116,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -131,7 +131,9 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    the channel it came by, so that one can go on from another channel (D36). The browser keeps its
    own copy in localStorage (`lib/conversations.ts`), which lists the chats and shows one at once. A
    chat started on another channel isn't in that list yet. The server's copy holds the newest 200
-   messages, and goes 30 days after the last one. Beside them, the server
+   messages, and goes 30 days after the last one. `channels` (`lib/channels.ts`) says whose
+   conversation a phone or a Slack account continues: its own, until it sends a one-time code from
+   `link_codes` (D37). No endpoint receives those messages yet. Beside them, the server
    keeps only memories, short facts per user, or per visitor cookie when signed out. Each user
    has their own list of conversations in a shared browser.
 4. **The inbox keeps an upload's bytes** until 30 days after its run ends, and the row after

@@ -6,8 +6,11 @@ import { Trash2Icon } from "lucide-react";
 
 import { Chat } from "@/components/chat/chat";
 import { ConfirmButton } from "@/components/confirm-button";
+import { LinkCode } from "@/components/link-code";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
+import { makePhoneCode } from "@/lib/channel-actions";
+import type { Numbers } from "@/lib/channel-model";
 import {
   deleteConversation,
   getConversations,
@@ -26,12 +29,15 @@ export function ConversationsView({
   assistant,
   newId,
   owner,
+  numbers = {},
 }: {
   /** The assistant's name, from the customer's file. */
   assistant: string;
   newId: string;
   /** The signed-in user's id, whose own list this is. */
   owner?: string;
+  /** The assistant's phone numbers, for the links that open an app. */
+  numbers?: Numbers;
 }) {
   const conversations = useSyncExternalStore(
     subscribe,
@@ -141,14 +147,29 @@ export function ConversationsView({
       </div>
 
       {/* The key remounts useChat, so one hook never holds two conversations. */}
-      <Chat
-        assistant={assistant}
+      <div
         key={activeId}
-        id={activeId}
-        initialMessages={active?.messages}
-        onMessages={onMessages}
-        className="min-h-0 flex-1 rounded-lg border"
-      />
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+      >
+        <Chat
+          assistant={assistant}
+          id={activeId}
+          initialMessages={active?.messages}
+          onMessages={onMessages}
+          className="min-h-0 flex-1 rounded-lg border"
+        />
+        {active && (
+          <LinkCode
+            label="Continue on your phone"
+            make={() => makePhoneCode(activeId)}
+            numbers={numbers}
+          >
+            {numbers.whatsapp || numbers.sms
+              ? `Send this to ${assistant} from your phone, and this chat goes on there.`
+              : `${assistant} has no phone number yet, so there is nowhere to send this for now.`}
+          </LinkCode>
+        )}
+      </div>
     </div>
   );
 }
