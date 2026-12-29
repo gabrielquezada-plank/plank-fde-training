@@ -16,6 +16,7 @@ export const TASKS = [
   "triage",
   "read",
   "judge",
+  "analyze",
 ] as const;
 export type Task = (typeof TASKS)[number];
 

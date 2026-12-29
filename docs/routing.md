@@ -37,6 +37,7 @@ nothing else.
 | `triage`    | intake (`/api/intake`), the approval workflow's classification     | `anthropic/small` |
 | `read`      | the browser and scraper, recordings and video                      | `anthropic/small` |
 | `judge`     | the golden set's judge (`pnpm eval`, `pnpm routes`)                | `anthropic/small` |
+| `analyze`   | questions about a spreadsheet, at `/admin/sheets`                  | `anthropic/small` |
 
 Every task runs on Haiku, by choice: the calls are short and structured, and Haiku costs a
 twentieth of Sonnet. A task moves up only where its eval shows a gap (decision D16 in
@@ -135,6 +136,7 @@ that the small model holds up.
 | `triage`    | `anthropic/small` | measured 0.96 on 12 messages, 0.95 on 30                                                    |
 | `read`      | `anthropic/small` | no eval; follows `extract`, reading a page or a frame into text                             |
 | `judge`     | `anthropic/small` | the user's choice (D17); it agreed with a person on 20 of 20 replies                        |
+| `analyze`   | `anthropic/small` | no eval, and `pnpm routes` doesn't run it; its SQL and rows are shown for a person to check |
 
 **Another provider or a bigger model** would be one more entry in `providers.ts` and one
 more route. These evals are how to judge it: run them on it, and move a task only where its

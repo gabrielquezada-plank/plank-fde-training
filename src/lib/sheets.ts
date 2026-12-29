@@ -210,6 +210,17 @@ export async function saveSheet(
   return StoredSheet.parse(saved[0]);
 }
 
+/** A stored sheet, read again from its file: the table keeps no rows. */
+export async function openSheet(id: string): Promise<Sheet | undefined> {
+  if (!z.uuid().safeParse(id).success) return undefined;
+  const [row] = await query<{ bytes: Uint8Array }>(
+    "select bytes from sheets where id = $1",
+    [id],
+  );
+  // postgres.js returns a Buffer and PGlite a Uint8Array: hand on plain bytes.
+  return row && readSheet(new Uint8Array(row.bytes));
+}
+
 /** The latest 50 sheets, newest first. */
 export async function listSheets(): Promise<StoredSheet[]> {
   await io();

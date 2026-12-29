@@ -617,3 +617,28 @@ ExcelJS.**
 - **To reverse:** only `readSheet` calls `readCells`, so another library can take its place.
 - **Date:** 2026-12-29. [`src/lib/sheets.ts`](../../src/lib/sheets.ts),
   [`docs/architecture.md`](../../docs/architecture.md)
+
+## D34
+
+**SQL that a model writes about a spreadsheet runs in DuckDB, in memory inside our own process, not in
+Postgres.**
+
+- **Why:** the model reads the sheet's cells, so a cell can tell it what to write. Postgres holds every
+  customer's rows, and there a policy would be all that stands between a bad query and them. A DuckDB
+  made for one question holds one sheet, so there is nothing else to reach.
+- **Decision:** `withSandbox` in `src/lib/sandbox.ts` loads the sheet, locks the settings (no files, no
+  network, no extensions, 256 MB), and closes it after the answer. A query is one `SELECT` by DuckDB's
+  parser, in a read-only transaction, for at most 5 seconds and 50 rows.
+- **A list of allowed functions and types,** because the settings weren't enough. When we tried them on
+  2026-12-29, `repeat('a', 1500000000)` took about 3 GB past a 256 MB limit and ran for 10 seconds
+  after a 2-second interrupt, and a `WITH` holding an `INSERT` counted as a `SELECT` and wrote.
+- **Measured** on a laptop, on a made-up export of 50,000 rows: 61 to 111 ms to load the sheet and run
+  one query, after 298 to 424 ms to read the file. So each question starts fresh, with no cache.
+- **Cost:** a native library of about 97 MB on Linux. A useful function that isn't on the list is
+  refused until we add it. DuckDB's guide advises a separate process for untrusted SQL; ours shares the
+  app's, so a flaw in DuckDB would be a flaw in the app. The model writes the answer's sentence, and no
+  code checks it against the rows.
+- **To reverse:** `withSandbox` is the only code that knows DuckDB, so a separate process or a hosted
+  sandbox can take its place.
+- **Date:** 2026-12-29. [`src/lib/sandbox.ts`](../../src/lib/sandbox.ts),
+  [`src/lib/ask-sheet.ts`](../../src/lib/ask-sheet.ts), [`docs/security.md`](../../docs/security.md)

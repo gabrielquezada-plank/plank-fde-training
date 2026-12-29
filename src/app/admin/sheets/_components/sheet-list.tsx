@@ -1,3 +1,4 @@
+import { SheetQuestion } from "@/app/admin/sheets/_components/sheet-question";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/auth";
 import {
@@ -81,6 +82,7 @@ export function SheetCard({ sheet }: { sheet: StoredSheet }) {
       ) : (
         <p className="text-muted-foreground">No totals row to check.</p>
       )}
+      <SheetQuestion id={sheet.id} />
     </article>
   );
 }

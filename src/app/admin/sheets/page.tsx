@@ -15,6 +15,9 @@ export const metadata: Metadata = {
     "Excel files, read into typed columns with their totals checked.",
 };
 
+// A question takes up to 45 seconds, after the sheet is loaded.
+export const maxDuration = 60;
+
 export default function AdminSheetsPage() {
   return (
     <>

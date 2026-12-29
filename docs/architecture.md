@@ -18,7 +18,7 @@ flowchart LR
   subgraph Vercel["Next.js app on Vercel"]
     Auth["src/proxy.ts and lib/auth.ts:<br>sessions, keys and roles"]
     Routes["Route handlers and<br>Server Actions"]
-    Lib["src/lib: agents, tools,<br>extraction, tracing, prompts, routing"]
+    Lib["src/lib: agents, tools,<br>extraction, SQL sandbox (DuckDB),<br>tracing, prompts, routing"]
     Serve["/api/inngest"]
     Config["Configuration the code reads:<br>content/defaults.json and ROUTES,<br>the prompt versions, content/customers/CUSTOMER.json,<br>content/rules.rules and the customer's .rules,<br>content/knowledge, content/eval"]
     Gen["Written by pnpm generate from<br>content/entities: tables, APIs, pages"]
@@ -74,6 +74,7 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 | Research chain (`lib/research.ts`)                    | Fixed 4-step chain                           | small plans, session model writes                                            | none, the code reads the sources                                                                    | the 4 steps                                                   |
 | Intake and voice (`lib/intake.ts`, `lib/voice.ts`)    | One structured call                          | Haiku                                                                        | none                                                                                                | one call; voice asks at most 2 questions                      |
 | Classify and extract (`lib/extract.ts`)               | Structured call with retries                 | Haiku                                                                        | none                                                                                                | a valid record, or 3 attempts                                 |
+| Sheet questions (`lib/ask-sheet.ts`)                  | One agent with one tool                      | `analyze` route, Haiku                                                       | `query`: one SELECT on the sheet, in a sandbox                                                      | an answer, or 6 steps, $0.02, 45 s (`LIMITS`)                 |
 | Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                        | Haiku, through classify and extract                                          | none                                                                                                | filed, rejected, or expired after 3 days                      |
 | Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                          | none                                                                         | none                                                                                                | one pass, at 9:00 daily and hourly                            |
 | Golden-set judge (`lib/eval.ts`)                      | One structured call per case                 | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
@@ -133,7 +134,9 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    that (`inngest/retention.ts`; [the windows](config.md#retention)). A recording keeps only its frame
    notes and timeline; its file is deleted after processing, and its audio is never read.
    A spreadsheet uploaded at `/admin/sheets` keeps its file, its typed columns and its checked
-   totals for 30 days (`lib/sheets.ts`, `lib/xlsx.ts`). Its rows aren't stored apart from the file.
+   totals for 30 days (`lib/sheets.ts`, `lib/xlsx.ts`). Its rows aren't stored apart from the file:
+   a question loads them into a DuckDB in memory, which is closed after the answer (`lib/sandbox.ts`).
+   Questions and answers aren't stored.
    One upload is at most 4 MB, because Vercel refuses a request over 4.5 MB.
 5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
    milliseconds and errors. They are deleted after 90 days.
@@ -195,6 +198,7 @@ request. They file at once and mark the doubtful fields on the request instead o
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
 | Word files        | `fflate` and `sax`             | unzip and read the XML ourselves, because a converter drops one side of each tracked change                                                               |
 | Excel files       | `fflate` and `sax`             | our own reader of the first visible worksheet: ExcelJS brings a package with a known vulnerability, and took 3 times as long (D33)                        |
+| SQL on a sheet    | DuckDB, in our own process     | runs the SQL a model wrote on a database that holds one sheet and can open nothing else; Postgres holds everyone's rows (D34)                             |
 | PDF text          | pdf.js through `unpdf`         | reads the text layer in our own process, so a typed PDF costs text and no page images                                                                     |
 | Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
 | Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |
