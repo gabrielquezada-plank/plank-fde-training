@@ -1,6 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pdfOf } from "@/lib/fixtures/pdf";
 import { findContacts } from "@/lib/tickets";
 
 import { track } from "@/lib/analytics";
@@ -243,6 +244,34 @@ describe("ingest", () => {
   });
 });
 
+describe("ingest's path", () => {
+  it("sends a text PDF to both calls as text and a scan as the file, and keeps which", async () => {
+    const words =
+      "Invoice INV-4471 from Acme Supplies Co., total USD 1,551.35, net 30";
+    for (const [text, path] of [
+      [words, "text"],
+      ["", "file"],
+    ] as const) {
+      const { mock, calls } = scripted(
+        { kind: "invoice" },
+        { data: INVOICE, confidence: scores(INVOICE) },
+      );
+      const { request } = await ingest(
+        { kind: "file", data: pdfOf(text), mediaType: "application/pdf" },
+        "acme.pdf",
+        mock,
+      );
+      expect(calls).toHaveLength(2);
+      for (const call of calls) {
+        const sent = JSON.stringify(call);
+        expect(sent.includes(words)).toBe(path === "text");
+        expect(sent.includes('"application/pdf"')).toBe(path === "file");
+      }
+      expect((await listDocuments(request.id))[0].path).toBe(path);
+    }
+  });
+});
+
 describe("ingest when the record can't be saved", () => {
   it("removes the request it created, so a retry doesn't file it twice", async () => {
     const { mock } = scripted(
@@ -283,6 +312,7 @@ describe("the documents table", () => {
       data: INVOICE,
       confidence: { total: 0.9 },
       review: ["terms"],
+      path: null,
     });
     const [row] = await query<{
       data: string;
@@ -330,6 +360,7 @@ describe("saveDocument", () => {
       data: INVOICE,
       confidence: {},
       review: [],
+      path: null,
     });
 
     expect(await findContacts("Acme")).toEqual([

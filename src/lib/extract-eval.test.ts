@@ -188,8 +188,6 @@ describe("evaluate", () => {
       {
         kind: "email",
         fields: { from: "Priya Shah", intent: "complaint", urgency: "high" },
-        source: "golden",
-        smoke: false,
       },
       model,
     );

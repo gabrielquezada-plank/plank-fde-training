@@ -452,3 +452,10 @@ each kind of file has its own mark. A PDF named `invoice.png` is simply read as 
 it was turned away. Plain text named `contract.docx` is refused at once with the kinds WorkBot
 does take, before any AI is paid to read it. WorkBot can also tell a Word file from an Excel file,
 but it can't read either one yet, so it refuses both.
+
+**Two paths for a PDF (reading the words, or looking at the photo).** Some PDFs hold real words, like
+a typed letter, and some are only a photo of a page, like a photocopy. Now WorkBot checks which one
+it has. For a typed PDF it hands the AI just the words, which costs less. For a photocopy it hands
+over the whole file, so the AI can look at the picture. The request page says which way it went:
+"read from its text" or "read from the file itself". One weak spot: a typed cover page on top of
+scanned pages can fool it, and then the scanned pages are missed.

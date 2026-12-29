@@ -4,7 +4,7 @@ import { z } from "zod";
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
 import { SOURCES } from "@/lib/eval";
-import { extract, type Source } from "@/lib/extract";
+import { extract, route, type Source } from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
 
 /**
@@ -22,6 +22,8 @@ export const Expected = z.record(
     /** Where the case came from, as in the chat and triage sets. */
     source: z.enum(SOURCES),
     smoke: z.boolean().default(false),
+    /** Rendered as a scan, so it goes to the model as the file. */
+    scan: z.boolean().default(false),
   }),
 );
 export type Expected = z.infer<typeof Expected>;
@@ -88,15 +90,16 @@ export type Row = {
 };
 
 /**
- * One document: classify it, extract it with the expected kind's schema (so
+ * One document, sent the way ingest sends it: classify it, extract it with the expected kind's schema (so
  * a wrong kind costs the kind, not every field), and score the fields.
  */
 export async function evaluate(
   file: string,
-  source: Source,
-  expected: Expected[string],
+  given: Source,
+  expected: Pick<Expected[string], "kind" | "fields">,
   model: LanguageModel,
 ): Promise<Row> {
+  const { source } = await route(given);
   const classified = await classify(source, model);
   const extraction = await extract(source, schemas[expected.kind], model);
   const data = extraction.data as Record<string, unknown>;

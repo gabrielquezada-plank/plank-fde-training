@@ -15,7 +15,14 @@ import {
   type Letter,
   schemas,
 } from "@/lib/document-model";
-import { content, extract, type Source } from "@/lib/extract";
+import {
+  content,
+  extract,
+  type Path,
+  PATHS,
+  route,
+  type Source,
+} from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
 import {
   MAX_DETAILS_LENGTH,
@@ -203,6 +210,8 @@ export const StoredDocument = z
     data: z.record(z.string(), z.unknown()),
     confidence: z.record(z.string(), z.number()),
     review: z.array(z.string()),
+    /** Null for text, a web page, and a document filed before paths. */
+    path: z.enum(PATHS).nullable(),
     createdAt: z
       .union([z.iso.datetime(), z.date()])
       .transform((value) =>
@@ -222,7 +231,7 @@ export const StoredDocument = z
 export type StoredDocument = z.output<typeof StoredDocument>;
 
 const COLUMNS = `id, request_id as "requestId", type, name, data, confidence,
-  review, created_at as "createdAt"`;
+  review, path, created_at as "createdAt"`;
 
 /**
  * Keeps a document's record on its request, and its sender as a contact. The jsonb values go in as JSON
@@ -237,10 +246,11 @@ export async function saveDocument(input: {
   data: unknown;
   confidence: Record<string, number>;
   review: string[];
+  path: Path | null;
 }): Promise<StoredDocument> {
   const rows = await query(
-    `insert into documents (request_id, type, name, data, confidence, review)
-     values ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6::text::jsonb)
+    `insert into documents (request_id, type, name, data, confidence, review, path)
+     values ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6::text::jsonb, $7)
      returning ${COLUMNS}`,
     [
       input.requestId,
@@ -249,6 +259,7 @@ export async function saveDocument(input: {
       JSON.stringify(input.data),
       JSON.stringify(input.confidence),
       JSON.stringify(input.review),
+      input.path,
     ],
   );
   const document = StoredDocument.parse(rows[0]);
@@ -302,16 +313,17 @@ export type Ingested = {
 };
 
 /**
- * Files a document: classify it, extract it with its kind's schema, create
+ * Files a document: choose how to send it, classify it, extract it with its kind's schema, create
  * the request it describes, and keep the record on it. 2 model calls, more
  * if an extraction is retried.
  */
 export async function ingest(
-  source: Source,
+  given: Source,
   name: string,
   model: LanguageModel,
   web: WebOptions = {},
 ): Promise<Ingested> {
+  const { source, path } = await route(given);
   const classified = await classify(source, model, web);
   const extraction = await extract(source, schemas[classified.kind], model, {
     web,
@@ -332,6 +344,7 @@ export async function ingest(
       data: extraction.data,
       confidence: extraction.confidence,
       review: toReview(classified.kind, extraction.data, extraction.review),
+      path,
     });
   } catch (error) {
     // Filing is all or nothing: the caller sees a failure, so a request left

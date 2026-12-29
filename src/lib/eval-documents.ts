@@ -16,13 +16,13 @@ const escape = (text: string) =>
 
 /**
  * Each page with the file a model reads. Chrome renders it: an invoice as a
- * PDF, everything else as a screenshot, so the evals exercise the PDF and
- * image paths with no binary files in the repository. The browser closes when
+ * PDF, or as a scan when it says so, and everything else as a screenshot, so
+ * the evals exercise every path with no binary files in the repository. The browser closes when
  * the loop ends, however it ends.
  */
-export async function* rendered<T extends { kind: Kind; html: string }>(
-  pages: T[],
-): AsyncGenerator<{ page: T; source: Source }> {
+export async function* rendered<
+  T extends { kind: Kind; html: string; scan?: boolean },
+>(pages: T[]): AsyncGenerator<{ page: T; source: Source }> {
   const options = findBrowser();
   if (!options) {
     throw new Error(
@@ -36,6 +36,14 @@ export async function* rendered<T extends { kind: Kind; html: string }>(
     });
     for (const page of pages) {
       await tab.setContent(page.html, { waitUntil: "load" });
+      if (page.scan) {
+        // A photocopy: a grey, slightly turned picture, with no text layer.
+        const picture = await tab.screenshot({ fullPage: true });
+        await tab.setContent(
+          `<body style="margin:0;background:#ddd"><img style="width:92%;margin:4%;filter:grayscale(1) contrast(0.8);transform:rotate(1.2deg)" src="data:image/png;base64,${picture.toString("base64")}">`,
+          { waitUntil: "load" },
+        );
+      }
       const source: Source =
         page.kind === "invoice"
           ? {
@@ -75,7 +83,7 @@ export async function* documents(
         const html = file.endsWith(".txt")
           ? `<pre style="font:15px/1.5 Menlo,monospace;white-space:pre-wrap;margin:32px">${escape(raw)}</pre>`
           : raw;
-        return { file, labels, kind: labels.kind, html };
+        return { file, labels, kind: labels.kind, scan: labels.scan, html };
       }),
   );
   for await (const { page, source } of rendered(pages)) {

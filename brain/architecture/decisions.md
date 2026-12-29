@@ -558,3 +558,23 @@ behind it.** It lists what isn't built as plainly as what is.
   can't tell whether a sentence is still true, so a person reads it again with each such change.
 - **To reverse:** delete the note and `scripts/security-note.test.ts`.
 - **Date:** 2026-12-28. [`docs/security.md`](../../docs/security.md)
+
+## D31
+
+**A PDF goes to the model as its text when it has a text layer, and as the file when it is a scan.**
+
+- **Why:** the file costs more, because the model gets a picture of every page beside its text. A
+  typed invoice doesn't need the picture, and a scan has nothing else.
+- **Decision:** `route` in `src/lib/extract.ts` counts letters and digits: under 50 a page on
+  average is a scan. An image, a PDF pdf.js can't read, one over 100 pages and one with more text
+  than the 20,000-character limit also go as the file. The path is kept on the document.
+- **Evidence:** on 2026-12-29, one invented 1-page invoice was filed once each way on Haiku, 2 calls
+  each. Every field was the same. As text it took 2,856 tokens in and cost $0.0006. As a scanned
+  file it took 5,580 and cost $0.0008. One easy page proves the paths work, not which reads better.
+- **Cost:** the text has no layout, so columns come back as lines. The average hides mixed
+  documents: a typed cover on scanned pages can go as text, and the scans are lost. A scan with a
+  text layer from OCR goes as that text, mistakes included. Words hidden in a text layer reach the
+  model with no picture beside them.
+- **To reverse:** make `route` return the file for every PDF.
+- **Date:** 2026-12-29. [`src/lib/pdf.ts`](../../src/lib/pdf.ts),
+  [`docs/architecture.md`](../../docs/architecture.md)
