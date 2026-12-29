@@ -49,6 +49,7 @@ describe("resolve, level by level", () => {
       documentFiles: 30,
       sheets: 30,
       conversations: 30,
+      senders: 90,
     });
     expect(defaults.retentionDays.traces).toBe(90);
   });

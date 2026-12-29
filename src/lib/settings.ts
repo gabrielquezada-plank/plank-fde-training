@@ -63,6 +63,8 @@ const RetentionDays = z.strictObject({
   sheets: Days,
   /** The server's copy of a conversation, from its last message. */
   conversations: Days,
+  /** A phone or Slack account that wrote, from its last message. */
+  senders: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */

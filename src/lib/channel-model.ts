@@ -1,11 +1,20 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
+import type { User } from "@/lib/roles";
+
 /** The channels a message can come by, and how the page names each. */
-export const CHANNEL_LABELS = { web: "Web", whatsapp: "WhatsApp" } as const;
+export const CHANNEL_LABELS = {
+  web: "Web",
+  whatsapp: "WhatsApp",
+  sms: "SMS",
+  slack: "Slack",
+} as const;
 export type Channel = keyof typeof CHANNEL_LABELS;
 
-const Marked = z.object({ channel: z.enum(["web", "whatsapp"]) });
+const Marked = z.object({
+  channel: z.enum(["web", "whatsapp", "sms", "slack"]),
+});
 
 /** The message, marked with its channel. The mark never reaches the model. */
 export const via = (channel: Channel, message: UIMessage): UIMessage => ({
@@ -16,6 +25,52 @@ export const via = (channel: Channel, message: UIMessage): UIMessage => ({
 /** The channel a message came by; the web for one without a mark. */
 export const channelOf = (message: UIMessage): Channel =>
   Marked.safeParse(message.metadata).data?.channel ?? "web";
+
+/** Where a message came from: a phone's number, as +15105550142, or a Slack id. */
+export type Address = { channel: Exclude<Channel, "web">; address: string };
+
+/** Who sent it, and the conversation it continues. */
+export type Sender = {
+  person: string;
+  conversation: string;
+  /** Asked not to be written to. */
+  optedOut: boolean;
+  /** The WorkBot user behind it, whose role sets the tools. */
+  user?: User;
+};
+
+/** How long a code that links a channel is valid. */
+export const LINK_MINUTES = 10;
+
+/** What asking for a code gives. */
+export type CodeState = { code: string } | { error: string };
+
+/** WorkBot's own numbers, from the customer's file, as +15105550142. */
+export type Numbers = { whatsapp?: string; sms?: string };
+
+/** Links that open an app with the message typed in, one for each number. */
+export function phoneLinks(numbers: Numbers, text: string) {
+  const typed = encodeURIComponent(text);
+  return [
+    ...(numbers.whatsapp
+      ? [
+          {
+            label: "Open WhatsApp",
+            href: `https://wa.me/${numbers.whatsapp.slice(1)}?text=${typed}`,
+          },
+        ]
+      : []),
+    // iPhone reads the text after "&", and Android after "?": both take "?&".
+    ...(numbers.sms
+      ? [
+          {
+            label: "Open the SMS app",
+            href: `sms:${numbers.sms}?&body=${typed}`,
+          },
+        ]
+      : []),
+  ];
+}
 
 /**
  * The browser's messages the server doesn't have: those after the last one

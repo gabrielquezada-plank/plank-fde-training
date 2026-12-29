@@ -683,3 +683,24 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   what it was. The other channels would lose their history.
 - **Date:** 2026-12-29. [`src/lib/assistant.ts`](../../src/lib/assistant.ts),
   [`src/lib/history.ts`](../../src/lib/history.ts), [`docs/security.md`](../../docs/security.md)
+
+## D37
+
+**A phone or Slack account joins a person by a one-time code, never by a matching number.**
+
+- **Why:** a number or a name is a claim, and a number changes hands. Holding both accounts is proof.
+- **Decision:** the chat page, or the settings page for Slack, shows a code. Sending `link <code>`
+  from the other account links that address to the person and their conversation. Until then the
+  address is a person of its own, such as `whatsapp:+15105550142`, with the public's tools.
+- **The code:** 8 characters without look-alikes, stored as its hash, valid for 10 minutes and once.
+  A person has one at a time. 5 tries in 10 minutes for each address.
+- **A linked user has their full role,** read at each message and stored nowhere. A lost phone has it
+  too. Asking for a confirmation before a write is the next protection to add.
+- **A link ends with the key.** It holds while a key the person had when linking is live, so revoking
+  someone's keys cuts off their phone, and a new key doesn't restore it. The cost: after a change of
+  key, people link again.
+- **Linking again moves the address.** Nothing is merged: the older conversation stays with its person.
+- **Unlinking** works by the message `unlink` and from the settings page, since someone can be tricked
+  into sending a stranger's code.
+- **Date:** 2026-12-29. [`src/lib/channels.ts`](../../src/lib/channels.ts),
+  [`docs/security.md`](../../docs/security.md#phones-and-slack)

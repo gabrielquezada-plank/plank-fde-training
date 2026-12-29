@@ -309,6 +309,29 @@ export const SCHEMA: readonly string[] = [
     updated_at timestamptz not null default now(),
     primary key (tenant, id)
   )`,
+  // Each sender on each channel (src/lib/channels.ts): the person behind it
+  // and the conversation it continues, its own until a code links it.
+  `create table if not exists channels (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    channel text not null check (channel in ('whatsapp', 'sms', 'slack')),
+    address text not null,
+    id uuid not null default gen_random_uuid(),
+    person text not null,
+    conversation text not null,
+    linked_at timestamptz,
+    wrote_at timestamptz not null default now(),
+    opted_out boolean not null default false,
+    primary key (tenant, channel, address)
+  )`,
+  // The code each person last asked for, as its hash.
+  `create table if not exists link_codes (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    person text not null,
+    hash text not null,
+    conversation text not null,
+    expires_at timestamptz not null,
+    primary key (tenant, person)
+  )`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

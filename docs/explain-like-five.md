@@ -501,3 +501,10 @@ WorkBot reads the notebook first, so it knows what was said elsewhere. The part 
 moved to one shared place, so every channel will get the same answers. Only the web uses it so far:
 WhatsApp, SMS and Slack aren't connected yet. A chat leaves the notebook 30 days after its last
 message, or at once when the person deletes it, and nobody can open someone else's.
+
+**One person across channels (a secret handshake).** WorkBot can't tell who you are from a phone number,
+because anyone can claim one. So the chat page has a button, "Continue on your phone", that shows a
+short secret code. Sending that code from your phone proves that both are yours, and the phone picks up
+the same chat. A code works once and only for 10 minutes, and a phone that never sent one keeps a chat of
+its own. Employees get a code for Slack on their settings page, and can unlink a phone there. No phone or
+Slack account can send messages to WorkBot yet, so for now the code can be seen but not used.

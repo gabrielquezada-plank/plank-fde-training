@@ -199,8 +199,10 @@ describe("every way in is checked", () => {
     "forgetAllMemories",
     "forgetConversation",
     "forgetMemory",
+    "makePhoneCode",
     "signIn",
     "signOut",
+    "unlinkChannel",
   ];
   /** Routes open to anyone, or that check a signature of their own. */
   const PUBLIC_ROUTES = ["chat", "health", "inngest", "webhooks/github"];
