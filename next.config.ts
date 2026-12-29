@@ -8,7 +8,13 @@ const nextConfig: NextConfig = {
   // customer's file and rules with every route.
   outputFileTracingIncludes: {
     "/**": ["./content/customers/**", "./content/rules.rules"],
+    // The tracer finds DuckDB's binding, but not the library it loads.
+    "/admin/sheets": [
+      "./node_modules/.pnpm/@duckdb+node-bindings-*/node_modules/@duckdb/node-bindings-*/*",
+    ],
   },
+  // DuckDB is a native library: it is loaded from node_modules, not bundled.
+  serverExternalPackages: ["@duckdb/node-api"],
   experimental: {
     // forbidden(), the 403 page and status for a role that is too low.
     authInterrupts: true,

@@ -473,4 +473,13 @@ where a person uploads an Excel file and WorkBot sorts it by itself, with no AI.
 the column names, even under a big title, and works out which columns hold numbers, dates or words.
 If the last row is a total, it takes it out, so nothing gets counted twice. Then it adds up the rows
 and says if the total was right or how far off it is. It reads only the first sheet in the file, takes
-files up to 4 MB, and deletes each one after 30 days. Nobody can ask it questions about a sheet yet.
+files up to 4 MB, and deletes each one after 30 days.
+
+**Answer questions with SQL (a helper in a locked room with one binder).** Under each spreadsheet there
+is now a box to type a question, such as "Which sales rep brought in the most revenue in December?".
+The AI never gets the whole sheet. It sees the column names and 3 rows, then writes a search in SQL,
+the language databases speak, and WorkBot runs it. The search runs in a locked room that holds only
+that one sheet: it can't change anything, open files or reach the internet, and it is stopped after 5
+seconds. The page shows the answer, what it cost, and every search with the rows it found, even the
+ones that were refused. The AI still writes the sentence itself, so those rows are there to check it.
+Questions and answers aren't kept, so loading the page again clears them.

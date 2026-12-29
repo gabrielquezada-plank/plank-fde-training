@@ -118,7 +118,7 @@ person's own token is stored only through `src/lib/credentials.ts`, and an error
 what was sent is logged with `logError` (`src/lib/redact.ts`). `docs/config.md` has the roles.
 
 **Models:** every model call names a task (`chat`, `generate`, `research`, `summarize`,
-`extract`, `triage`, `read`, `judge`) through `modelFor` in `src/lib/routing.ts`; the routes
+`extract`, `triage`, `read`, `judge`, `analyze`) through `modelFor` in `src/lib/routing.ts`; the routes
 come from `content/defaults.json`, a customer's `settings` and `ROUTES`, resolved in
 `src/lib/settings.ts`. Never put a model id in application code.
 `docs/routing.md` explains the table.

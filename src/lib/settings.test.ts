@@ -74,7 +74,7 @@ describe("resolve, level by level", () => {
     ["chat=anthropic/small,chat=anthropic/large"],
   ])("throws on ROUTES=%s, listing the tasks and routes", (raw) => {
     expect(() => resolve(defaults, undefined, { ROUTES: raw })).toThrow(
-      /Tasks: chat, generate, research, summarize, extract, triage, read, judge\. Routes: anthropic\/small, anthropic\/large\./,
+      /Tasks: chat, generate, research, summarize, extract, triage, read, judge, analyze\. Routes: anthropic\/small, anthropic\/large\./,
     );
   });
 });
@@ -89,7 +89,7 @@ describe("the schemas, at load", () => {
     expect(
       issues(Overrides, { routes: { titles: ["anthropic/small"] } }),
     ).toEqual([
-      '"titles" is no task; the tasks are chat, generate, research, summarize, extract, triage, read, judge.',
+      '"titles" is no task; the tasks are chat, generate, research, summarize, extract, triage, read, judge, analyze.',
     ]);
     expect(issues(Overrides, { routes: { chat: [] } })).toHaveLength(1);
     expect(issues(Overrides, { colour: "blue" })).toHaveLength(1);
