@@ -61,6 +61,8 @@ const RetentionDays = z.strictObject({
   documentFiles: Days,
   /** An uploaded spreadsheet, the whole row, from its upload. */
   sheets: Days,
+  /** The server's copy of a conversation, from its last message. */
+  conversations: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */

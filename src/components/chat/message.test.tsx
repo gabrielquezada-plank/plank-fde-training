@@ -16,6 +16,28 @@ const assistant = (...parts: object[]) =>
   ({ id: "a1", role: "assistant", parts }) as UIMessage;
 
 describe("Message", () => {
+  it("says which other channel a message came by, and nothing for the web", () => {
+    const markup = (role: string, metadata?: unknown) =>
+      renderToStaticMarkup(
+        <Message
+          message={
+            {
+              id: "m1",
+              role,
+              parts: [{ type: "text", text: "Hi" }],
+              metadata,
+            } as UIMessage
+          }
+        />,
+      );
+    for (const role of ["user", "assistant"]) {
+      expect(markup(role, { channel: "whatsapp" })).toContain("via WhatsApp");
+      expect(markup(role, { channel: "web" })).not.toContain("via ");
+      expect(markup(role, { channel: "fax" })).not.toContain("via ");
+      expect(markup(role)).not.toContain("via ");
+    }
+  });
+
   it("shows a user message as a bubble", () => {
     const markup = renderToStaticMarkup(
       <Message

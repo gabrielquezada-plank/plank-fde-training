@@ -33,7 +33,7 @@ export const retention = inngest.createFunction(
     triggers: [cron("0 4 * * *"), retentionRequested],
   },
   async ({ step }) => {
-    const { traces, measurements, documentFiles, sheets } =
+    const { traces, measurements, documentFiles, sheets, conversations } =
       settings.retentionDays;
     return {
       traces: await step.run("traces", () =>
@@ -58,6 +58,11 @@ export const retention = inngest.createFunction(
       ),
       sheets: await step.run("sheets", () =>
         count(`delete from sheets where ${older("created_at")}`, [sheets]),
+      ),
+      conversations: await step.run("conversations", () =>
+        count(`delete from conversations where ${older("updated_at")}`, [
+          conversations,
+        ]),
       ),
       sessions: await step.run("sessions", () =>
         count("delete from sessions where expires_at < now()"),

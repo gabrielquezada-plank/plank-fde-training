@@ -1,4 +1,9 @@
-import { tool as sdkTool, type ToolSet } from "ai";
+import {
+  safeValidateUIMessages,
+  tool as sdkTool,
+  type ToolSet,
+  type UIMessage,
+} from "ai";
 import { z } from "zod";
 
 import type { Role } from "@/lib/roles";
@@ -48,4 +53,21 @@ export function withOffered(messages: unknown[], tools: ToolSet): unknown[] {
     if (parts.length === parsed.data.parts.length) return [message];
     return parts.length > 0 ? [{ ...parsed.data, parts }] : [];
   });
+}
+
+/**
+ * The server's copy as this caller may use it now: without what they aren't
+ * offered, and without a message that no longer fits its tool, such as one
+ * from an older version. One bad message must not end the conversation.
+ */
+export async function usable(
+  stored: UIMessage[],
+  tools: ToolSet,
+): Promise<UIMessage[]> {
+  const checked = await Promise.all(
+    withOffered(stored, tools).map((message) =>
+      safeValidateUIMessages({ messages: [message], tools }),
+    ),
+  );
+  return checked.flatMap((result) => (result.success ? result.data : []));
 }

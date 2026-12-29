@@ -299,6 +299,16 @@ export const SCHEMA: readonly string[] = [
     row_count integer not null,
     created_at timestamptz not null default now()
   )`,
+  // Each person's conversations, with every message marked by its channel
+  // (src/lib/history.ts). The person is user:<id>, or else a browser's id.
+  `create table if not exists conversations (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    id text not null,
+    person text not null,
+    messages jsonb not null default '[]',
+    updated_at timestamptz not null default now(),
+    primary key (tenant, id)
+  )`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

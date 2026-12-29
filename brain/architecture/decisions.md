@@ -660,3 +660,26 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **To reverse:** change `route` in `src/lib/extract.ts`, and run `pnpm formats` before and after.
 - **Date:** 2026-12-29. [`docs/documents.md`](../../docs/documents.md),
   [`src/lib/formats.ts`](../../src/lib/formats.ts)
+
+## D36
+
+**Conversations are kept on the server, and one turn serves every channel.**
+
+- **Why:** a history kept in the browser can't go on from a phone. SMS, WhatsApp and Slack need the
+  same answer as the web, so the turn can't live in the web's route.
+- **Decision:** `prepare` in `src/lib/assistant.ts` builds the turn, and only the call that runs it
+  differs: `streamText` on the web, `generateText` on a channel that waits. `conversations` holds each
+  one with its person, and each message with its channel. The server's copy is the conversation. The
+  browser adds only what comes after the last message both hold.
+- **Guards:** every statement matches the person. A turn makes the row before the reply and only
+  updates it after, so a late reply can't bring back a deleted chat. Messages are added in SQL, so 2
+  channels saving at once both land.
+- **A failed or stopped turn saves nothing.** Half a stopped reply stays in the browser and is saved
+  with the next turn, because the person saw it.
+- **Cost:** WorkBot now stores what people write to it, for 30 days after the last message. Until now
+  it stored only facts about them. A conversation keeps its newest 200 messages. A chat started on
+  another channel isn't in the browser's list yet.
+- **To reverse:** the browser still keeps its copy, so dropping the table returns the web chat to
+  what it was. The other channels would lose their history.
+- **Date:** 2026-12-29. [`src/lib/assistant.ts`](../../src/lib/assistant.ts),
+  [`src/lib/history.ts`](../../src/lib/history.ts), [`docs/security.md`](../../docs/security.md)

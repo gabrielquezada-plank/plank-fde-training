@@ -1,43 +1,29 @@
 import {
-  convertToModelMessages,
   createUIMessageStreamResponse,
-  isStepCount,
+  generateId,
   safeValidateUIMessages,
   streamText,
-  type SystemModelMessage,
   toUIMessageStream,
   type UIMessage,
 } from "ai";
 import { after } from "next/server";
+import type { ZodError } from "zod";
 
 import {
+  GetRequest,
   MAX_MESSAGE_LENGTH,
   MODEL_UNREACHABLE,
   PostRequest,
   type BadRequest,
+  type GetResponse,
 } from "@/app/api/chat/types";
-import { logError } from "@/lib/redact";
-import { MAX_ROUNDS } from "@/lib/providers";
-import { modelFor } from "@/lib/routing";
+import { prepare } from "@/lib/assistant";
 import { userOf } from "@/lib/auth";
-import { chatToolsFor, withOffered } from "@/lib/chat";
-import {
-  extractMemories,
-  listMemories,
-  memoryNote,
-  recentMemories,
-  remember,
-} from "@/lib/memory";
-import {
-  compact,
-  fitContext,
-  summaryNote,
-  type Compacted,
-} from "@/lib/context";
-import { CONTEXT_BUDGET } from "@/lib/env";
-import { promptOf } from "@/lib/prompts";
+import { unsaved } from "@/lib/channel-model";
+import { chatToolsFor, usable, withOffered } from "@/lib/chat";
+import { addMessages, openConversation, readConversation } from "@/lib/history";
 import { CHAT_BURST, callerKey, rateLimited, userKey } from "@/lib/rate-limit";
-import { PROMPT_NAME, SYSTEM_PROMPT } from "@/lib/system-prompt";
+import { logError } from "@/lib/redact";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
 
@@ -47,14 +33,36 @@ import { visitorId } from "@/lib/visitor";
 export const maxDuration = 60;
 
 /** The text of a message's text parts, joined. */
-const textOf = (message: UIMessage | undefined) =>
-  (message?.parts ?? [])
+const textOf = (message: UIMessage) =>
+  message.parts
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
     .trim();
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
+
+const invalid = (error: ZodError) =>
+  badRequest(
+    error.issues.map(({ code, path, message }) => ({
+      code,
+      path: path.map((p) => (typeof p === "symbol" ? String(p) : p)),
+      message,
+    })),
+  );
+
+export async function GET(request: Request) {
+  const query = GetRequest.safeParse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  );
+  if (!query.success) return invalid(query.error);
+  const user = await userOf(request.headers);
+  const person = user ? userKey(user) : await visitorId();
+  const messages = person && (await readConversation(query.data.id, person));
+  // Someone else's conversation is one that doesn't exist.
+  if (!messages) return new Response(null, { status: 404 });
+  return Response.json({ messages } satisfies GetResponse);
+}
 
 export async function POST(request: Request) {
   let input: unknown;
@@ -71,15 +79,7 @@ export async function POST(request: Request) {
   }
 
   const envelope = PostRequest.safeParse(input);
-  if (!envelope.success) {
-    return badRequest(
-      envelope.error.issues.map(({ code, path, message }) => ({
-        code,
-        path: path.map((p) => (typeof p === "symbol" ? String(p) : p)),
-        message,
-      })),
-    );
-  }
+  if (!envelope.success) return invalid(envelope.error);
 
   // Without a user, or with a key that proves nobody, it's the public chat.
   const user = await userOf(request.headers);
@@ -121,75 +121,40 @@ export async function POST(request: Request) {
     (await rateLimited(request)) ?? (await rateLimited(request, CHAT_BURST));
   if (limited) return limited;
 
-  // Memory follows the user, or else the browser. A caller with neither, such
-  // as a script, has nothing read or kept, and is charged by its address.
-  const owner = user ? userKey(user) : await visitorId();
-  const caller = owner ?? (await callerKey(request));
-  // The most recent memories only, so the prompt stays small.
-  // Memory must never break the chat: when it can't be read, answer without it.
-  let known: Awaited<ReturnType<typeof listMemories>> = [];
-  if (owner) {
+  // The conversation and the memories follow the user, or else the browser. A
+  // caller with neither, such as a script, has nothing read or kept, and is
+  // charged by its address.
+  const person = user ? userKey(user) : await visitorId();
+  const caller = person ?? (await callerKey(request));
+
+  // The server's copy is the conversation, so turns taken on another channel
+  // are in it; what it lacks, such as a turn whose save failed or a reply that
+  // was stopped, comes from the browser. The new message is always the last.
+  // Without a copy, or with someone else's id, the browser's is all there is.
+  const { id } = envelope.data;
+  const question = messages.data.at(-1)!;
+  let copy: UIMessage[] | undefined;
+  if (person) {
     try {
-      known = recentMemories(await listMemories(owner));
+      copy = await openConversation(id, person);
     } catch (error) {
-      console.error("Could not read the memories", error);
+      logError("Could not read the conversation", error);
     }
   }
-  const note = memoryNote(known);
-
-  // Over the budget, send the first message and the newest that fit, and
-  // carry a summary of the rest in the instructions.
-  let context: Compacted;
-  try {
-    context = await withTrace({ caller, name: "summary" }, () =>
-      compact(modelFor("summarize"), messages.data, CONTEXT_BUDGET),
-    );
-  } catch (error) {
-    // A failed summary must not break the chat: answer from what fits.
-    logError("Could not summarize the conversation", error);
-    context = {
-      messages: fitContext(messages.data, CONTEXT_BUDGET).kept,
-    };
-  }
-  // The version of the prompt this caller gets, seeded from the code on the
-  // first request.
-  const prompt = await promptOf(PROMPT_NAME, caller, SYSTEM_PROMPT);
-  // What's about this person and this conversation changes on every turn,
-  // so it goes in its own message after the prompt.
-  const extra = [note, context.summary && summaryNote(context.summary)]
-    .filter(Boolean)
-    .join("\n\n");
-  const system: SystemModelMessage[] = [
-    // The prompt is the same on every turn: the end of the prefix (the tools
-    // and this message) that the API caches.
-    {
-      role: "system",
-      content: prompt.text,
-      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
-    },
-    // Only with something to say: the API rejects an empty text block.
-    ...(extra ? [{ role: "system" as const, content: extra }] : []),
-  ];
-
-  const modelMessages = await convertToModelMessages(context.messages);
-  // Every round of the tool loop starts inside the trace and keeps it.
-  // The role goes with it, for every tool to check, and the user, for their
-  // own token at GitHub.
-  const trace = {
+  const fresh = unsaved(copy ?? [], messages.data.slice(0, -1));
+  const before = (await usable(copy ?? [], tools)).filter(
+    (message) => message.id !== question.id,
+  );
+  const turn = await prepare({
+    user,
+    person,
     caller,
-    name: "chat",
-    prompt: prompt.label,
-    role: user?.role,
-    userId: user?.id,
-  };
-  const result = withTrace(trace, () =>
+    messages: [...before, ...fresh, question],
+  });
+
+  const result = withTrace(turn.trace, () =>
     streamText({
-      model: modelFor("chat"),
-      system,
-      messages: modelMessages,
-      tools,
-      // The same 8 rounds as the terminal's tool loop.
-      stopWhen: isStepCount(MAX_ROUNDS),
+      ...turn.settings,
       // The default logs the error whole, with the request it carries.
       onError: ({ error }) => logError("chat:", error),
     }),
@@ -199,27 +164,35 @@ export async function POST(request: Request) {
     stream: toUIMessageStream({
       stream: result.stream,
       tools,
+      // The browser and the server hold the reply under one id, so that the
+      // next turn finds it in both.
+      generateMessageId: generateId,
       // By default the browser would read "An error occurred."; it gets one
       // sentence, and the provider's message stays in the trace.
       onError: () => MODEL_UNREACHABLE,
-      onEnd: ({ responseMessage, isAborted }) => {
-        const user = textOf(
-          messages.data.findLast((message) => message.role === "user"),
-        );
-        const assistant = textOf(responseMessage);
-        if (!owner || isAborted || !user || !assistant) return;
+      onEnd: ({ responseMessage, outcome, finishReason }) => {
+        // A turn that failed or was stopped saves nothing. A model that breaks
+        // off mid-reply counts as completed, with "error" as its reason.
+        if (outcome.status !== "completed" || finishReason === "error") return;
+        if (!person) return;
         // After the reply has gone out, so it adds nothing to its latency.
-        // The next conversation sees the new facts; this one does not.
         after(async () => {
-          try {
-            const facts = await withTrace({ caller, name: "memory" }, () =>
-              extractMemories(modelFor("extract"), { user, assistant }, known),
-            );
-            await remember(owner, facts);
-          } catch (error) {
-            // Memory must never break the chat.
-            logError("Could not extract memories", error);
+          if (copy) {
+            try {
+              await addMessages(id, person, "web", [
+                ...fresh,
+                question,
+                responseMessage,
+              ]);
+            } catch (error) {
+              // The browser still has the turn, and sends it with the next.
+              logError("Could not save the conversation", error);
+            }
           }
+          await turn.learn({
+            user: textOf(question),
+            assistant: textOf(responseMessage),
+          });
         });
       },
     }),

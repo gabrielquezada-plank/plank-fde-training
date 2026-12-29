@@ -15,6 +15,8 @@ vi.mock("@/lib/conversations", () => ({
   deleteConversation: vi.fn(),
 }));
 
+vi.mock("@/lib/history-actions", () => ({ forgetConversation: vi.fn() }));
+
 describe("ConversationsView", () => {
   it("shows an empty state in the Conversations nav with no stored chats", () => {
     list.length = 0;

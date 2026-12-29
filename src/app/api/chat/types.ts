@@ -1,4 +1,8 @@
+import type { UIMessage } from "ai";
 import { z } from "zod";
+
+/** The browser makes one up for each conversation, a UUID. */
+const ConversationId = z.string().min(1).max(100);
 
 /**
  * POST /api/chat: the envelope useChat sends. The messages themselves are
@@ -15,12 +19,21 @@ export const MODEL_UNREACHABLE =
 export const MAX_MESSAGE_LENGTH = 4_000;
 
 export const PostRequest = z.object({
-  id: z.string().min(1),
+  id: ConversationId,
   messages: z.array(z.unknown()).min(1),
 });
 export type PostRequest = z.infer<typeof PostRequest>;
 
-/** POST /api/chat answers 400 with the issues when the body is invalid. */
+/** GET /api/chat?id=…: the server's copy of the caller's conversation. */
+export const GetRequest = z.object({ id: ConversationId });
+export const GetResponse = z.object({
+  messages: z.array(
+    z.custom<UIMessage>((m) => typeof m === "object" && m !== null),
+  ),
+});
+export type GetResponse = z.infer<typeof GetResponse>;
+
+/** Both methods answer 400 with the issues when the body is invalid. */
 export const BadRequest = z.object({
   issues: z.array(
     z.object({

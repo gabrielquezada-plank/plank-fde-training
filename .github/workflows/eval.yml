@@ -12,6 +12,7 @@ on:
       - "src/lib/prompts.ts"
       - "src/lib/tools.ts"
       - "src/lib/tool.ts"
+      - "src/lib/assistant.ts"
       - "src/lib/chat.ts"
       - "src/lib/auth.ts"
       - "src/lib/roles.ts"
