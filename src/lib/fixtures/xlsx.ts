@@ -98,11 +98,22 @@ export function xlsxFrom(
   );
 }
 
-/**
- * A made-up year of sales as a system exports it: a merged title, a blank
- * row, the header, the orders and a totals row. The same rows every time.
- */
-export function salesExport(orders: number): Uint8Array<ArrayBuffer> {
+export type Order = {
+  order: string;
+  date: Date;
+  region: string;
+  rep: string;
+  channel: string;
+  product: string;
+  units: number;
+  /** In cents, like the total, so sums are exact. */
+  price: number;
+  discount: number;
+  total: number;
+};
+
+/** A made-up year of sales over every day of 2025, the same every time. */
+export function salesOrders(count: number): Order[] {
   let seed = 2025;
   const random = () => {
     seed = (seed * 1_664_525 + 1_013_904_223) % 2 ** 32;
@@ -110,29 +121,45 @@ export function salesExport(orders: number): Uint8Array<ArrayBuffer> {
   };
   const pick = <T>(list: readonly T[]) =>
     list[Math.floor(random() * list.length)];
-  let units = 0;
-  let cents = 0;
-  const rows = Array.from({ length: orders }, (_, i): Input[] => {
-    const count = 1 + Math.floor(random() * 40);
+  return Array.from({ length: count }, (_, i) => {
+    const units = 1 + Math.floor(random() * 40);
     const price = 500 + Math.floor(random() * 20_000);
     const discount = pick([0, 0, 0.05, 0.1]);
-    const total = Math.round(count * price * (1 - discount));
-    units += count;
-    cents += total;
-    return [
-      `SO-${100_001 + i}`,
-      new Date(Date.UTC(2025, 0, 1 + Math.floor(random() * 365))),
-      pick(["North", "South", "East", "West"]),
-      pick(["Ana Reyes", "Ben Okafor", "Chen Li", "Dia Marsh", "Eli Novak"]),
-      pick(["Web", "Phone", "Store"]),
-      pick(["Wall shelf", "Pine board", "Steel bracket", "Corner rail"]),
-      count,
-      price / 100,
+    return {
+      order: `SO-${100_001 + i}`,
+      units,
+      price,
       discount,
-      { formula: `G${i + 4}*H${i + 4}*(1-I${i + 4})`, result: total / 100 },
-    ];
+      total: Math.round(units * price * (1 - discount)),
+      date: new Date(Date.UTC(2025, 0, 1 + Math.floor(random() * 365))),
+      region: pick(["North", "South", "East", "West"]),
+      rep: pick([
+        "Ana Reyes",
+        "Ben Okafor",
+        "Chen Li",
+        "Dia Marsh",
+        "Eli Novak",
+      ]),
+      channel: pick(["Web", "Phone", "Store"]),
+      product: pick([
+        "Wall shelf",
+        "Pine board",
+        "Steel bracket",
+        "Corner rail",
+      ]),
+    };
   });
-  const last = orders + 3;
+}
+
+/**
+ * Those orders as a system exports them: a merged title, a blank row, the
+ * header, the orders and a totals row.
+ */
+export function salesExport(count: number): Uint8Array<ArrayBuffer> {
+  const orders = salesOrders(count);
+  const sum = (of: "units" | "total") =>
+    orders.reduce((total, order) => total + order[of], 0);
+  const last = count + 3;
   return xlsxFrom(
     [
       ["Sales 2025"],
@@ -149,7 +176,21 @@ export function salesExport(orders: number): Uint8Array<ArrayBuffer> {
         "Discount",
         "Total",
       ],
-      ...rows,
+      ...orders.map((o, i): Input[] => [
+        o.order,
+        o.date,
+        o.region,
+        o.rep,
+        o.channel,
+        o.product,
+        o.units,
+        o.price / 100,
+        o.discount,
+        {
+          formula: `G${i + 4}*H${i + 4}*(1-I${i + 4})`,
+          result: o.total / 100,
+        },
+      ]),
       [
         "Total",
         null,
@@ -157,10 +198,10 @@ export function salesExport(orders: number): Uint8Array<ArrayBuffer> {
         null,
         null,
         null,
-        { formula: `SUM(G4:G${last})`, result: units },
+        { formula: `SUM(G4:G${last})`, result: sum("units") },
         null,
         null,
-        { formula: `SUM(J4:J${last})`, result: cents / 100 },
+        { formula: `SUM(J4:J${last})`, result: sum("total") / 100 },
       ],
     ],
     { merges: ["A1:J1"] },

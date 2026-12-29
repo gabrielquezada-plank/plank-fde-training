@@ -22,6 +22,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm eval:generate`  | Candidate eval cases to review (API key, costs money)            |
 | `pnpm routes`         | Chat, extraction and triage evals per model size (API key)       |
 | `pnpm frameworks`     | Research agent on LangGraph, Claude or OpenAI SDK (paid)         |
+| `pnpm formats`        | What each way of reading a file gets right and costs (paid)      |
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
 | `pnpm users`          | Add people and services, issue and revoke their keys             |
 | `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
