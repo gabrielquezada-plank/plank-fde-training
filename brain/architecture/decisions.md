@@ -712,9 +712,11 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Why:** Twilio waits 15 seconds at most, and a model's turn can take longer. A reply also has to
   survive a provider that is down.
 - **Decision:** the webhook checks the signature, keeps the message under Twilio's id and starts
-  `channel-reply`. The turn, the send and the memory are steps, so a failed send repeats only the send.
-- **The turn and the queued reply are one step.** The course has 2. Inngest keeps what a step returns,
-  so a second step would hand it the reply's text. Events and steps carry ids only.
+  `channel-reply`. Each part is a step, so a failed send repeats only the send.
+- **4 steps:** the turn, the queued reply, the send and the memory. Inngest keeps what a step returns,
+  so the turn doesn't return the assistant's words: the next step reads them from the conversation.
+  Only WorkBot's fixed texts, such as the notice about a limit, pass between steps. The cost: if the
+  person deletes the chat between the 2 steps, the reply fails.
 - **Sending twice:** a reply with Twilio's id is never sent again. A crash between Twilio accepting it
   and the id being stored could repeat it. The report's address carries our own id, so a report that
   arrives first closes that gap.

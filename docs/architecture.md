@@ -182,13 +182,13 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 2. **Hand over:** the message is kept in `inbound` under Twilio's id, an event with ids only goes to
    Inngest, and Twilio gets an empty answer at once, because it waits 15 seconds at most.
 3. **Turn** (`lib/inbound.ts`): the opt-out words, START, the limits, `link <code>`, and only then
-   the model, through `prepare`. The exchange joins the conversation, and the reply is queued in
-   `outbound`.
-4. **Send** (`deliver` in `lib/outbound.ts`): a 429, a 5xx or no answer is tried again by Inngest, and
+   the model, through `prepare`. The exchange joins the conversation.
+4. **Queue:** the reply is copied from there to `outbound`, so its text never passes through Inngest.
+5. **Send** (`deliver` in `lib/outbound.ts`): a 429, a 5xx or no answer is tried again by Inngest, and
    anything else fails for good with Twilio's code. The opt-out and WhatsApp's 24 hours are checked
    here, at the moment of sending.
-5. **Memory**, as on the web.
-6. **Report:** Twilio posts what became of the message to `/api/webhooks/twilio/status`. A late report
+6. **Memory**, as on the web.
+7. **Report:** Twilio posts what became of the message to `/api/webhooks/twilio/status`. A late report
    never moves a reply back. `/admin/channels` shows each one.
 
 A crash between Twilio accepting a message and its id being stored would send it twice, unless

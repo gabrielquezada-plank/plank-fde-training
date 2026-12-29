@@ -18,7 +18,7 @@ import { createUser, issueKey } from "@/lib/auth";
 import { linkCode, senderOf } from "@/lib/channels";
 import { query } from "@/lib/db";
 import { addMessages, openConversation, readConversation } from "@/lib/history";
-import { fit, giveUp, listOutbound } from "@/lib/outbound";
+import { deliver, fit, giveUp, listOutbound } from "@/lib/outbound";
 import { CHAT_BURST } from "@/lib/rate-limit";
 
 // The whole path of a message from a phone: the signed webhook, the workflow,
@@ -222,6 +222,21 @@ describe("a signed message", () => {
     ]);
     expect(reply).toMatchObject({ status: "accepted", person: WHATSAPP });
     expect(learned).toHaveBeenCalledOnce();
+  });
+
+  it("goes through 4 steps, and none hands Inngest what anyone wrote", async () => {
+    await POST(signed("/api/webhooks/twilio", message("Do you deliver?")));
+    const [[event]] = send.mock.calls.splice(0);
+    const { state } = await new InngestTestEngine({
+      function: channelReply,
+    }).execute({ events: [event] as never });
+    // The engine names each step by a hash, so only the outputs are compared.
+    const outputs = await Promise.all(Object.values(state));
+    const [{ id }] = await listOutbound();
+    expect(outputs).toHaveLength(4);
+    expect(outputs).toEqual(
+      expect.arrayContaining([{ by: "assistant" }, id, "accepted", null]),
+    );
   });
 
   it("does nothing when it's altered, unsigned or signed for another address", async () => {
@@ -501,13 +516,12 @@ describe("opting out", () => {
   );
 
   it("holds back a reply that was already written", async () => {
-    await POST(signed("/api/webhooks/twilio", message("Do you deliver?")));
     script.push([503, {}]);
-    const [event] = send.mock.calls[0];
-    await run();
+    await write("Do you deliver?");
+    const [{ id }] = await listOutbound();
     await write("STOP");
-    send.mock.calls.push([event]);
-    expect(await run()).toEqual([{ status: "failed" }]);
+    // The retry of the send.
+    expect(await deliver(id)).toBe("failed");
     expect((await listOutbound())[0].error).toMatch(/asked not to be/);
     expect(requests).toHaveLength(1);
   });

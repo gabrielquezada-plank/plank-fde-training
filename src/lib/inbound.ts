@@ -86,16 +86,15 @@ async function overLimit(
 const answerId = (message: string) => `${message}:reply`;
 
 /**
- * The assistant's turn. The exchange is kept before the answer is returned,
- * so running it again finds the answer and pays for no other.
+ * The assistant's turn. It keeps the exchange, so running it again finds the
+ * answer and pays for no other.
  */
 async function assistant(
   { id, channel, text }: { id: string; channel: Channel; text: string },
   { person, conversation, user }: Sender,
-): Promise<string> {
+): Promise<void> {
   const copy = (await openConversation(conversation, person)) ?? [];
-  const held = copy.find((message) => message.id === answerId(id));
-  if (held) return textOf(held);
+  if (copy.some((message) => message.id === answerId(id))) return;
   const question: UIMessage = {
     id,
     role: "user",
@@ -119,33 +118,37 @@ async function assistant(
       parts: [{ type: "text", text: reply }],
     },
   ]);
-  return reply;
 }
 
 const textOf = (message: UIMessage) =>
   message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 
-/** What WorkBot answers, and whether the assistant wrote it; or nothing. */
-async function answer(
-  message: Inbound,
-): Promise<{ person: string; body: string; learns: boolean } | undefined> {
+/** What a turn came to: words of ours, or the assistant's, which it kept. */
+export type Turn = { by: "workbot"; text: string } | { by: "assistant" };
+
+/**
+ * Answers a message; null when there is nothing to send. The assistant's words
+ * stay in the conversation and aren't returned, because the workflow engine
+ * keeps what a step returns.
+ */
+export async function takeTurn(id: string): Promise<Turn | null> {
+  const message = await readInbound(id);
   const from: Phone = { channel: message.channel, address: message.address };
   const text = message.text.trim();
+  const says = (text: string): Turn => ({ by: "workbot", text });
   if (STOP.test(text)) {
     // Twilio confirms on SMS. On WhatsApp the silence is the answer.
     await setOptedOut(from, true);
-    return undefined;
+    return null;
   }
   const back = START.test(text);
   if (back) await setOptedOut(from, false);
   const sender = await senderOf(from);
-  const { person } = sender;
-  const says = (body: string, learns = false) => ({ person, body, learns });
   // Twilio confirms a START on SMS itself.
-  if (sender.optedOut || (back && from.channel === "sms")) return undefined;
+  if (sender.optedOut || (back && from.channel === "sms")) return null;
 
-  const over = await overLimit(person);
-  if (over) return over.notice ? says(over.notice) : undefined;
+  const over = await overLimit(sender.person);
+  if (over) return over.notice ? says(over.notice) : null;
   if (back) {
     return says(
       `You'll get replies from ${customer.assistant} here again. Send STOP to end them.`,
@@ -158,23 +161,24 @@ async function answer(
       `${customer.assistant} can only read text on ${CHANNEL_LABELS[from.channel]}. Write your question as a message.`,
     );
   }
-  return says(await assistant({ ...message, text }, sender), true);
+  await assistant({ ...message, text }, sender);
+  return { by: "assistant" };
 }
 
-/**
- * Answers a message and queues the reply. Undefined when there is nothing to
- * send. Running it again gives the same reply, and no second one.
- */
-export async function takeTurn(
-  id: string,
-): Promise<{ reply: string; learns: boolean } | undefined> {
-  const message = await readInbound(id);
-  const queued = await replyTo(id);
-  if (queued) return { reply: queued.id, learns: false };
-  const answered = await answer(message);
-  if (!answered) return undefined;
-  const { person, body, learns } = answered;
-  return { reply: await queueReply(id, message, person, body), learns };
+/** Queues a turn's reply, once for each message, and returns its id. */
+export async function queueTurn(id: string, turn: Turn): Promise<string> {
+  const { channel, address } = await readInbound(id);
+  const { person, conversation } = await senderOf({ channel, address });
+  let body: string;
+  if (turn.by === "workbot") {
+    body = turn.text;
+  } else {
+    const kept = (await openConversation(conversation, person)) ?? [];
+    const reply = kept.find((message) => message.id === answerId(id));
+    if (!reply) throw new Error("the conversation was deleted");
+    body = textOf(reply);
+  }
+  return queueReply(id, { channel, address }, person, body);
 }
 
 /** Keeps what an exchange told about the person, for their next chat. */
