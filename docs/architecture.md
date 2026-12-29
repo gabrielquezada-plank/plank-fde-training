@@ -26,7 +26,7 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -67,7 +67,7 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 
 | Agent                                                 | Pattern                                      | Model                                                                        | Tools                                                                                               | What ends a run                                               |
 | ----------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Chat assistant (`api/chat/route.ts`)                  | One agent with tools                         | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url`                    | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                   |
+| Chat assistant (`lib/assistant.ts`)                   | One agent with tools                         | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url`                    | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                   |
 | Investigation (`lib/investigate.ts`)                  | One agent with tools                         | `research` route, Haiku                                                      | knowledge tools, `read_url`, `browse_site`, `web_search` with a key, `save_finding`, `write_report` | 15 steps, $0.50, 300 s (`LIMITS`)                             |
 | Browser agent (`lib/browse.ts`)                       | Loop on screenshots                          | Haiku                                                                        | click, type, press, scroll, wait                                                                    | `done`, `give_up`, or 8 steps inside `browse_site` (15 alone) |
 | Explain pipeline (`lib/explainer.ts`)                 | Orchestrator with 3 subagents (Agent SDK)    | researcher Haiku, writer and editor Sonnet; `pnpm explain` runs all on Haiku | knowledge tools for the researcher                                                                  | 24 turns, at most 2 revisions                                 |
@@ -116,7 +116,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -127,7 +127,11 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    ([how](config.md#tenants-in-one-database)).
 2. **One database**, because every table is small and joins on request ids. A second store
    would add a second failure for no gain at this size.
-3. **The browser keeps conversations** in localStorage (`lib/conversations.ts`). The server
+3. **The server keeps conversations** in `conversations` (`lib/history.ts`), each message marked with
+   the channel it came by, so that one can go on from another channel (D36). The browser keeps its
+   own copy in localStorage (`lib/conversations.ts`), which lists the chats and shows one at once. A
+   chat started on another channel isn't in that list yet. The server's copy holds the newest 200
+   messages, and goes 30 days after the last one. Beside them, the server
    keeps only memories, short facts per user, or per visitor cookie when signed out. Each user
    has their own list of conversations in a shared browser.
 4. **The inbox keeps an upload's bytes** until 30 days after its run ends, and the row after
@@ -150,14 +154,19 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    `rate_limits` (`lib/rate-limit.ts`). Over either, a 429 before any model call.
 2. **Memory:** the signed-in user, or else the visitor cookie, names the person. Their 30 newest facts from `memories`
    become a memory note (`lib/memory.ts`).
-3. **Context:** if the conversation passes `CONTEXT_BUDGET`, Haiku summarizes the older turns.
+3. **Conversation:** the server's copy, then what only the browser has, such as a turn whose save
+   failed or a reply that was stopped, then the new message. From here on the turn is `prepare`
+   (`lib/assistant.ts`), the same for every channel: the web streams it, and a channel that waits
+   passes the same settings to `generateText`. Only the web uses it so far.
+4. **Context:** if the conversation passes `CONTEXT_BUDGET`, Haiku summarizes the older turns.
    If the summary fails, the newest turns that fit are sent.
-4. **Prompt:** `promptOf` picks this caller's version of the system prompt by a hash of the
+5. **Prompt:** `promptOf` picks this caller's version of the system prompt by a hash of the
    caller and the versions' traffic shares (`lib/prompts.ts`). It is the first system
    message, cached. The memory note and summary are a second system message.
-5. **Answer:** the model streams, calling knowledge tools for up to 8 rounds. Every call is
+6. **Answer:** the model streams, calling knowledge tools for up to 8 rounds. Every call is
    written to `traces` (`lib/tracing.ts`).
-6. **After:** once the reply has gone out, Haiku extracts new facts from the turn into
+7. **After:** once the reply has gone out, the turn is added to the server's copy, unless it failed or
+   was stopped. Haiku extracts new facts from the turn into
    `memories`, for the next conversation.
 
 **A document** through the admin inbox:

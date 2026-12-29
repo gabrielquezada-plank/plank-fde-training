@@ -17,13 +17,15 @@ import {
 } from "@/lib/inbox";
 import { createRequest } from "@/lib/requests";
 
-const { traces, measurements, documentFiles, sheets } = settings.retentionDays;
+const { traces, measurements, documentFiles, sheets, conversations } =
+  settings.retentionDays;
 const NOTHING = {
   traces: 0,
   cacheReads: 0,
   syncLog: 0,
   documentFiles: 0,
   sheets: 0,
+  conversations: 0,
   sessions: 0,
 };
 
@@ -64,6 +66,12 @@ const sheet = (days: number) =>
      values ('sales.xlsx', 'x', '[]', 1, ${ago("$1")})`,
     [days],
   );
+const conversation = (days: number) =>
+  query(
+    `insert into conversations (id, person, updated_at)
+     values (gen_random_uuid()::text, 'v1', ${ago("$1")})`,
+    [days],
+  );
 async function upload(status: InboxStatus, days: number) {
   const { id } = await receive({
     name: "invoice.pdf",
@@ -88,6 +96,7 @@ beforeEach(async () => {
     "sync_log",
     "inbox",
     "sheets",
+    "conversations",
     "users",
     "requests",
   ]) {
@@ -99,6 +108,7 @@ describe("retention", () => {
   it("deletes what outlived its window, keeps the rest, and a second run deletes nothing", async () => {
     for (const days of aged(traces)) await trace(days);
     for (const days of aged(sheets)) await sheet(days);
+    for (const days of aged(conversations)) await conversation(days);
     for (const days of aged(measurements)) {
       await read(days);
       await synced(days);
@@ -127,6 +137,7 @@ describe("retention", () => {
       syncLog: 1,
       documentFiles: 1,
       sheets: 1,
+      conversations: 1,
       sessions: 1,
     });
     for (const table of [
@@ -134,6 +145,7 @@ describe("retention", () => {
       "cache_reads",
       "sync_log",
       "sheets",
+      "conversations",
       "sessions",
     ]) {
       expect(await total(table), table).toBe(1);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { UIMessage } from "ai";
 import { Trash2Icon } from "lucide-react";
 
@@ -15,6 +15,7 @@ import {
   saveConversation,
   subscribe,
 } from "@/lib/conversations";
+import { forgetConversation } from "@/lib/history-actions";
 import { cn } from "cn";
 
 /**
@@ -40,13 +41,21 @@ export function ConversationsView({
   const [activeId, setActiveId] = useState(newId);
   const active = conversations.find((c) => c.id === activeId);
 
+  // A chat deleted during a reply still reports its messages as it closes.
+  const deleted = useRef(new Set<string>());
   const onMessages = useCallback(
-    (messages: UIMessage[]) => saveConversation(activeId, messages, owner),
+    (messages: UIMessage[]) => {
+      if (deleted.current.has(activeId)) return;
+      saveConversation(activeId, messages, owner);
+    },
     [activeId, owner],
   );
   const newChat = () => setActiveId(crypto.randomUUID());
-  // Deleting the open conversation starts a new one in its place.
-  const remove = (id: string) => {
+  // The server's copy goes first: if that fails, the dialog says so and the
+  // chat stays. Deleting the open conversation starts a new one in its place.
+  const remove = async (id: string) => {
+    await forgetConversation(id);
+    deleted.current.add(id);
     deleteConversation(id, owner);
     if (id === activeId) newChat();
   };
@@ -82,7 +91,7 @@ export function ConversationsView({
                 <ConfirmButton
                   action={() => remove(c.id)}
                   title="Delete this conversation?"
-                  description={`“${c.title}” will be deleted from this browser. This can't be undone.`}
+                  description={`“${c.title}” will be deleted. This can't be undone.`}
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Delete conversation: ${c.title}`}
@@ -121,7 +130,7 @@ export function ConversationsView({
           <ConfirmButton
             action={() => remove(activeId)}
             title="Delete this conversation?"
-            description={`“${active.title}” will be deleted from this browser. This can't be undone.`}
+            description={`“${active.title}” will be deleted. This can't be undone.`}
             size="icon"
             aria-label={`Delete conversation: ${active.title}`}
           >

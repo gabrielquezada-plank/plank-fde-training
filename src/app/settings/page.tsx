@@ -6,7 +6,7 @@ import { Connections } from "@/app/settings/_components/connections";
 import { Memories } from "@/app/settings/_components/memories";
 import { SiteHeader } from "@/components/site-header";
 import { currentUser } from "@/lib/auth";
-import { customer } from "@/lib/customer";
+import { customer, settings } from "@/lib/customer";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -50,9 +50,10 @@ export default function SettingsPage() {
           <div className="grid gap-1">
             <h2 className="text-xl font-semibold">Chats</h2>
             <p className="text-muted-foreground">
-              Your conversations are saved only in this browser, never on the
-              server. Delete one from the list on the chat page, or all of them
-              here. Deleting a chat doesn&apos;t forget what{" "}
+              Your conversations are saved in this browser, with a copy on the
+              server that is deleted {settings.retentionDays.conversations} days
+              after the last message. Delete one from the list on the chat page,
+              or all of them here. Deleting a chat doesn&apos;t forget what{" "}
               {customer.assistant} learned from it; forget that above.
             </p>
           </div>

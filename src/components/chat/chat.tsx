@@ -1,13 +1,18 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { MAX_MESSAGE_LENGTH, MODEL_UNREACHABLE } from "@/app/api/chat/types";
+import {
+  GetResponse,
+  MAX_MESSAGE_LENGTH,
+  MODEL_UNREACHABLE,
+} from "@/app/api/chat/types";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Message } from "@/components/chat/message";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { unsaved } from "@/lib/channel-model";
 import { cn } from "cn";
 
 /** How close to the bottom, in pixels, still counts as at the bottom. */
@@ -51,11 +56,17 @@ export function Chat({
   onMessages?: (messages: UIMessage[]) => void;
   className?: string;
 }) {
-  const { messages, sendMessage, regenerate, status, stop, error } = useChat({
-    id,
-    messages: initialMessages,
-    transport,
-  });
+  const {
+    messages,
+    setMessages,
+    sendMessage,
+    regenerate,
+    status,
+    stop,
+    error,
+  } = useChat({ id, messages: initialMessages, transport });
+  // The server's copy, from when the conversation was opened.
+  const [copy, setCopy] = useState<UIMessage[]>();
   const [input, setInput] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -86,6 +97,28 @@ export function Chat({
       }
     };
   }, []);
+
+  // Opening a conversation asks for the server's copy, which may have turns
+  // from another channel. Without an answer, this browser's copy stays.
+  useEffect(() => {
+    if (!id || latest.current.messages.length === 0) return;
+    const request = new AbortController();
+    fetch(`/api/chat?id=${encodeURIComponent(id)}`, { signal: request.signal })
+      .then(async (response) => {
+        if (response.ok) {
+          setCopy(GetResponse.parse(await response.json()).messages);
+        }
+      })
+      .catch(() => {});
+    return () => request.abort();
+  }, [id]);
+
+  // Shown between replies, so it never replaces one that is streaming. Doing
+  // it again changes nothing: what came after the copy stays after it.
+  useEffect(() => {
+    if (!copy || status !== "ready") return;
+    setMessages((shown) => [...copy, ...unsaved(copy, shown)]);
+  }, [copy, status, setMessages]);
 
   useEffect(() => {
     const el = list.current;

@@ -22,7 +22,7 @@ Each role also has everything above it.
 
 | Caller                        | Pages and actions                                                                                                                                                                                | Tools the AI may use for them                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| **The public**, not signed in | the home page, the chat, and what WorkBot remembers about their own browser                                                                                                                      | search and read the documents customers may read, `calculator`, `read_url`                                                     |
+| **The public**, not signed in | the home page, the chat, and their own browser's chats and what WorkBot remembers about it                                                                                                       | search and read the documents customers may read, `calculator`, `read_url`                                                     |
 | **Viewer**                    | read requests, policies, the inbox, spreadsheets, tickets, contacts, traces, prompts and the other admin pages but users                                                                         | every company document, `web_search`, `find_ticket`, `find_contact`, and `query` on one spreadsheet                            |
 | **Agent**                     | file and work on requests, attach recordings, upload and review documents, upload spreadsheets, add vendors and locations, use the voice line, sync tickets, connect a GitHub token of their own | `save_note`, `file_ticket`, `comment_on_ticket`, and, when investigating a request, `browse_site` where a browser is installed |
 | **Admin**                     | delete requests, change the prompts, add people and services, issue and revoke their keys, remove a person's GitHub token                                                                        | the same as an agent                                                                                                           |
@@ -141,6 +141,7 @@ deletes nothing".
 | Uploaded files, and what was read from them                                                | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                 |
 | Uploaded spreadsheets, with their column names and totals                                  | `sheets`                                         | 30 days                                                                                     |
 | Copies of tickets, and the people and companies seen in them and documents                 | `tickets`, `contacts`                            | no window; a ticket goes when it is deleted at GitHub                                       |
+| Chats: every message, reply and tool result, by user or browser                            | `conversations`                                  | 30 days after the last message, the newest 200 messages; or until that person deletes it    |
 | Facts the chat remembers about a person or a browser                                       | `memories`                                       | until that person erases them on `/settings`; those of a lost cookie or a revoked user stay |
 | Notes, notices to people, and which ticket writes were made                                | `notes`, `notifications`, `filings`              | no window                                                                                   |
 | Each AI call: a user's or browser's id or an address, the model, tokens, cost, time, error | `traces`                                         | 90 days                                                                                     |
@@ -150,7 +151,14 @@ deletes nothing".
 | People and services, their keys' hashes, sessions and sealed tokens                        | `users`, `keys`, `sessions`, `credentials`       | sessions 7 days; a token until it is revoked; users and revoked keys: no window             |
 | The company's documents, prompts and reference lists                                       | `chunks`, `prompts`, `vendors`, `locations`      | no window                                                                                   |
 
-- **Conversations stay in the person's browser** (`src/lib/conversations.ts`), not in the database.
+- **A conversation belongs to one person,** a user or a browser's cookie. Another person's id reads as
+  not found and changes nothing, and no page shows one person's chats to another. `src/lib/history.ts`;
+  `src/lib/history.test.ts` "is another person's to no one: not to read, add to or delete".
+- **Deleting a chat** deletes the server's copy and the one in this browser, not a copy in another
+  browser or what the chat remembered from it. A reply that ends later doesn't bring it back.
+  `src/lib/history.test.ts` "isn't brought back by a reply that ends after it was deleted".
+- **The browser keeps its own copy of its chats** until the person deletes them. Going on with one
+  after its 30 days sends it to the server again.
 - **An AI call's record holds no prompt or reply.** An error can quote what was sent, so emails,
   phone, card and social security numbers, keys and tokens in it become labels before it is stored.
   A name or a street address passes. The app's logs are covered only where it calls `logError`;

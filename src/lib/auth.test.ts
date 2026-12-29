@@ -193,9 +193,11 @@ describe("every way in is checked", () => {
     .map((file) => `src/${file}`)
     .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."));
 
-  /** Actions open to anyone: a browser's own memory, and its own session. */
+  /** Actions open to anyone: a browser's own memory, chats and session. */
   const PUBLIC_ACTIONS = [
+    "forgetAllConversations",
     "forgetAllMemories",
+    "forgetConversation",
     "forgetMemory",
     "signIn",
     "signOut",

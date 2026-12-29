@@ -491,3 +491,13 @@ words got everything right, just like looking at its picture, and cost about a t
 the way it goes. Photocopies were all read right too, the contracts missed 1 answer out of 66, and all
 5 spreadsheet questions were right. These were tidy, made-up papers, so the race shows that each way
 works, not how it does on messy real ones. The files can be made for free and uploaded by hand.
+
+## Talking on any channel
+
+**One turn for every channel (one notebook instead of a sticky note on each desk).** Until now, a chat
+lived only in the browser where it began, like a sticky note on one desk. Now WorkBot also keeps it in
+its own notebook, and each line says where it came from, such as "via WhatsApp". When a person writes,
+WorkBot reads the notebook first, so it knows what was said elsewhere. The part that thinks up a reply
+moved to one shared place, so every channel will get the same answers. Only the web uses it so far:
+WhatsApp, SMS and Slack aren't connected yet. A chat leaves the notebook 30 days after its last
+message, or at once when the person deletes it, and nobody can open someone else's.
