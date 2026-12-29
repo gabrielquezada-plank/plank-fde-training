@@ -451,7 +451,7 @@ label, and anyone can write the wrong one. Now WorkBot looks at the first few by
 each kind of file has its own mark. A PDF named `invoice.png` is simply read as a PDF, where before
 it was turned away. Plain text named `contract.docx` is refused at once with the kinds WorkBot
 does take, before any AI is paid to read it. WorkBot can also tell a Word file from an Excel file.
-It can't read Excel files yet, so it refuses them.
+Excel files have a page of their own, so it refuses them here.
 
 **Two paths for a PDF (reading the words, or looking at the photo).** Some PDFs hold real words, like
 a typed letter, and some are only a photo of a page, like a photocopy. Now WorkBot checks which one
@@ -466,3 +466,11 @@ how to end it, whose law counts), and sends it to the team that handles contract
 lists each change, with added words underlined and removed words crossed out, so a person sees that
 "Delaware" became "California". The list of changes is read straight from the file, so the AI can't
 miss one. It doesn't read footnotes, headers or comments yet, so a rule hidden there is not seen.
+
+**Load a spreadsheet into a database (sorting a huge pile of receipts into labeled drawers).** A
+spreadsheet with 50,000 rows is far too long to hand to the AI. So now there is a page, `/admin/sheets`,
+where a person uploads an Excel file and WorkBot sorts it by itself, with no AI. It finds the row with
+the column names, even under a big title, and works out which columns hold numbers, dates or words.
+If the last row is a total, it takes it out, so nothing gets counted twice. Then it adds up the rows
+and says if the total was right or how far off it is. It reads only the first sheet in the file, takes
+files up to 4 MB, and deletes each one after 30 days. Nobody can ask it questions about a sheet yet.

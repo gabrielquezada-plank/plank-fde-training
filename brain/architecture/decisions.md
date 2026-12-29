@@ -597,3 +597,23 @@ model, lists the changes.**
 - **To reverse:** take `WORD` out of `UPLOADS` in `src/lib/files.ts`.
 - **Date:** 2026-12-29. [`src/lib/docx.ts`](../../src/lib/docx.ts),
   [`docs/architecture.md`](../../docs/architecture.md)
+
+## D33
+
+**Excel files are read by our own small reader, on the 2 libraries the Word reader uses, not by
+ExcelJS.**
+
+- **Why:** ExcelJS had its last stable release in 2023. On 2026-12-29 `npm audit` listed a high
+  severity vulnerability in a package it needs, with no compatible fix. It also builds the whole
+  workbook in memory before we can count the rows.
+- **Decision:** `readCells` in `src/lib/xlsx.ts` reads the first visible worksheet in one pass, with
+  caps on what the file unpacks to (100 MB), its rows (200,000) and its columns (200). `readSheet`
+  in `src/lib/sheets.ts` finds the header, types the columns and checks the totals row.
+- **Measured** on a laptop, on a made-up export of 50,000 rows and 10 columns (3.0 MB): 279 ms, the
+  median of 5 reads, from 262 to 390. ExcelJS took 835 ms only to load a similar file.
+- **Cost:** 308 lines of our own in `xlsx.ts`, and Excel has habits we haven't met. Types come from the
+  values alone: dates typed as text, or units in a header, stay text. Text such as `007` stays text on
+  purpose. `.xls` and `.csv` files are refused.
+- **To reverse:** only `readSheet` calls `readCells`, so another library can take its place.
+- **Date:** 2026-12-29. [`src/lib/sheets.ts`](../../src/lib/sheets.ts),
+  [`docs/architecture.md`](../../docs/architecture.md)

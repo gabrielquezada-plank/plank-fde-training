@@ -486,6 +486,7 @@ How long each kind of row is kept, in days, is `retentionDays` in `content/defau
 | `traces`        | The record of each model call                                                        | 90      |
 | `measurements`  | The cache's reads and the ticket sync's log                                          | 30      |
 | `documentFiles` | An uploaded document's file, once its run ended: stored, rejected, expired or failed | 30      |
+| `sheets`        | An uploaded spreadsheet, the whole row, from its upload                              | 30      |
 
 **When a contract asks for less,** put the windows that differ in the customer's file, build and
 deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:

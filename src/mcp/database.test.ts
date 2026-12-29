@@ -140,6 +140,7 @@ describe("databaseServer", () => {
       "reports",
       "requests",
       "sessions",
+      "sheets",
       "sync_log",
       "syncs",
       "tickets",

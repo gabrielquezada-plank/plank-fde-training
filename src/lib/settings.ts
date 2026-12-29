@@ -58,6 +58,8 @@ const RetentionDays = z.strictObject({
   measurements: Days,
   /** An uploaded document's file, from the end of its run. */
   documentFiles: Days,
+  /** An uploaded spreadsheet, the whole row, from its upload. */
+  sheets: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */

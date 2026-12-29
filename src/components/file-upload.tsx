@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { type ReactNode, useActionState, useRef } from "react";
+import { type ReactNode, useActionState, useRef, useState } from "react";
 
 import { PendingButton } from "@/components/pending-button";
 
@@ -21,6 +21,7 @@ export function FileUpload({
   label,
   busyLabel,
   multiple = false,
+  maxMb = Infinity,
   className,
 }: {
   action: (state: UploadState, formData: FormData) => Promise<UploadState>;
@@ -32,9 +33,13 @@ export function FileUpload({
   busyLabel: string;
   /** Lets the picker choose several files, sent under the same name. */
   multiple?: boolean;
+  /** Refuses a larger file here, for one the host would drop on its way. */
+  maxMb?: number;
   className?: string;
 }) {
   const [state, formAction] = useActionState(action, {});
+  const [tooLarge, setTooLarge] = useState<string>();
+  const error = tooLarge ?? state.error;
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -49,9 +54,11 @@ export function FileUpload({
         multiple={multiple}
         hidden
         onChange={(event) => {
-          if (event.currentTarget.files?.length) {
-            event.currentTarget.form?.requestSubmit();
-          }
+          const files = [...(event.currentTarget.files ?? [])];
+          const large = files.find((file) => file.size > maxMb * 1024 * 1024);
+          setTooLarge(large && `${large.name} is over ${maxMb} MB.`);
+          if (large) event.currentTarget.value = "";
+          else if (files.length) event.currentTarget.form?.requestSubmit();
         }}
       />
       <PendingButton
@@ -61,9 +68,9 @@ export function FileUpload({
         label={label}
         busyLabel={busyLabel}
       />
-      {state.error && (
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {error}
         </p>
       )}
     </form>

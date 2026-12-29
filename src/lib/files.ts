@@ -35,7 +35,7 @@ const NAMES = new Intl.ListFormat("en", { type: "disjunction" }).format(
   Object.values(UPLOADS),
 );
 
-/** Excel is recognized, but nothing reads it yet. */
+/** Excel is read as a sheet (src/lib/sheets.ts), not as a document. */
 export type Format = UploadType | "xlsx";
 
 /**
