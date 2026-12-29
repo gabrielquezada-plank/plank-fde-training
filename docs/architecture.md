@@ -188,6 +188,8 @@ request. They file at once and mark the doubtful fields on the request instead o
 
 ## The technology
 
+Which path each kind of file takes, with the measurements, is in [`documents.md`](documents.md).
+
 | Need              | Choice                         | Reason                                                                                                                                                    |
 | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App and API       | Next.js on Vercel              | one codebase for pages, routes and Server Actions, previews per PR                                                                                        |

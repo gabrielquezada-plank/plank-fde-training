@@ -103,6 +103,8 @@ describe("score and summary", () => {
   it("prints a row and the closing line with the percentage", () => {
     const base = {
       got: {},
+      data: {},
+      path: null,
       usage: { inputTokens: 0, outputTokens: 0 },
     };
     const rows: Row[] = [

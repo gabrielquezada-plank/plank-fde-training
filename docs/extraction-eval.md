@@ -20,7 +20,7 @@ The run below was made once, on 2026-12-15, on `claude-haiku-5-5` with the API k
 Since 2026-12-29 the eval sends each document as `ingest` does. Invoices have a text layer, so
 they go as **text**, except `invoice-9.html`, which is rendered as a scan (`scan` in
 `expected.json`) and goes as the PDF file. Scores from before that date measured every invoice
-as a file.
+as a file. [`documents.md`](documents.md) compares the 2 ways, and says which path each format takes.
 
 ## Results
 

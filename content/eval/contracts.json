@@ -1,0 +1,297 @@
+[
+  {
+    "id": "cleaning",
+    "paragraphs": [
+      "Office Cleaning Agreement",
+      "This agreement is made on 1 March 2027 between Fieldstone Supply (the Customer) and Brightwater Cleaning Ltd (the Contractor).",
+      "1. Services. The Contractor will clean the Customer's Reno office every weekday after 6 pm.",
+      "2. Fees. The Customer will pay $1,850 a month within 30 days of each invoice.",
+      "3. Term. This agreement starts on 1 March 2027 and ends on 28 February 2028.",
+      "4. Termination. Either party may end this agreement with 30 days' written notice, or at once if the other materially breaches it.",
+      "5. Governing law. The laws of the State of [-Oregon-][+Nevada+] govern this agreement."
+    ],
+    "fields": {
+      "title": "Office Cleaning Agreement",
+      "parties": [
+        {
+          "name": "Fieldstone Supply"
+        },
+        {
+          "name": "Brightwater Cleaning Ltd"
+        }
+      ],
+      "effective": "2027-03-01",
+      "ends": "2028-02-28",
+      "renewal": null,
+      "termination": {
+        "notice": "30 days"
+      },
+      "law": "Nevada"
+    }
+  },
+  {
+    "id": "nda",
+    "paragraphs": [
+      "Mutual Non-Disclosure Agreement",
+      "This agreement is between Fieldstone Supply and Kestrel Robotics, Inc., and takes effect on 12 January 2027.",
+      "1. Purpose. The parties will share confidential information to explore an automated warehouse.",
+      "2. Duties. Each party will keep the other's confidential information secret and use it only for that purpose.",
+      "3. Duration. This agreement has no fixed end date. Either party may end it with [-30-][+90+] days' written notice.",
+      "4. Governing law. This agreement is governed by the laws of the State of Delaware."
+    ],
+    "fields": {
+      "title": "Mutual Non-Disclosure Agreement",
+      "parties": [
+        {
+          "name": "Fieldstone Supply"
+        },
+        {
+          "name": "Kestrel Robotics, Inc."
+        }
+      ],
+      "effective": "2027-01-12",
+      "ends": null,
+      "termination": {
+        "notice": "90 days"
+      },
+      "law": "Delaware"
+    }
+  },
+  {
+    "id": "lease",
+    "paragraphs": [
+      "Warehouse Lease",
+      "Landlord: Millrace Properties LLC. Tenant: Fieldstone Supply.",
+      "1. Premises. The Landlord leases Unit 7, 400 Commerce Way, Sparks, Nevada to the Tenant.",
+      "2. Term. The lease begins on 1 June 2027 and expires on 31 May 2032.",
+      "3. Rent. The Tenant will pay $14,200 on the first day of each month.",
+      "4. Renewal. The Tenant may extend the lease once for 3 years by giving notice 6 months before it expires.",
+      "5. Early end. After the second year the Tenant may end the lease with [-120-][+180+] days' written notice. The Landlord may end it at once if rent is over 60 days late.",
+      "6. Law. The laws of the State of Nevada apply."
+    ],
+    "fields": {
+      "title": "Warehouse Lease",
+      "parties": [
+        {
+          "name": "Millrace Properties LLC"
+        },
+        {
+          "name": "Fieldstone Supply"
+        }
+      ],
+      "effective": "2027-06-01",
+      "ends": "2032-05-31",
+      "termination": {
+        "notice": "180 days"
+      },
+      "law": "Nevada"
+    }
+  },
+  {
+    "id": "freight",
+    "paragraphs": [
+      "Freight Services Agreement",
+      "This agreement is between Fieldstone Supply (the Shipper) and [-Northgate Haulage LLC-][+Summit Line Freight, Inc.+] (the Carrier).",
+      "1. Services. The Carrier will collect palletized goods from Reno and deliver them within 3 business days.",
+      "2. Rates. The Shipper will pay $2.35 per mile within 21 days of delivery.",
+      "3. Term. It starts on 15 April 2027 and ends on 14 April 2029.",
+      "4. Termination. Either party may end it with 45 days' written notice. The Shipper may end it at once if the Carrier's insurance lapses.",
+      "5. Governing law. The laws of the State of California govern this agreement."
+    ],
+    "fields": {
+      "title": "Freight Services Agreement",
+      "parties": [
+        {
+          "name": "Fieldstone Supply"
+        },
+        {
+          "name": "Summit Line Freight, Inc."
+        }
+      ],
+      "effective": "2027-04-15",
+      "ends": "2029-04-14",
+      "renewal": null,
+      "termination": {
+        "notice": "45 days"
+      },
+      "law": "California"
+    }
+  },
+  {
+    "id": "support",
+    "paragraphs": [
+      "Software Support Agreement",
+      "Between Lattice Software GmbH (the Provider) and Fieldstone Supply (the Client).",
+      "1. Support. The Provider will answer critical reports within 2 hours, day and night.",
+      "2. Fees. The Client will pay EUR 9,600 a year in advance.",
+      "3. Term. The agreement runs from [-1 January 2027-][+1 February 2027+] to [-31 December 2027-][+31 January 2028+], and renews for 12 months at a time unless a party objects 60 days before the end.",
+      "4. Termination. Either party may end it with 60 days' written notice.",
+      "5. Governing law. German law governs this agreement; the courts of Germany have jurisdiction."
+    ],
+    "fields": {
+      "title": "Software Support Agreement",
+      "parties": [
+        {
+          "name": "Lattice Software GmbH"
+        },
+        {
+          "name": "Fieldstone Supply"
+        }
+      ],
+      "effective": "2027-02-01",
+      "ends": "2028-01-31",
+      "termination": {
+        "notice": "60 days"
+      },
+      "law": "German"
+    }
+  },
+  {
+    "id": "consulting",
+    "paragraphs": [
+      "Consulting Agreement",
+      "Fieldstone Supply (the Company) engages Marisol Vega (the Consultant) from 8 February 2027 until 6 August 2027.",
+      "1. Work. The Consultant will review the Company's stock forecasts and deliver a written report by 30 July 2027.",
+      "2. Pay. The Company will pay [-$140-][+$155+] an hour, up to 300 hours.",
+      "3. Ending early. Either side may end this agreement with 14 days' written notice."
+    ],
+    "fields": {
+      "title": "Consulting Agreement",
+      "parties": [
+        {
+          "name": "Fieldstone Supply"
+        },
+        {
+          "name": "Marisol Vega"
+        }
+      ],
+      "effective": "2027-02-08",
+      "ends": "2027-08-06",
+      "renewal": null,
+      "termination": {
+        "notice": "14 days"
+      },
+      "law": null
+    }
+  },
+  {
+    "id": "forklifts",
+    "paragraphs": [
+      "Equipment Rental Agreement",
+      "This agreement is between Tamarack Equipment Co. (the Owner) and Fieldstone Supply (the Renter).",
+      "1. Equipment. The Owner will rent 4 electric forklifts to the Renter and service them every 3 months.",
+      "2. Rent. The Renter will pay $3,480 a month.",
+      "3. Period. The rental begins on 20 September 2027 and ends on 19 September 2028.",
+      "[-4. Renewal. The rental renews for 12 months at a time unless a party objects.-]",
+      "5. Termination. Either party may end the rental with 30 days' written notice.",
+      "6. Governing law. The laws of the State of Washington govern this agreement."
+    ],
+    "fields": {
+      "title": "Equipment Rental Agreement",
+      "parties": [
+        {
+          "name": "Tamarack Equipment Co."
+        },
+        {
+          "name": "Fieldstone Supply"
+        }
+      ],
+      "effective": "2027-09-20",
+      "ends": "2028-09-19",
+      "renewal": null,
+      "termination": {
+        "notice": "30 days"
+      },
+      "law": "Washington"
+    }
+  },
+  {
+    "id": "security",
+    "paragraphs": [
+      "Security Services Agreement",
+      "Made between Fieldstone Supply (the Client) and Harrier Guarding Ltd (the Company).",
+      "1. Services. The Company will post 2 licensed guards at the Reno depot from 8 pm to 6 am.",
+      "2. Charges. The Client will pay $31 per guard per hour, invoiced every 2 weeks.",
+      "3. Term. The services start on 3 May 2027 and end on 2 May 2028.",
+      "4. Termination. Either party may end this agreement with 21 days' written notice, or at once if a guard's license is revoked.",
+      "[+5. Governing law. The laws of the State of Arizona govern this agreement.+]"
+    ],
+    "fields": {
+      "title": "Security Services Agreement",
+      "parties": [
+        {
+          "name": "Fieldstone Supply"
+        },
+        {
+          "name": "Harrier Guarding Ltd"
+        }
+      ],
+      "effective": "2027-05-03",
+      "ends": "2028-05-02",
+      "renewal": null,
+      "termination": {
+        "notice": "21 days"
+      },
+      "law": "Arizona"
+    }
+  },
+  {
+    "id": "timber",
+    "paragraphs": [
+      "Timber Supply Agreement",
+      "Seller: Redwater Mills Ltd. Buyer: Fieldstone Supply.",
+      "1. Supply. The Seller will deliver [-400-][+550+] cubic meters of graded pine each quarter.",
+      "2. Price. The Buyer will pay $312 per cubic meter within 45 days of delivery.",
+      "3. Term. The first delivery period starts on 1 July 2027 and the agreement ends on 30 June 2030.",
+      "4. Termination. Either party may end the agreement with 6 months' written notice, or at once if the other becomes insolvent.",
+      "5. Governing law. The laws of the Province of British Columbia govern this agreement."
+    ],
+    "fields": {
+      "title": "Timber Supply Agreement",
+      "parties": [
+        {
+          "name": "Redwater Mills Ltd"
+        },
+        {
+          "name": "Fieldstone Supply"
+        }
+      ],
+      "effective": "2027-07-01",
+      "ends": "2030-06-30",
+      "renewal": null,
+      "termination": {
+        "notice": "6 months"
+      },
+      "law": "British Columbia"
+    }
+  },
+  {
+    "id": "elevators",
+    "paragraphs": [
+      "Elevator Maintenance Agreement",
+      "Between Apex Lift Services, LLC (the Contractor) and Fieldstone Supply (the Owner).",
+      "1. Maintenance. The Contractor will inspect both elevators monthly and answer a breakdown within 4 hours.",
+      "2. Fees. The Owner will pay $620 a month for the whole term.",
+      "3. Term. The agreement starts on 16 August 2027 and ends on 15 August 2030. After that it renews yearly unless a party gives notice.",
+      "4. Termination. The Owner may end the agreement with 90 days' written notice.",
+      "5. Governing law. The laws of the State of Nevada govern this agreement."
+    ],
+    "fields": {
+      "title": "Elevator Maintenance Agreement",
+      "parties": [
+        {
+          "name": "Apex Lift Services, LLC"
+        },
+        {
+          "name": "Fieldstone Supply"
+        }
+      ],
+      "effective": "2027-08-16",
+      "ends": "2030-08-15",
+      "termination": {
+        "notice": "90 days"
+      },
+      "law": "Nevada"
+    }
+  }
+]

@@ -483,3 +483,11 @@ that one sheet: it can't change anything, open files or reach the internet, and 
 seconds. The page shows the answer, what it cost, and every search with the rows it found, even the
 ones that were refused. The AI still writes the sentence itself, so those rows are there to check it.
 Questions and answers aren't kept, so loading the page again clears them.
+
+**Measure and choose each path (a race between the ways of reading).** WorkBot can now read files in
+several ways, so we raced them. `pnpm formats` makes 10 invoices, 10 contracts and one big spreadsheet,
+has the AI read them, and checks every answer against a key written before. Reading a typed PDF by its
+words got everything right, just like looking at its picture, and cost about a third less, so that is
+the way it goes. Photocopies were all read right too, the contracts missed 1 answer out of 66, and all
+5 spreadsheet questions were right. These were tidy, made-up papers, so the race shows that each way
+works, not how it does on messy real ones. The files can be made for free and uploaded by hand.

@@ -67,6 +67,8 @@ describe("documentScore", () => {
     scored: 4,
     wrong: ["total"],
     got: {},
+    data: {},
+    path: null,
     usage: { inputTokens: 0, outputTokens: 0 },
   };
 

@@ -642,3 +642,21 @@ Postgres.**
   sandbox can take its place.
 - **Date:** 2026-12-29. [`src/lib/sandbox.ts`](../../src/lib/sandbox.ts),
   [`src/lib/ask-sheet.ts`](../../src/lib/ask-sheet.ts), [`docs/security.md`](../../docs/security.md)
+
+## D35
+
+**Each file format takes the cheapest path that loses nothing we could measure: a typed PDF as its text,
+a scan or an image as the file, Word as text with its changes marked, a spreadsheet through SQL.**
+
+- **Why:** the paths were built one at a time (D31 to D34), each tried on 1 or 2 files. This puts them
+  side by side, so that the next format has something to be compared with.
+- **Evidence:** one run of `pnpm formats` on Haiku on 2026-12-29, 91 calls, $0.035. Typed PDFs scored 59
+  of 59 fields as text and as the file, at $0.00063 against $0.00099 a document. Scans scored 59 of 59,
+  Word contracts 65 of 66, and the spreadsheet questions 5 of 5.
+- **Limits:** 10 made-up, tidy documents a set can show a broken path, not a small difference. No larger
+  model was compared. The customer's real documents belong in the set before anyone relies on it.
+- **Cost:** one path is chosen for a whole file, so a scanned page with a few typed words can be lost
+  as text. A document uploaded twice is read twice.
+- **To reverse:** change `route` in `src/lib/extract.ts`, and run `pnpm formats` before and after.
+- **Date:** 2026-12-29. [`docs/documents.md`](../../docs/documents.md),
+  [`src/lib/formats.ts`](../../src/lib/formats.ts)

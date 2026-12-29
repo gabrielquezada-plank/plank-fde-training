@@ -4,7 +4,7 @@ import { z } from "zod";
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
 import { SOURCES } from "@/lib/eval";
-import { extract, type Given, route } from "@/lib/extract";
+import { extract, type Given, type Path, route } from "@/lib/extract";
 import type { Usage } from "@/lib/providers";
 
 /**
@@ -86,6 +86,9 @@ export type Row = {
   wrong: string[];
   /** What was read for each wrong field, to judge the miss. */
   got: Record<string, unknown>;
+  /** The whole record, and how the document reached the model. */
+  data: Record<string, unknown>;
+  path: Path | null;
   usage: Usage;
 };
 
@@ -98,8 +101,9 @@ export async function evaluate(
   given: Given,
   expected: Pick<Expected[string], "kind" | "fields">,
   model: LanguageModel,
+  force?: "file",
 ): Promise<Row> {
-  const { source } = await route(given);
+  const { source, path } = await route(given, force);
   const classified = await classify(source, model);
   const extraction = await extract(source, schemas[expected.kind], model);
   const data = extraction.data as Record<string, unknown>;
@@ -112,6 +116,8 @@ export async function evaluate(
     scored,
     wrong,
     got: Object.fromEntries(wrong.map((field) => [field, data[field]])),
+    data,
+    path,
     usage: {
       inputTokens: classified.usage.inputTokens + extraction.usage.inputTokens,
       outputTokens:
