@@ -1886,3 +1886,100 @@ A subagent answered 12 questions of a made-up questionnaire from it. That correc
 claims and found 2 holes, fixed first in PR #303: the investigation's browser trusted any address
 the model picked, and a reply's images loaded from any site. `scripts/security-note.test.ts` fails
 on a missing file, quoted test or table. No paid calls.
+
+## WB-128: Detect a file by its bytes
+
+WorkBot decides what an uploaded file is from its bytes, never from its name or declared type. (PR
+#306)
+
+- [x] `formatOf(bytes)` in `src/lib/files.ts` reads the signature of PDFs and images, and the part names of a zip, without unpacking any part
+- [x] The new-request page, `POST /api/documents` and the inbox all take the type from the bytes
+- [x] Any other format is refused with a 400 that lists what is accepted
+- [x] A broken archive that starts with `PK` is an unknown format: a 400, never a 500
+
+A PDF named `.png` is now read, where before it was refused. A refusal comes before the rate limit
+and any model call. No live calls by hand, and not tried by hand in a browser. The same PR made
+`/walkthrough` write to a Claude Doc.
+
+## WB-129: Two paths for a PDF
+
+A typed PDF goes to the model as its text, and a scan as the file. (PR #307)
+
+- [x] `pdfPages(bytes)` returns each page's text through pdf.js, with `unpdf`
+- [x] `scanned(pages)` is true under 50 letters and digits a page, on average
+- [x] `route` in `src/lib/extract.ts` picks the path, and an argument forces the file
+- [x] `ingest` routes a document before it classifies and extracts it, and so does the inbox's workflow
+- [x] The path is stored on the document, and the request page shows it
+
+Beyond the ticket, a PDF with any page without text, or with more text than the 20,000-character
+limit, also goes as the file, so no page is lost to save money. A scanned page that carries a little
+text can still be lost behind typed ones (D31). One invented invoice gave the same record both ways:
+4 Haiku calls, $0.0014.
+
+## WB-130: Word contracts and their tracked changes
+
+WorkBot reads Word files, and a contract is filed with its tracked changes shown. (PR #308)
+
+- [x] `docxText(bytes)` in `src/lib/docx.ts` writes `[+inserted+]` and `[-deleted-]` in place, in one pass over the XML
+- [x] `docxFrom(paragraphs, author)` builds the tests' Word files, changes included
+- [x] A `contract` schema, whose fields hold the values with the changes accepted
+- [x] The upload paths accept Word files, which go to the model as text
+- [x] The request page underlines what was inserted and strikes through what was deleted
+
+The list of changes comes from the marks in the file, not from the model (D32). A Word text is never
+cut: over 200,000 characters it is refused. Contracts go to `finance` at Fieldstone and `billing` at
+Harbor Dental. Headers, footers, footnotes and comments aren't read, and the extraction eval has no
+contracts. One made-up contract was filed live: 2 Haiku calls, $0.0008.
+
+## WB-131: Load a spreadsheet into a database
+
+`/admin/sheets` takes an Excel file, types its columns and checks its totals, with no model call. (PR
+#309)
+
+- [x] `readSheet(bytes)` in `src/lib/sheets.ts` reads the first visible worksheet, finds the header under a merged title, and reads merged cells and formulas
+- [x] Each column has one type when every value agrees, and a name that is safe in SQL
+- [x] A totals row is taken out of the data, and each figure is compared with its column's sum
+- [x] A `sheets` table keeps the file, the columns and the totals for 30 days
+- [x] The page lists the sheets, and an agent can upload one
+
+The ticket named ExcelJS. We wrote our own reader instead, because ExcelJS needs a package with a
+high severity vulnerability and no compatible fix (D33). 50,000 rows read in 279 ms, the median of 5.
+A file over 4 MB is refused, since Vercel drops a request over 4.5 MB. `.xls` and `.csv` files are
+refused too.
+
+## WB-132: Answer questions with SQL
+
+A person asks a question about a sheet, and the model answers it with SQL that runs in a sandbox. (PR
+#310)
+
+- [x] `withSandbox(table, fn)` in `src/lib/sandbox.ts` loads the sheet into a DuckDB in memory for each question, and closes it afterward
+- [x] A query is one SELECT, returns at most 50 rows, says when there were more, and is interrupted after 5 seconds
+- [x] `ask` in `src/lib/ask-sheet.ts` is an agent with one tool, `query`. It is told the columns and 3 rows, never the table
+- [x] The answer comes with every query and its rows, refused ones included
+- [x] The question box and the answer are on the sheet's card on `/admin/sheets`
+- [x] The task is `analyze` in the routing table, on Haiku only
+- [x] Tests for a write, 2 statements, a file read, a runaway query and a refused query beside the right one
+
+DuckDB's settings weren't enough: `repeat` took about 3 GB past a 256 MB limit, so only listed
+functions and types may be used (D34). It runs in the app's own process, which DuckDB's guide advises
+against for untrusted SQL. No code checks the model's sentence against the rows, and the page says so.
+One live question on 50,000 made-up rows was right: 3 Haiku calls, $0.0007. No question was asked on
+the Vercel preview before the merge that we know of, so DuckDB on Vercel is unconfirmed.
+
+## WB-133: Measure and choose each path
+
+`pnpm formats` measures each way of reading a file, and `docs/documents.md` says which one each format
+takes. (PR #311)
+
+- [x] 10 invoices, read as a typed PDF's text, as the same PDF's file, and as a scan
+- [x] 10 Word contracts from `content/eval/contracts.json`, and 5 questions on a generated 50,000-row export
+- [x] Fields are scored as in the extraction eval, and a figure counts to the precision it is written in
+- [x] The fields where the text and the file disagree are listed
+- [x] The decision (D35), with the paths and the table in `docs/documents.md`
+- [x] What isn't built, including knowing that a file was seen before
+- [x] `pnpm formats --save <dir>` writes the 31 files, for free
+
+One run on Haiku, 91 calls, $0.035. Typed PDFs scored 59 of 59 fields both ways, and the text cost
+about a third less. Scans scored 59 of 59, contracts 65 of 66 and the questions 5 of 5. No path
+changed. These are 10 tidy, made-up documents a set, and no larger model was compared. The contracts
+and the tenth invoice were written for this ticket.
