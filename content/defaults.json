@@ -13,6 +13,7 @@
   "retentionDays": {
     "traces": 90,
     "measurements": 30,
-    "documentFiles": 30
+    "documentFiles": 30,
+    "sheets": 30
   }
 }

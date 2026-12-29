@@ -288,6 +288,17 @@ export const SCHEMA: readonly string[] = [
   `create index if not exists cache_reads_at_idx on cache_reads (at desc)`,
   // Day 30: a file goes once its window ends, and its row stays.
   `alter table inbox alter column bytes drop not null`,
+  // Spreadsheets, a row per upload: the file, and what readSheet found in it
+  // (src/lib/sheets.ts). The whole row goes once its window ends.
+  `create table if not exists sheets (
+    id uuid primary key default gen_random_uuid(),
+    name text not null,
+    bytes bytea not null,
+    columns jsonb not null,
+    totals jsonb,
+    row_count integer not null,
+    created_at timestamptz not null default now()
+  )`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

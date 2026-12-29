@@ -261,7 +261,7 @@ describe("fromPath", () => {
     });
     await expect(
       fromPath(file("c.xlsx", zipOf("xl/workbook.xml"))),
-    ).rejects.toThrow(/can't read Excel files yet/);
+    ).rejects.toThrow(/upload it at \/admin\/sheets/i);
     const large = new Uint8Array(MAX_FILE_BYTES + 1);
     large.set(new TextEncoder().encode("%PDF-1.7"));
     await expect(fromPath(file("large.pdf", large))).rejects.toThrow(

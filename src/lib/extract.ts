@@ -149,7 +149,9 @@ export async function fromPath(path: string): Promise<Given> {
   const data = new Uint8Array(await readFile(path));
   const format = formatOf(data);
   if (format === "xlsx") {
-    throw new Error(`${path}: WorkBot can't read Excel files yet.`);
+    throw new Error(
+      `${path}: an Excel file is a sheet, not a document. Upload it at /admin/sheets.`,
+    );
   }
   if (format) {
     if (data.length > MAX_FILE_BYTES) throw new Error(`${path} is over 10 MB.`);

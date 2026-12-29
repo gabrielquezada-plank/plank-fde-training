@@ -10,6 +10,7 @@ import { permits, type Role } from "@/lib/roles";
 const links = [
   { href: "/admin", label: "Overview", segment: null },
   { href: "/admin/inbox", label: "Inbox", segment: "inbox" },
+  { href: "/admin/sheets", label: "Sheets", segment: "sheets" },
   { href: "/admin/traces", label: "Traces", segment: "traces" },
   { href: "/admin/prompts", label: "Prompts", segment: "prompts" },
   { href: "/admin/evals", label: "Evals", segment: "evals" },

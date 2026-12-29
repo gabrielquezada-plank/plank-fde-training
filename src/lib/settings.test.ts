@@ -47,6 +47,7 @@ describe("resolve, level by level", () => {
       traces: 30,
       measurements: 30,
       documentFiles: 30,
+      sheets: 30,
     });
     expect(defaults.retentionDays.traces).toBe(90);
   });

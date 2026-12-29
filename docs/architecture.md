@@ -26,7 +26,7 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>tickets, contacts, sync_log, cache,<br>vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -115,7 +115,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces` and `prompts`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -132,6 +132,9 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 4. **The inbox keeps an upload's bytes** until 30 days after its run ends, and the row after
    that (`inngest/retention.ts`; [the windows](config.md#retention)). A recording keeps only its frame
    notes and timeline; its file is deleted after processing, and its audio is never read.
+   A spreadsheet uploaded at `/admin/sheets` keeps its file, its typed columns and its checked
+   totals for 30 days (`lib/sheets.ts`, `lib/xlsx.ts`). Its rows aren't stored apart from the file.
+   One upload is at most 4 MB, because Vercel refuses a request over 4.5 MB.
 5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
    milliseconds and errors. They are deleted after 90 days.
 
@@ -191,6 +194,7 @@ request. They file at once and mark the doubtful fields on the request instead o
 | Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
 | Word files        | `fflate` and `sax`             | unzip and read the XML ourselves, because a converter drops one side of each tracked change                                                               |
+| Excel files       | `fflate` and `sax`             | our own reader of the first visible worksheet: ExcelJS brings a package with a known vulnerability, and took 3 times as long (D33)                        |
 | PDF text          | pdf.js through `unpdf`         | reads the text layer in our own process, so a typed PDF costs text and no page images                                                                     |
 | Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
 | Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |
