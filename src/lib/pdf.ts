@@ -27,8 +27,8 @@ export async function pdfPages(bytes: Uint8Array): Promise<string[]> {
 /**
  * Whether the pages are pictures of text: under 50 letters and digits each,
  * on average. It is a heuristic. A sparse typed page can fall under it and
- * goes as the file, which costs more and loses nothing. A typed cover on
- * scanned pages can lift the average over it, and then the scans are lost.
+ * goes as the file, which costs more and loses nothing. Scans that carry a
+ * little text, such as a stamp, can hide behind the average of typed pages.
  */
 export function scanned(pages: string[]): boolean {
   const characters = pages.join("").match(/[\p{L}\p{N}]/gu)?.length ?? 0;

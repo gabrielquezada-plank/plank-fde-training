@@ -566,13 +566,12 @@ behind it.** It lists what isn't built as plainly as what is.
 - **Why:** the file costs more, because the model gets a picture of every page beside its text. A
   typed invoice doesn't need the picture, and a scan has nothing else.
 - **Decision:** `route` in `src/lib/extract.ts` counts letters and digits: under 50 a page on
-  average is a scan. An image, a PDF pdf.js can't read, one over 100 pages and one with more text
+  average is a scan. A PDF with any page that has no text, an image, a PDF pdf.js can't read, one over 100 pages and one with more text
   than the 20,000-character limit also go as the file. The path is kept on the document.
 - **Evidence:** on 2026-12-29, one invented 1-page invoice was filed once each way on Haiku, 2 calls
   each. Every field was the same. As text it took 2,856 tokens in and cost $0.0006. As a scanned
   file it took 5,580 and cost $0.0008. One easy page proves the paths work, not which reads better.
-- **Cost:** the text has no layout, so columns come back as lines. The average hides mixed
-  documents: a typed cover on scanned pages can go as text, and the scans are lost. A scan with a
+- **Cost:** the text has no layout, so columns come back as lines. The average hides some mixed documents: scanned pages that carry a little text, such as a stamp, can go as text behind typed ones, and are lost. A scan with a
   text layer from OCR goes as that text, mistakes included. Words hidden in a text layer reach the
   model with no picture beside them.
 - **To reverse:** make `route` return the file for every PDF.

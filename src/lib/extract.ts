@@ -56,7 +56,8 @@ export type Path = (typeof PATHS)[number];
 
 /**
  * Chooses how a file is sent. A PDF with a text layer goes as its pages'
- * text, which is cheaper and loses the layout. A scan, an image and a PDF
+ * text, which is cheaper and loses the layout. A scan, a PDF with any page
+ * that has no text, an image and a PDF
  * whose text can't be read go as the file, and so does one with more text
  * than MAX_TEXT, since the cut would lose its last pages. force sends any
  * file as it is, to compare the 2. Text and web pages have no path.
@@ -70,7 +71,9 @@ export async function route(
   if (force || source.mediaType !== "application/pdf") return file;
   const pages = await pdfPages(source.data).catch(() => []);
   const text = pages.map((page, i) => `Page ${i + 1}\n${page}`).join("\n\n");
-  if (scanned(pages) || text.length > MAX_TEXT) return file;
+  // A page with no text among typed ones is likely a scan the text would lose.
+  const wordless = pages.some((page) => !/[\p{L}\p{N}]/u.test(page));
+  if (scanned(pages) || wordless || text.length > MAX_TEXT) return file;
   return { source: { kind: "text", text }, path: "text" };
 }
 

@@ -162,8 +162,9 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    anything but a PDF or an image before the rate limit and any model call.
 2. **Choose the path:** a PDF with a text layer goes to the model as its pages' text, and a
    scan or an image goes as the file (`route` in `lib/extract.ts`). A PDF counts as a scan under
-   50 letters and digits a page on average (`lib/pdf.ts`), so a typed cover on scanned pages can
-   lose the scans. The path is kept on the document and shown on the request page.
+   50 letters and digits a page on average (`lib/pdf.ts`), or when any page has no text at all.
+   Scanned pages that carry a little text, such as a stamp, can still be lost behind typed ones.
+   The path is kept on the document and shown on the request page.
 3. **Classify, then extract:** each is a step on Haiku. Extraction retries up to 3 times with
    the validation error, and scores each field (`lib/extract.ts`).
 4. **Doubtful fields:** any field under 0.7 confidence (`THRESHOLD`) sends the document to

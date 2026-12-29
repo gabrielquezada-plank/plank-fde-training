@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Invoice } from "@/lib/document-model";
 import { zipOf } from "@/lib/fixtures/zip";
 import { pdfOf } from "@/lib/fixtures/pdf";
+import { pdfPages, scanned } from "@/lib/pdf";
 import {
   content,
   extract,
@@ -205,6 +206,11 @@ describe("route", () => {
     }
     const typed = pdf(words);
     expect(await route(typed, "file")).toEqual({ source: typed, path: "file" });
+  });
+  it("sends a typed cover on a scanned page as the file, so the scan isn't lost", async () => {
+    const source = pdf(`${words}\n${words}`, "");
+    expect(scanned(await pdfPages(source.data))).toBe(false);
+    expect(await route(source)).toEqual({ source, path: "file" });
   });
 
   it("sends a PDF with more text than the limit as the file, so no page is cut", async () => {
