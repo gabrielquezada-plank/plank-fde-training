@@ -110,6 +110,10 @@ export const SCHEMA: readonly string[] = [
   )`,
   `create index if not exists documents_request_idx
     on documents (request_id, created_at desc)`,
+  // How the file was sent to the model. Null for text, a web page, and a
+  // document filed before this column.
+  `alter table documents add column if not exists path text
+    check (path in ('text', 'file'))`,
   // Documents on their way to becoming requests, one row per run of the
   // approval workflow. bytes is the file itself, read by each step that needs
   // it; the steps write their outcome here, so pages read the database, not

@@ -1,7 +1,8 @@
-// pnpm extract <file or url> [--as invoice|email|letter|job]: reads a
+// pnpm extract <file or url> [--as invoice|email|letter|job] [--file]: reads a
 // document into its kind's record and prints it with a confidence per field
 // and the fields to check. Without --as, a first call classifies the
-// document. Each call is a Haiku call on the API key (a PDF
+// document. --file sends a PDF as the file even when it has text, to compare
+// the 2 paths. Each call is a Haiku call on the API key (a PDF
 // or an image is billed by the token), so it is paid.
 
 import { existsSync } from "node:fs";
@@ -10,12 +11,12 @@ import { parseArgs } from "node:util";
 
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
 import { classify } from "@/lib/documents";
-import { extract, fromPath, THRESHOLD } from "@/lib/extract";
+import { extract, fromPath, route, THRESHOLD } from "@/lib/extract";
 import { costOf } from "@/lib/providers";
 import { modelFor } from "@/lib/routing";
 
 const MODEL = modelFor("extract").modelId;
-const USAGE = `Usage: pnpm extract <file or url> [--as ${KINDS.join("|")}]`;
+const USAGE = `Usage: pnpm extract <file or url> [--as ${KINDS.join("|")}] [--file]`;
 
 // A function, not top-level await: tsx compiles this file to CommonJS.
 async function main() {
@@ -23,6 +24,7 @@ async function main() {
     allowPositionals: true,
     options: {
       as: { type: "string" },
+      file: { type: "boolean" },
       help: { type: "boolean" },
     },
   });
@@ -46,7 +48,10 @@ async function main() {
     ? given
     : resolve(process.env.INIT_CWD ?? process.cwd(), given);
   if (!isUrl && !existsSync(path)) throw new Error(`No file at ${given}.`);
-  const source = await fromPath(path);
+  const { source, path: sent } = await route(
+    await fromPath(path),
+    values.file ? "file" : undefined,
+  );
   const model = modelFor("extract");
   const usage = { inputTokens: 0, outputTokens: 0 };
   let kind = givenKind;
@@ -61,7 +66,9 @@ async function main() {
   usage.inputTokens += result.usage.inputTokens;
   usage.outputTokens += result.usage.outputTokens;
 
-  console.log(`${kind}${givenKind ? "" : " (classified)"}\n`);
+  console.log(
+    `${kind}${givenKind ? "" : " (classified)"}${sent ? `, read from its ${sent}` : ""}\n`,
+  );
   console.log(JSON.stringify(result.data, null, 2));
   console.log("\nConfidence");
   for (const field of Object.keys(schemas[kind].shape)) {

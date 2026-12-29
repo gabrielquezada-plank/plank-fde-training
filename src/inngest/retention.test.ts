@@ -162,6 +162,7 @@ describe("retention", () => {
       } satisfies Letter,
       confidence: {},
       review: [],
+      path: null,
     });
     const before = await getItem(id);
     await run();

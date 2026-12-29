@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { findBrowser } from "@/lib/browser-agent";
 import { documents, DOCUMENTS_DIR, documentScore } from "@/lib/eval-documents";
+import { route } from "@/lib/extract";
 import { IntakeCases, routeRow, ROUTES_HEADER, triageScore } from "@/lib/eval";
 import type { Row } from "@/lib/extract-eval";
 import { PRIORITIES } from "@/lib/request-model";
@@ -123,6 +124,10 @@ describe.skipIf(!findBrowser())("documents", () => {
         labels.kind === "invoice" ? "application/pdf" : "image/png",
       );
       expect(source.data.length).toBeGreaterThan(1000);
+      // The scan and the images go as files, the other invoices as text.
+      expect((await route(source)).path).toBe(
+        labels.kind === "invoice" && !labels.scan ? "text" : "file",
+      );
     }
     expect(seen).toEqual(Object.keys(expected));
   }, 120_000);

@@ -11,7 +11,7 @@ import {
   toReview,
 } from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
-import { extract, type Source } from "@/lib/extract";
+import { extract, route } from "@/lib/extract";
 import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { createRequest, RequestInput } from "@/lib/requests";
@@ -27,12 +27,17 @@ const INBOX_LINK = "/admin/inbox";
 
 /**
  * The file, read from the inbox by each step that sends it to the model, so
- * no step passes the bytes on and a replay finds the same ones.
+ * no step passes the bytes on and a replay finds the same ones. The same
+ * bytes always take the same path.
  */
-async function sourceOf(id: string): Promise<Source> {
+async function sourceOf(id: string): ReturnType<typeof route> {
   const file = await fileOf(id);
   if (!file) throw new NonRetriableError(`No document ${id} in the inbox.`);
-  return { kind: "file", data: file.bytes, mediaType: file.mediaType };
+  return route({
+    kind: "file",
+    data: file.bytes,
+    mediaType: file.mediaType,
+  });
 }
 
 /**
@@ -115,7 +120,7 @@ export const documentApproval = inngest.createFunction(
     if (!item) throw new NonRetriableError(`No document ${id} in the inbox.`);
 
     const kind = await step.run("classify", async () => {
-      const source = await sourceOf(id);
+      const { source } = await sourceOf(id);
       const { kind } = await withTrace(
         { caller: "workflow", name: "classify" },
         () => classify(source, modelFor("triage")),
@@ -127,7 +132,7 @@ export const documentApproval = inngest.createFunction(
     // A step's result is kept as JSON, so this returns the record and its
     // scores, not the row.
     const extraction = await step.run("extract", async () => {
-      const source = await sourceOf(id);
+      const { source, path } = await sourceOf(id);
       // Traced inside the step: a step may run on a later request than the
       // one that started the run.
       const extracted = await withTrace(
@@ -143,7 +148,12 @@ export const documentApproval = inngest.createFunction(
         confidence,
         review,
       });
-      return { data: data as Record<string, unknown>, confidence, review };
+      return {
+        data: data as Record<string, unknown>,
+        confidence,
+        review,
+        path,
+      };
     });
 
     let data = extraction.data;
@@ -213,6 +223,8 @@ export const documentApproval = inngest.createFunction(
         data,
         confidence: extraction.confidence,
         review,
+        // A run that extracted before paths existed kept none.
+        path: extraction.path ?? null,
       }),
     );
 

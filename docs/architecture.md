@@ -160,13 +160,18 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    event per file goes to Inngest (`lib/inbox-actions.ts`). Every upload path decides what a
    file is from its bytes (`lib/files.ts`), never from its name or declared type, and refuses
    anything but a PDF or an image before the rate limit and any model call.
-2. **Classify, then extract:** each is a step on Haiku. Extraction retries up to 3 times with
+2. **Choose the path:** a PDF with a text layer goes to the model as its pages' text, and a
+   scan or an image goes as the file (`route` in `lib/extract.ts`). A PDF counts as a scan under
+   50 letters and digits a page on average (`lib/pdf.ts`), or when any page has no text at all.
+   Scanned pages that carry a little text, such as a stamp, can still be lost behind typed ones.
+   The path is kept on the document and shown on the request page.
+3. **Classify, then extract:** each is a step on Haiku. Extraction retries up to 3 times with
    the validation error, and scores each field (`lib/extract.ts`).
-3. **Doubtful fields:** any field under 0.7 confidence (`THRESHOLD`) sends the document to
+4. **Doubtful fields:** any field under 0.7 confidence (`THRESHOLD`) sends the document to
    review. Reviewers get a notification, and the run waits for `document/reviewed` up to 3
    days (`REVIEW_TIMEOUT`). Approve, with corrections, files it. Reject or no answer
    (expired) does not, and the uploader is told why.
-4. **File:** with no doubtful field, or after approval, it becomes a request for the right
+5. **File:** with no doubtful field, or after approval, it becomes a request for the right
    team. The record is attached and the uploader notified.
 
 `POST /api/documents` and the new-request page run the same classify and extract in the
@@ -182,6 +187,7 @@ request. They file at once and mark the doubtful fields on the request instead o
 | Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                                                                         |
 | Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |
+| PDF text          | pdf.js through `unpdf`         | reads the text layer in our own process, so a typed PDF costs text and no page images                                                                     |
 | Browser, video    | Playwright with Chrome, ffmpeg | local tools, no hosted service                                                                                                                            |
 | Analytics         | PostHog, optional              | events only, by id                                                                                                                                        |
 | Ticketing         | GitHub's MCP server, optional  | 3 tools of our own over its issues toolset and a 15-minute sync; left out without `GITHUB_TOKEN` ([`integrations.md`](integrations.md), D20)              |

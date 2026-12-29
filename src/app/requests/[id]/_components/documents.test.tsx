@@ -24,6 +24,7 @@ const DOCUMENT: StoredDocument = {
   },
   confidence: { vendor: 1, number: 1, due: 0.5, lines: 0.9, total: 1 },
   review: ["due", "terms"],
+  path: "text",
   createdAt: "2026-12-15T18:00:00.000Z",
 };
 
@@ -69,5 +70,13 @@ describe("Documents", () => {
     expect(html).toContain("acme-INV-4471.pdf");
     expect(html).toContain("2 to check");
     expect(renderToStaticMarkup(<Documents documents={[]} />)).toBe("");
+  });
+
+  it("says how the document was read, and nothing for one with no path", () => {
+    const html = (path: StoredDocument["path"]) =>
+      renderToStaticMarkup(<Documents documents={[{ ...DOCUMENT, path }]} />);
+    expect(html("text")).toContain("read from its text");
+    expect(html("file")).toContain("read from the file itself");
+    expect(html(null)).not.toContain("read from");
   });
 });

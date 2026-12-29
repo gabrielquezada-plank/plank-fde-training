@@ -8,10 +8,13 @@ import { z } from "zod";
 
 import { Invoice } from "@/lib/document-model";
 import { zipOf } from "@/lib/fixtures/zip";
+import { pdfOf } from "@/lib/fixtures/pdf";
+import { pdfPages, scanned } from "@/lib/pdf";
 import {
   content,
   extract,
   fromPath,
+  route,
   MAX_FILE_BYTES,
   MAX_TEXT,
 } from "@/lib/extract";
@@ -172,6 +175,54 @@ describe("content", () => {
       text: "x".repeat(MAX_TEXT + 50),
     });
     expect((part as { text: string }).text.length).toBeLessThan(MAX_TEXT + 10);
+  });
+});
+
+describe("route", () => {
+  const pdf = (...pages: string[]) => ({
+    kind: "file" as const,
+    data: pdfOf(...pages),
+    mediaType: "application/pdf" as const,
+  });
+  const words =
+    "Invoice INV-4471 from Harbor Lane Analytics, due 31 October 2026";
+
+  it("sends a PDF with text as its pages' text", async () => {
+    expect(await route(pdf(words, `${words} again`))).toEqual({
+      source: {
+        kind: "text",
+        text: `Page 1\n${words}\n\nPage 2\n${words} again`,
+      },
+      path: "text",
+    });
+  });
+
+  it("sends a scan, an unreadable PDF, an image and a forced file as the file", async () => {
+    const scan = pdf("");
+    const broken = { ...scan, data: new TextEncoder().encode("%PDF-1.7") };
+    const image = { ...scan, mediaType: "image/png" as const };
+    for (const source of [scan, broken, image]) {
+      expect(await route(source)).toEqual({ source, path: "file" });
+    }
+    const typed = pdf(words);
+    expect(await route(typed, "file")).toEqual({ source: typed, path: "file" });
+  });
+  it("sends a typed cover on a scanned page as the file, so the scan isn't lost", async () => {
+    const source = pdf(`${words}\n${words}`, "");
+    expect(scanned(await pdfPages(source.data))).toBe(false);
+    expect(await route(source)).toEqual({ source, path: "file" });
+  });
+
+  it("sends a PDF with more text than the limit as the file, so no page is cut", async () => {
+    const page = Array<string>(50).fill("a".repeat(80)).join("\n");
+    expect((await route(pdf(page))).path).toBe("text");
+    const source = pdf(...Array<string>(MAX_TEXT / 4000).fill(page));
+    expect(await route(source)).toEqual({ source, path: "file" });
+  });
+
+  it("leaves text and web pages alone, with no path", async () => {
+    const source = { kind: "text" as const, text: "Hello" };
+    expect(await route(source)).toEqual({ source, path: null });
   });
 });
 

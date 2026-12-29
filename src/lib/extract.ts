@@ -6,10 +6,10 @@
  * the next attempt is a correction rather than a fresh guess. Fields under
  * the threshold are listed for a person to check.
  *
- * The model reads PDFs and images itself, so there is no OCR step. Text is
- * cut at 20,000 characters; a PDF or an image goes whole and is billed by
- * the token, so a long PDF costs more than its text would. Splitting a PDF
- * past the model's page limit is out of scope.
+ * The model reads scans and images itself, so there is no OCR step. route()
+ * sends a PDF that has a text layer as its text, which costs less than the
+ * file. Pasted text and web pages are cut at 20,000 characters. Splitting a
+ * PDF past the model's page limit is out of scope.
  */
 
 import { readFile } from "node:fs/promises";
@@ -24,6 +24,7 @@ import {
 import { z } from "zod";
 
 import { formatOf, type MediaType } from "@/lib/files";
+import { pdfPages, scanned } from "@/lib/pdf";
 import type { Usage } from "@/lib/providers";
 import { extractText, fetchPage, type WebOptions } from "@/lib/tools/web";
 
@@ -48,6 +49,33 @@ type Part =
 
 const cut = (text: string) =>
   text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n[cut]` : text;
+
+/** How a file reached the model: as its text, or as the file itself. */
+export const PATHS = ["text", "file"] as const;
+export type Path = (typeof PATHS)[number];
+
+/**
+ * Chooses how a file is sent. A PDF with a text layer goes as its pages'
+ * text, which is cheaper and loses the layout. A scan, a PDF with any page
+ * that has no text, an image and a PDF
+ * whose text can't be read go as the file, and so does one with more text
+ * than MAX_TEXT, since the cut would lose its last pages. force sends any
+ * file as it is, to compare the 2. Text and web pages have no path.
+ */
+export async function route(
+  source: Source,
+  force?: "file",
+): Promise<{ source: Source; path: Path | null }> {
+  if (source.kind !== "file") return { source, path: null };
+  const file = { source, path: "file" as const };
+  if (force || source.mediaType !== "application/pdf") return file;
+  const pages = await pdfPages(source.data).catch(() => []);
+  const text = pages.map((page, i) => `Page ${i + 1}\n${page}`).join("\n\n");
+  // A page with no text among typed ones is likely a scan the text would lose.
+  const wordless = pages.some((page) => !/[\p{L}\p{N}]/u.test(page));
+  if (scanned(pages) || wordless || text.length > MAX_TEXT) return file;
+  return { source: { kind: "text", text }, path: "text" };
+}
 
 /**
  * Turns a source into message parts. A page is read through Day 14's

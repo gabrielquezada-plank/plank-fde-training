@@ -266,6 +266,9 @@ describe("document-approval", () => {
       confidence: Object.fromEntries(FIELDS.map((field) => [field, 0.9])),
     });
     expect(row?.data).toEqual(INVOICE);
+    // Those bytes hold no readable text, so the file itself was sent.
+    const [document] = await listDocuments(row!.requestId!);
+    expect(document.path).toBe("file");
   });
 
   it("ends without retries when the document isn't in the inbox", async () => {
@@ -311,12 +314,15 @@ describe("attach", () => {
       data: INVOICE,
       confidence: SURE,
       review: [],
+      path: "file" as const,
     };
 
     await attach(item.id, document);
     await attach(item.id, document);
 
-    expect(await listDocuments(request.id)).toHaveLength(1);
+    const attached = await listDocuments(request.id);
+    expect(attached).toHaveLength(1);
+    expect(attached[0].path).toBe("file");
     expect(await getItem(item.id)).toMatchObject({
       status: "stored",
       requestId: request.id,

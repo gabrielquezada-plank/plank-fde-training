@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { Kind } from "@/lib/document-model";
 import type { StoredDocument } from "@/lib/documents";
+import type { Path } from "@/lib/extract";
 
 // UTC so the server renders the same text wherever it runs.
 const read = new Intl.DateTimeFormat("en-GB", {
@@ -14,6 +15,11 @@ export const KIND_LABELS: Record<Kind, string> = {
   email: "Email",
   letter: "Letter or form",
   job: "Job posting",
+};
+
+const PATH_LABELS: Record<Path, string> = {
+  text: "read from its text",
+  file: "read from the file itself",
 };
 
 /** "unitPrice" → "Unit price". */
@@ -115,7 +121,7 @@ export function Documents({ documents }: { documents: StoredDocument[] }) {
                 <h3 className="font-medium break-all">{document.name}</h3>
               </div>
               <p className="text-xs text-muted-foreground">
-                read{" "}
+                {document.path ? PATH_LABELS[document.path] : "read"}{" "}
                 <time dateTime={document.createdAt}>
                   {read.format(new Date(document.createdAt))} UTC
                 </time>

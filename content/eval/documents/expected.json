@@ -398,6 +398,7 @@
   },
   "invoice-9.html": {
     "kind": "invoice",
+    "scan": true,
     "fields": {
       "vendor": {
         "name": "Harbor Lane Analytics LLC"

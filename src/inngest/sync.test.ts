@@ -59,6 +59,7 @@ async function seed() {
     data: { from: "Dana <dana@brightline.example>" },
     confidence: {},
     review: [],
+    path: null,
   });
   await query("delete from contacts");
   return request;

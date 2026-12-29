@@ -17,6 +17,11 @@ scores the result field by field against `content/eval/documents/expected.json`.
 The run below was made once, on 2026-12-15, on `claude-haiku-5-5` with the API key: 36 calls,
 68,231 tokens in and 7,374 out, **$0.0105**.
 
+Since 2026-12-29 the eval sends each document as `ingest` does. Invoices have a text layer, so
+they go as **text**, except `invoice-9.html`, which is rendered as a scan (`scan` in
+`expected.json`) and goes as the PDF file. Scores from before that date measured every invoice
+as a file.
+
 ## Results
 
 | Document       | Kind    | Classified | Fields | Wrong |
