@@ -189,20 +189,38 @@ describe("readSheet", () => {
       ),
     ).toThrow("has more than 200 columns");
     expect(() => readSheet(xlsxOf("<sheetData>"))).toThrow();
-    // Ranges over each other would make the reader fill the sheet for each.
+  });
+
+  it("caps the work a small file can ask for", () => {
+    // Ranges over each other would make the reader fill the sheet for each,
+    // and a backwards or broken one must not raise the cap.
+    for (const odd of [[], ["A2:A1"], ["B2:A1", "A1:?"]]) {
+      expect(() =>
+        readSheet(
+          xlsxFrom(
+            [
+              ["A", "B"],
+              [1, 2],
+            ],
+            {
+              merges: [...odd, ...Array.from({ length: 9 }, () => "A1:B2")],
+            },
+          ),
+        ),
+      ).toThrow("cover too much");
+    }
+    // 30,000 short rows, and one cell far to the right.
+    const rows = Array.from(
+      { length: 30_000 },
+      (_, i) => `<row r="${i + 1}"><c><v>1</v></c></row>`,
+    );
     expect(() =>
       readSheet(
-        xlsxFrom(
-          [
-            ["A", "B"],
-            [1, 2],
-          ],
-          {
-            merges: Array.from({ length: 9 }, () => "A1:B2"),
-          },
+        xlsxOf(
+          `<sheetData>${rows.join("")}<row r="30001"><c r="GR30001"><v>1</v></c></row></sheetData>`,
         ),
       ),
-    ).toThrow("overlap");
+    ).toThrow("has more than 5,000,000 cells");
   });
 });
 

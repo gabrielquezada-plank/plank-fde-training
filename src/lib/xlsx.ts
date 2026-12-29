@@ -10,6 +10,8 @@ import { SAXParser, type Tag } from "sax";
 const MAX_XML_BYTES = 100 * 1024 * 1024;
 export const MAX_ROWS = 200_000;
 export const MAX_COLUMNS = 200;
+/** Rows times columns: a small file can claim a huge, mostly empty table. */
+const MAX_CELLS = 5_000_000;
 
 /** What is wrong with a sheet, to follow the file's name: "has no header row". */
 export class SheetProblem extends Error {}
@@ -127,7 +129,15 @@ export function readCells(bytes: Uint8Array): Grid {
     return dateOf(number, offset);
   }
 
-  fillMerged(grid, merges);
+  let width = 0;
+  for (const row of grid) width = Math.max(width, row?.length ?? 0);
+  fillMerged(grid, width, merges);
+  // filter passes over the rows that hold nothing.
+  if (grid.filter(() => true).length * width > MAX_CELLS) {
+    throw new SheetProblem(
+      `has more than ${MAX_CELLS.toLocaleString("en-US")} cells`,
+    );
+  }
   return grid;
 }
 
@@ -144,11 +154,9 @@ function dateOf(serial: number, offset: number): Cell {
 }
 
 /** Gives each cell of a merged range the value of its first one. */
-function fillMerged(grid: Grid, merges: string[]) {
-  let width = 0;
-  for (const row of grid) width = Math.max(width, row?.length ?? 0);
+function fillMerged(grid: Grid, width: number, merges: string[]) {
   // Real ranges never overlap, so together they can't cover more than this.
-  let left = grid.length * width;
+  let left = Math.min(grid.length * width, MAX_CELLS);
   for (const ref of merges) {
     const [from, to = from] = ref.split(":");
     const top = rowOf(from);
@@ -157,8 +165,10 @@ function fillMerged(grid: Grid, merges: string[]) {
     if (value === undefined) continue;
     const bottom = Math.min(rowOf(to), grid.length - 1);
     const last = Math.min(columnOf(to), width - 1);
+    // A range that is backwards or malformed, which would add to what is left.
+    if (!(bottom >= top && last >= first)) continue;
     left -= (bottom - top + 1) * (last - first + 1);
-    if (left < 0) throw new Error("Merged ranges overlap.");
+    if (left < 0) throw new Error("Merged ranges cover too much.");
     for (let row = top; row <= bottom; row++) {
       for (let column = first; column <= last; column++) {
         (grid[row] ??= [])[column] = value;

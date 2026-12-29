@@ -607,11 +607,11 @@ ExcelJS.**
   severity vulnerability in a package it needs, with no compatible fix. It also builds the whole
   workbook in memory before we can count the rows.
 - **Decision:** `readCells` in `src/lib/xlsx.ts` reads the first visible worksheet in one pass, with
-  caps on what the file unpacks to (100 MB), its rows (200,000) and its columns (200). `readSheet`
+  caps on what the file unpacks to (100 MB), its rows (200,000), its columns (200) and its cells (5 million). `readSheet`
   in `src/lib/sheets.ts` finds the header, types the columns and checks the totals row.
 - **Measured** on a laptop, on a made-up export of 50,000 rows and 10 columns (3.0 MB): 279 ms, the
   median of 5 reads, from 262 to 390. ExcelJS took 835 ms only to load a similar file.
-- **Cost:** 308 lines of our own in `xlsx.ts`, and Excel has habits we haven't met. Types come from the
+- **Cost:** 318 lines of our own in `xlsx.ts`, and Excel has habits we haven't met. Types come from the
   values alone: dates typed as text, or units in a header, stay text. Text such as `007` stays text on
   purpose. `.xls` and `.csv` files are refused.
 - **To reverse:** only `readSheet` calls `readCells`, so another library can take its place.
