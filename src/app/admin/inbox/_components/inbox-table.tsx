@@ -21,6 +21,7 @@ const KIND_LABELS: Record<Kind, string> = {
   email: "Email",
   letter: "Letter",
   job: "Job posting",
+  contract: "Contract",
 };
 
 const STATUS_LABELS: Record<InboxStatus, string> = {

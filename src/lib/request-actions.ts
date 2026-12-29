@@ -14,7 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { chromeBrowser, findBrowser } from "@/lib/browser-agent";
 import { ingest } from "@/lib/documents";
 import { MAX_FILE_BYTES } from "@/lib/extract";
-import { READABLE_NAMES, readableType } from "@/lib/files";
+import { checkUpload } from "@/lib/files";
 import { costOf, type Usage } from "@/lib/providers";
 import { investigate } from "@/lib/investigate";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
@@ -359,8 +359,11 @@ export async function submitDocument(
     logError("submitDocument:", error);
     return { error: UNREADABLE };
   }
-  const mediaType = readableType(data);
-  if (!mediaType) return { error: `${file.name} isn't a ${READABLE_NAMES}.` };
+  const checked = checkUpload(data);
+  if ("problem" in checked) {
+    return { error: `${file.name} ${checked.problem}.` };
+  }
+  const { mediaType } = checked;
   if (!(await allowed(user))) return { error: TOO_MANY_REQUESTS };
 
   let id: string;

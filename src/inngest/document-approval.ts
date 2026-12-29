@@ -6,12 +6,12 @@ import { schemas, type Kind } from "@/lib/document-model";
 import {
   classify,
   listDocuments,
+  read,
   saveDocument,
   toRequest,
-  toReview,
 } from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
-import { extract, route } from "@/lib/extract";
+import { route } from "@/lib/extract";
 import { fileOf, getItem, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { createRequest, RequestInput } from "@/lib/requests";
@@ -137,10 +137,9 @@ export const documentApproval = inngest.createFunction(
       // one that started the run.
       const extracted = await withTrace(
         { caller: "workflow", name: "extract" },
-        () => extract(source, schemas[kind], modelFor("extract")),
+        () => read(source, kind, modelFor("extract")),
       );
-      const { data, confidence } = extracted;
-      const review = toReview(kind, data, extracted.review);
+      const { data, confidence, review } = extracted;
       await updateItem(id, {
         status: "extracted",
         kind,
@@ -149,7 +148,7 @@ export const documentApproval = inngest.createFunction(
         review,
       });
       return {
-        data: data as Record<string, unknown>,
+        data,
         confidence,
         review,
         path,

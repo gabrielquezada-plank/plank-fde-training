@@ -5,6 +5,7 @@ import {
   Email,
   Invoice,
   JobPosting,
+  Contract,
   KINDS,
   Letter,
   schemas,
@@ -92,13 +93,14 @@ function properties(
 }
 
 describe("document schemas", () => {
-  it("has the 4 kinds, keyed for --as", () => {
-    expect(KINDS).toEqual(["invoice", "email", "letter", "job"]);
+  it("has the 5 kinds, keyed for --as", () => {
+    expect(KINDS).toEqual(["invoice", "email", "letter", "job", "contract"]);
     expect(schemas).toEqual({
       invoice: Invoice,
       email: Email,
       letter: Letter,
       job: JobPosting,
+      contract: Contract,
     });
   });
 

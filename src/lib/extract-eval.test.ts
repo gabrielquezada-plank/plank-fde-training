@@ -145,7 +145,7 @@ describe("expected.json", () => {
       expect(existsSync(join(DIR, file)), file).toBe(true);
     const count = (kind: string) =>
       Object.values(expected).filter((d) => d.kind === kind).length;
-    expect(KINDS.map(count)).toEqual([9, 8, 6, 7]);
+    expect(KINDS.map(count)).toEqual([9, 8, 6, 7, 0]);
     expect(expected["email-1.txt"].fields).toMatchObject({
       intent: "complaint",
       urgency: "high",

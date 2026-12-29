@@ -10,8 +10,8 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { KINDS, type Kind, schemas } from "@/lib/document-model";
-import { classify } from "@/lib/documents";
-import { extract, fromPath, route, THRESHOLD } from "@/lib/extract";
+import { classify, read } from "@/lib/documents";
+import { fromPath, route, THRESHOLD } from "@/lib/extract";
 import { costOf } from "@/lib/providers";
 import { modelFor } from "@/lib/routing";
 
@@ -62,7 +62,7 @@ async function main() {
     usage.inputTokens += classified.usage.inputTokens;
     usage.outputTokens += classified.usage.outputTokens;
   }
-  const result = await extract(source, schemas[kind], model);
+  const result = await read(source, kind, model);
   usage.inputTokens += result.usage.inputTokens;
   usage.outputTokens += result.usage.outputTokens;
 

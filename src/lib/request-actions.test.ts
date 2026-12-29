@@ -173,7 +173,7 @@ describe("submitDocument", () => {
     const data = new FormData();
     data.set("document", scan);
     expect(await submitDocument({}, data)).toEqual({
-      error: "scan.png isn't a PDF, PNG, JPEG, or WebP.",
+      error: "scan.png isn't a PDF, PNG, JPEG, WebP, or Word file.",
     });
     expect(ingest).not.toHaveBeenCalled();
     expect(await query("select count(*)::int as n from requests")).toEqual([

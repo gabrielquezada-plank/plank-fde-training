@@ -10,6 +10,8 @@ import {
 } from "@/inngest/document-approval";
 import type { Invoice } from "@/lib/document-model";
 import { listDocuments } from "@/lib/documents";
+import { WORD } from "@/lib/files";
+import { AGREEMENT, docxFrom } from "@/lib/fixtures/docx";
 import { query } from "@/lib/db";
 import { getItem, receive, updateItem, waitingSince } from "@/lib/inbox";
 import { listNotifications } from "@/lib/notify";
@@ -64,6 +66,33 @@ async function inboxed() {
     bytes: new TextEncoder().encode("%PDF-1.7 invoice"),
     uploader: UPLOADER,
   });
+}
+
+/** A model that gives each reply in turn, and the prompts it was sent. */
+function scripted(replies: unknown[]) {
+  const prompts: unknown[] = [];
+  model.current = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      prompts.push(prompt);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify(replies[prompts.length - 1]) },
+        ],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: {
+          inputTokens: {
+            total: 1000,
+            noCache: 1000,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 100, text: 100, reasoning: undefined },
+        },
+        warnings: [],
+      };
+    },
+  });
+  return prompts;
 }
 
 const received = (id: string) => [
@@ -219,7 +248,6 @@ describe("document-approval", () => {
 
   it("runs the real classify and extract steps and writes what they found", async () => {
     const item = await inboxed();
-    const prompts: unknown[] = [];
     const replies = [
       { kind: "invoice" },
       {
@@ -227,27 +255,7 @@ describe("document-approval", () => {
         confidence: FIELDS.map((field) => ({ field, score: 0.9 })),
       },
     ];
-    model.current = new MockLanguageModelV4({
-      doGenerate: async ({ prompt }) => {
-        prompts.push(prompt);
-        return {
-          content: [
-            { type: "text", text: JSON.stringify(replies[prompts.length - 1]) },
-          ],
-          finishReason: { unified: "stop", raw: undefined },
-          usage: {
-            inputTokens: {
-              total: 1000,
-              noCache: 1000,
-              cacheRead: undefined,
-              cacheWrite: undefined,
-            },
-            outputTokens: { total: 100, text: 100, reasoning: undefined },
-          },
-          warnings: [],
-        };
-      },
-    });
+    const prompts = scripted(replies);
 
     const t = new InngestTestEngine({ function: documentApproval });
     const { result } = await t.execute({ events: received(item.id) as never });
@@ -269,6 +277,49 @@ describe("document-approval", () => {
     // Those bytes hold no readable text, so the file itself was sent.
     const [document] = await listDocuments(row!.requestId!);
     expect(document.path).toBe("file");
+  });
+
+  it("reads a Word contract from the inbox, with its changes", async () => {
+    const item = await receive({
+      name: "routewise.docx",
+      mediaType: WORD,
+      bytes: docxFrom(AGREEMENT, "Dana"),
+      uploader: UPLOADER,
+    });
+    const contract = {
+      title: "Vehicle Tracking Subscription Agreement",
+      parties: [],
+      effective: null,
+      ends: null,
+      renewal: null,
+      obligations: [],
+      termination: { notice: "30 days", causes: [] },
+      law: "California",
+      changes: [],
+    };
+    const prompts = scripted([
+      { kind: "contract" },
+      {
+        data: contract,
+        confidence: Object.keys(contract).map((field) => ({
+          field,
+          score: 0.9,
+        })),
+      },
+    ]);
+
+    const t = new InngestTestEngine({ function: documentApproval });
+    await t.execute({ events: received(item.id) as never });
+
+    expect(JSON.stringify(prompts[1])).toContain("[-Delaware-]");
+    const row = await getItem(item.id);
+    expect(row).toMatchObject({ status: "stored", kind: "contract" });
+    const [document] = await listDocuments(row!.requestId!);
+    expect(document.path).toBe("text");
+    expect(document.data.changes).toContainEqual({
+      type: "deleted",
+      text: "Delaware",
+    });
   });
 
   it("ends without retries when the document isn't in the inbox", async () => {

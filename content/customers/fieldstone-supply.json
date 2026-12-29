@@ -30,7 +30,8 @@
       "invoice": "finance",
       "email": "operations",
       "letter": "operations",
-      "job": "operations"
+      "job": "operations",
+      "contract": "finance"
     },
     "intents": { "complaint": "support", "question": "support" }
   },

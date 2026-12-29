@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { Kind } from "@/lib/document-model";
+import type { Contract, Kind } from "@/lib/document-model";
 import type { StoredDocument } from "@/lib/documents";
 import type { Path } from "@/lib/extract";
 
@@ -15,6 +15,7 @@ export const KIND_LABELS: Record<Kind, string> = {
   email: "Email",
   letter: "Letter or form",
   job: "Job posting",
+  contract: "Contract",
 };
 
 const PATH_LABELS: Record<Path, string> = {
@@ -57,6 +58,29 @@ function Value({ value }: { value: unknown }) {
   return <span>{plain(value)}</span>;
 }
 
+/** A contract's changes: inserted text underlined, deleted text struck through. */
+function Changes({ changes }: { changes: Contract["changes"] }) {
+  if (changes.length === 0) return <span>—</span>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {changes.map(({ type, text }, index) => (
+        <li key={index}>
+          <span className="sr-only">{type}: </span>
+          {type === "inserted" ? (
+            <ins className="text-emerald-700 underline dark:text-emerald-300">
+              {text}
+            </ins>
+          ) : (
+            <del className="text-red-700 line-through dark:text-red-300">
+              {text}
+            </del>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A document's record field by field, as WorkBot read it, with a Check badge
  * on each field whose confidence fell under the threshold, for a person to
@@ -76,7 +100,11 @@ export function DocumentFields({ document }: { document: StoredDocument }) {
           <div key={field} className="contents">
             <dt className="text-muted-foreground">{label(field)}</dt>
             <dd className="flex flex-wrap items-start gap-2 break-words">
-              <Value value={value} />
+              {document.type === "contract" && field === "changes" ? (
+                <Changes changes={value as Contract["changes"]} />
+              ) : (
+                <Value value={value} />
+              )}
               {check && (
                 <Badge
                   variant="outline"

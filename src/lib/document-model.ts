@@ -207,12 +207,80 @@ export const JobPosting = z.object({
 });
 export type JobPosting = z.infer<typeof JobPosting>;
 
+const Change = z.object({
+  type: z
+    .enum(["inserted", "deleted"])
+    .describe("inserted: words added. deleted: words taken out."),
+  text: z.string().describe("The words inserted or deleted, as written."),
+});
+/** A tracked change in a contract. */
+export type Change = z.infer<typeof Change>;
+
+export const Contract = z.object({
+  title: z.string().describe("The contract's title as printed."),
+  parties: z
+    .array(
+      z.object({
+        name: z.string().describe("The party's full name as printed."),
+        role: z
+          .string()
+          .nullable()
+          .describe(
+            'What the contract calls it, such as "Customer" or "Provider", or null.',
+          ),
+      }),
+    )
+    .describe("Everyone who agrees to the contract."),
+  effective: date("The date the contract starts"),
+  ends: date("The date the contract ends"),
+  renewal: z
+    .string()
+    .nullable()
+    .describe(
+      "Whether and how it renews, in one sentence, or null when it doesn't say.",
+    ),
+  obligations: z
+    .array(
+      z.object({
+        party: z.string().describe("Who must do it, by name."),
+        duty: z
+          .string()
+          .describe("What they must do, with its amounts and deadlines."),
+      }),
+    )
+    .describe("What each party must do, one entry each, in the text's order."),
+  termination: z
+    .object({
+      notice: z
+        .string()
+        .nullable()
+        .describe('The notice to end it, such as "30 days", or null.'),
+      causes: z
+        .array(z.string())
+        .describe("What lets a party end it at once, one item each."),
+    })
+    .describe("How the contract can be ended early."),
+  law: z
+    .string()
+    .nullable()
+    .describe(
+      'The state or country whose law governs it, such as "California", or null.',
+    ),
+  changes: z
+    .array(Change)
+    .describe(
+      "Every tracked insertion and deletion, in the text's order. Empty when the document shows none. Every other field holds the contract as it reads with the changes accepted.",
+    ),
+});
+export type Contract = z.infer<typeof Contract>;
+
 /** The schemas by kind; `pnpm extract --as <kind>` names one. */
 export const schemas = {
   invoice: Invoice,
   email: Email,
   letter: Letter,
   job: JobPosting,
+  contract: Contract,
 } as const;
 
 export type Kind = keyof typeof schemas;

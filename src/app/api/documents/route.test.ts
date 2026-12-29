@@ -8,6 +8,8 @@ import {
 } from "@/app/api/documents/types";
 import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
+import { WORD } from "@/lib/files";
+import { docxOf } from "@/lib/fixtures/docx";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 
 vi.mock("@/lib/auth", async () =>
@@ -170,21 +172,23 @@ describe("POST /api/documents", () => {
   it("refuses any other file with the formats it takes, before the rate limit and any model call", async () => {
     const calls = filing();
     const text = (value: string) => new Uint8Array(Buffer.from(value));
-    const word =
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const other = "isn't a PDF, PNG, JPEG, WebP, or Word file.";
 
-    for (const response of [
-      await postFile(word, "contract.docx", text("just some text")),
+    for (const [name, bytes, problem] of [
+      ["contract.docx", text("just some text"), other],
       // Opens as a zip does, and isn't one.
-      await postFile(word, "broken.docx", text("PK\x03\x04 broken")),
-      await postFile("image/png", "scan.png", new Uint8Array(16)),
-    ]) {
+      ["broken.docx", text("PK\x03\x04 broken"), other],
+      // A zip with a document in it, which isn't XML.
+      ["bad.docx", docxOf("<w:p>"), "is a Word file WorkBot can't open."],
+      ["scan.png", new Uint8Array(16), other],
+    ] as const) {
+      const response = await postFile(WORD, name, bytes);
       expect(response.status).toBe(400);
       expect(BadRequest.parse(await response.json()).issues).toEqual([
         {
           code: "invalid_value",
           path: ["document"],
-          message: "Send a PDF, PNG, JPEG, or WebP file.",
+          message: `${name} ${problem}`,
         },
       ]);
     }

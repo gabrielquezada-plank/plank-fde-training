@@ -17,7 +17,7 @@ describe("pnpm extract", () => {
     const result = run("x.pdf", "--as", "receipt");
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
-      'Unknown kind "receipt". Use one of: invoice, email, letter, job.',
+      'Unknown kind "receipt". Use one of: invoice, email, letter, job, contract.',
     );
   });
 
@@ -25,7 +25,7 @@ describe("pnpm extract", () => {
     const result = run("x.pdf", "--as", "");
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
-      'Unknown kind "". Use one of: invoice, email, letter, job.',
+      'Unknown kind "". Use one of: invoice, email, letter, job, contract.',
     );
   });
 

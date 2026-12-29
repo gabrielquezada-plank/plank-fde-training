@@ -35,9 +35,9 @@ export default function NewRequestPage() {
             <div>
               <h2 className="font-medium">File it from a document</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                An invoice, email, letter, form or job posting as a PDF or an
-                image. WorkBot reads it and files the request for the right
-                team.
+                An invoice, email, letter, form, job posting or contract as a
+                PDF, a Word file or an image. WorkBot reads it and files the
+                request for the right team.
               </p>
             </div>
             <FileUpload

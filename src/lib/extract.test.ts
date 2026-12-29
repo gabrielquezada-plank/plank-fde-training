@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { Invoice } from "@/lib/document-model";
 import { zipOf } from "@/lib/fixtures/zip";
+import { WORD } from "@/lib/files";
+import { docxFrom } from "@/lib/fixtures/docx";
 import { pdfOf } from "@/lib/fixtures/pdf";
 import { pdfPages, scanned } from "@/lib/pdf";
 import {
@@ -220,6 +222,20 @@ describe("route", () => {
     expect(await route(source)).toEqual({ source, path: "file" });
   });
 
+  it("sends a Word document as its whole text, however long, with its changes marked", async () => {
+    const long = "a".repeat(MAX_TEXT + 1);
+    const data = docxFrom([long, "[-Delaware-][+California+]"], "A");
+    const routed = await route({ kind: "file", data, mediaType: WORD });
+    expect(routed).toEqual({
+      source: { kind: "word", text: `${long}\n[-Delaware-][+California+]` },
+      path: "text",
+    });
+    const [part] = await content(routed.source);
+    expect(part.type === "text" && part.text).toMatch(
+      /a\n\[-Delaware-\]\[\+California\+\]$/,
+    );
+  });
+
   it("leaves text and web pages alone, with no path", async () => {
     const source = { kind: "text" as const, text: "Hello" };
     expect(await route(source)).toEqual({ source, path: null });
@@ -244,8 +260,8 @@ describe("fromPath", () => {
       mediaType: "application/pdf",
     });
     await expect(
-      fromPath(file("c.docx", zipOf("word/document.xml"))),
-    ).rejects.toThrow(/can't read Word or Excel files yet/);
+      fromPath(file("c.xlsx", zipOf("xl/workbook.xml"))),
+    ).rejects.toThrow(/can't read Excel files yet/);
     const large = new Uint8Array(MAX_FILE_BYTES + 1);
     large.set(new TextEncoder().encode("%PDF-1.7"));
     await expect(fromPath(file("large.pdf", large))).rejects.toThrow(
