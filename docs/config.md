@@ -32,7 +32,7 @@ started with its own `CUSTOMER`.
    - **`color` and `icon`** come from the lists in `src/lib/customer.ts`.
    - **`numbers`** is optional: WorkBot's own phone numbers, such as
      `{ "whatsapp": "+15105550100", "sms": "+15105550101" }`. With one, "Continue on your phone" in the
-     chat links to that app. Nothing answers on them yet.
+     chat links to that app. They are numbers of the Twilio account in [SMS and WhatsApp](#sms-and-whatsapp).
    - **`settings`** holds only what differs from `content/defaults.json`. Leave it out if
      nothing does.
 3. Optional: write its routing rules in `content/customers/<id>.rules`
@@ -480,6 +480,38 @@ labels such as `[email]` before a trace or a failed document is stored, and in t
 of the calls that carry people's text. It knows common formats only: a name, a street address,
 or a phone number typed as bare digits passes. Rows stored before this keep their text.
 
+## SMS and WhatsApp
+
+Twilio carries both. Without these settings no message is taken, and a reply fails with "no Twilio
+account is configured".
+
+1. In Twilio, get a number for SMS, and a WhatsApp sender or the
+   [sandbox](https://www.twilio.com/docs/whatsapp/sandbox).
+2. Put them in the customer's file, as `numbers`.
+3. Set `APP_URL` (the app's public address), `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. The app must
+   be reachable without a login, so a Vercel preview won't do.
+4. In Twilio, set the webhook for incoming messages of each number, as a POST, to:
+
+   ```text
+   https://<your app>/api/webhooks/twilio#rc=2&rp=all
+   ```
+
+   The part after `#` asks Twilio
+   [to try again](https://www.twilio.com/docs/usage/webhooks/webhooks-connection-overrides) when the
+   app answers with an error. By default it only does so when it can't connect, and a message that
+   arrives while the database or Inngest is down would be lost. We haven't tried this part on a real
+   account.
+
+5. Optional: `TWILIO_TEMPLATE_SID`, a template approved by WhatsApp and with no variables. It is sent
+   when a reply is ready over 24 hours after the person wrote. Without one, that reply fails.
+6. **Check it worked:** write to the number, and look at `/admin/channels`.
+
+`TWILIO_API_URL` changes Twilio's host: a regional one, or a stand-in for tests.
+
+**STOP** and Twilio's other words (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE, OPTOUT) silence that
+address until it sends START. On SMS Twilio answers those itself, so WorkBot doesn't. A US number may
+need to be registered before it can send SMS: check with Twilio.
+
 ## Retention
 
 How long each kind of row is kept, in days, is `retentionDays` in `content/defaults.json`:
@@ -492,6 +524,7 @@ How long each kind of row is kept, in days, is `retentionDays` in `content/defau
 | `sheets`        | An uploaded spreadsheet, the whole row, from its upload                                        | 30      |
 | `conversations` | The server's copy of a chat, from its last message                                             | 30      |
 | `senders`       | A phone or Slack account that wrote, from its last message. One that opted out keeps only that | 90      |
+| `messages`      | What phones sent and the replies to them, beside the chat's own copy                           | 30      |
 
 **When a contract asks for less,** put the windows that differ in the customer's file, build and
 deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:

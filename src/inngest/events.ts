@@ -30,6 +30,16 @@ export const documentReviewed = eventType("document/reviewed", {
   }),
 });
 
+/** A phone sent a message; starts the reply. */
+export const messageReceived = eventType("channel/message-received", {
+  schema: z.object({
+    /** Twilio's id for the message, and its row's in inbound. */
+    id: z.string().min(1),
+    /** Our id for who sent it, to answer one message at a time. */
+    sender: z.uuid(),
+  }),
+});
+
 /** Run the reminders now, as the morning schedule would. */
 export const remindersRequested = eventType("reminders/requested", {
   schema: z.object({

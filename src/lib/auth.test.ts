@@ -205,7 +205,14 @@ describe("every way in is checked", () => {
     "unlinkChannel",
   ];
   /** Routes open to anyone, or that check a signature of their own. */
-  const PUBLIC_ROUTES = ["chat", "health", "inngest", "webhooks/github"];
+  const PUBLIC_ROUTES = [
+    "chat",
+    "health",
+    "inngest",
+    "webhooks/github",
+    "webhooks/twilio",
+    "webhooks/twilio/status",
+  ];
 
   it("each Server Action sends a caller with no session to sign-in", async () => {
     const open: string[] = [];

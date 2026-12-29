@@ -62,6 +62,22 @@ describe("Traces", () => {
     expect(html).toContain(">—<");
   });
 
+  it("shows only the end of a phone's number", async () => {
+    await recordTrace({
+      caller: "whatsapp:+15105550142",
+      name: "chat",
+      model: "claude-haiku-5-5",
+      input: 1,
+      output: 1,
+      cached: 0,
+      ms: 100,
+      ok: true,
+    });
+    const html = renderToStaticMarkup(await Traces());
+    expect(html).toContain(">whatsapp:…0142<");
+    expect(html).not.toContain("5105550142");
+  });
+
   it("shows no error text under an ok call or a failed call without an error", async () => {
     await recordTrace({
       caller: "api",

@@ -17,8 +17,15 @@ import {
 } from "@/lib/inbox";
 import { createRequest } from "@/lib/requests";
 
-const { traces, measurements, documentFiles, sheets, conversations, senders } =
-  settings.retentionDays;
+const {
+  traces,
+  measurements,
+  documentFiles,
+  sheets,
+  conversations,
+  senders,
+  messages,
+} = settings.retentionDays;
 const NOTHING = {
   traces: 0,
   cacheReads: 0,
@@ -27,6 +34,8 @@ const NOTHING = {
   sheets: 0,
   conversations: 0,
   senders: 0,
+  inbound: 0,
+  outbound: 0,
   linkCodes: 0,
   sessions: 0,
 };
@@ -81,6 +90,18 @@ const sender = (days: number, optedOut = false) =>
      values ('sms', $1::text, 'v1', 'c1', now(), ${ago("$2")}, $3)`,
     [`+1510555${days}${optedOut}`, days, optedOut],
   );
+async function exchange(days: number) {
+  await query(
+    `insert into inbound (id, channel, address, text, received_at)
+     values ($1::text, 'sms', '+15105550142', 'Hi', ${ago("$2")})`,
+    [`SM${days}`, days],
+  );
+  await query(
+    `insert into outbound (reply_to, channel, address, person, body, created_at)
+     values ($1::text, 'sms', '+15105550142', 'v1', 'Hi', ${ago("$2")})`,
+    [`SM${days}`, days],
+  );
+}
 async function upload(status: InboxStatus, days: number) {
   const { id } = await receive({
     name: "invoice.pdf",
@@ -107,6 +128,8 @@ beforeEach(async () => {
     "sheets",
     "conversations",
     "channels",
+    "inbound",
+    "outbound",
     "link_codes",
     "users",
     "requests",
@@ -121,6 +144,7 @@ describe("retention", () => {
     for (const days of aged(sheets)) await sheet(days);
     for (const days of aged(conversations)) await conversation(days);
     for (const days of aged(senders)) await sender(days);
+    for (const days of aged(messages)) await exchange(days);
     await query(
       `insert into link_codes (person, hash, conversation, expires_at) values
          ('v1', 'a', 'c1', now() - interval '1 second'),
@@ -156,6 +180,8 @@ describe("retention", () => {
       sheets: 1,
       conversations: 1,
       senders: 1,
+      inbound: 1,
+      outbound: 1,
       linkCodes: 1,
       sessions: 1,
     });
@@ -166,6 +192,8 @@ describe("retention", () => {
       "sheets",
       "conversations",
       "channels",
+      "inbound",
+      "outbound",
       "link_codes",
       "sessions",
     ]) {

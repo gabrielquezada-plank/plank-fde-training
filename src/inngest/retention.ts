@@ -40,6 +40,7 @@ export const retention = inngest.createFunction(
       sheets,
       conversations,
       senders,
+      messages,
     } = settings.retentionDays;
     return {
       traces: await step.run("traces", () =>
@@ -83,6 +84,12 @@ export const retention = inngest.createFunction(
           [senders],
         );
       }),
+      inbound: await step.run("inbound", () =>
+        count(`delete from inbound where ${older("received_at")}`, [messages]),
+      ),
+      outbound: await step.run("outbound", () =>
+        count(`delete from outbound where ${older("created_at")}`, [messages]),
+      ),
       linkCodes: await step.run("link-codes", () =>
         count("delete from link_codes where expires_at < now()"),
       ),

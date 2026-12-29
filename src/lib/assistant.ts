@@ -121,16 +121,27 @@ export async function prepare({
     } satisfies TraceContext,
     /** The next conversation sees the new facts; this one does not. */
     learn: async (exchange: Exchange): Promise<void> => {
-      if (!person || !exchange.user || !exchange.assistant) return;
-      try {
-        const facts = await withTrace({ caller, name: "memory" }, () =>
-          extractMemories(modelFor("extract"), exchange, known),
-        );
-        await remember(person, facts);
-      } catch (error) {
-        // Memory must never break the chat.
-        logError("Could not extract memories", error);
-      }
+      if (person) await learn(person, caller, exchange, known);
     },
   };
+}
+
+/** Keeps what an exchange told about the person, besides what is `known`. */
+export async function learn(
+  person: string,
+  caller: string,
+  exchange: Exchange,
+  known?: Awaited<ReturnType<typeof listMemories>>,
+): Promise<void> {
+  if (!exchange.user || !exchange.assistant) return;
+  try {
+    const before = known ?? recentMemories(await listMemories(person));
+    const facts = await withTrace({ caller, name: "memory" }, () =>
+      extractMemories(modelFor("extract"), exchange, before),
+    );
+    await remember(person, facts);
+  } catch (error) {
+    // Memory must never break the chat.
+    logError("Could not extract memories", error);
+  }
 }
