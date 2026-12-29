@@ -31,6 +31,8 @@ export type Address = { channel: Exclude<Channel, "web">; address: string };
 
 /** Who sent it, and the conversation it continues. */
 export type Sender = {
+  /** Our id for the address, which says nothing about it. */
+  id: string;
   person: string;
   conversation: string;
   /** Asked not to be written to. */

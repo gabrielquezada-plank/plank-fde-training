@@ -1,5 +1,6 @@
 import type { InngestFunction } from "inngest";
 
+import { channelReply } from "@/inngest/channel-reply";
 import { documentApproval } from "@/inngest/document-approval";
 import { reminders } from "@/inngest/reminders";
 import { retention } from "@/inngest/retention";
@@ -11,6 +12,7 @@ import { watch } from "@/inngest/watch";
  * from the route, so a function missing here never runs.
  */
 export const functions: InngestFunction.Any[] = [
+  channelReply,
   documentApproval,
   reminders,
   reconcile,

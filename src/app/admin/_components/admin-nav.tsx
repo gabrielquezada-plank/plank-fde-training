@@ -18,6 +18,12 @@ const links = [
   { href: "/admin/tickets", label: "Tickets", segment: "tickets" },
   { href: "/admin/assistant", label: "Assistant", segment: "assistant" },
   {
+    href: "/admin/channels",
+    label: "Channels",
+    segment: "channels",
+    role: "admin" as const,
+  },
+  {
     href: "/admin/users",
     label: "Users",
     segment: "users",

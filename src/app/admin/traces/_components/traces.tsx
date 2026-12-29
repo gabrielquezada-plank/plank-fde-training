@@ -29,11 +29,14 @@ export const clock = (iso: string) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A visitor's id by its first 8 characters; other callers in full. */
+/** A visitor's id by its start, a phone by its end; other callers in full. */
 export function Caller({ caller }: { caller: string }) {
+  // A phone's number isn't for everyone who may read the traces.
+  const phone = /^(whatsapp|sms):/.exec(caller)?.[1];
+  const shown = phone ? `${phone}:…${caller.slice(-4)}` : caller;
   return (
-    <span className="font-mono text-xs" title={caller}>
-      {UUID.test(caller) ? caller.slice(0, 8) : caller}
+    <span className="font-mono text-xs" title={shown}>
+      {UUID.test(caller) ? caller.slice(0, 8) : shown}
     </span>
   );
 }

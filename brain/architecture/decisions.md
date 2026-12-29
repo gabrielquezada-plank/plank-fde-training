@@ -704,3 +704,25 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   into sending a stranger's code.
 - **Date:** 2026-12-29. [`src/lib/channels.ts`](../../src/lib/channels.ts),
   [`docs/security.md`](../../docs/security.md#phones-and-slack)
+
+## D38
+
+**A phone's message is answered by a workflow, and the webhook only checks it and hands it over.**
+
+- **Why:** Twilio waits 15 seconds at most, and a model's turn can take longer. A reply also has to
+  survive a provider that is down.
+- **Decision:** the webhook checks the signature, keeps the message under Twilio's id and starts
+  `channel-reply`. The turn, the send and the memory are steps, so a failed send repeats only the send.
+- **The turn and the queued reply are one step.** The course has 2. Inngest keeps what a step returns,
+  so a second step would hand it the reply's text. Events and steps carry ids only.
+- **Sending twice:** a reply with Twilio's id is never sent again. A crash between Twilio accepting it
+  and the id being stored could repeat it. The report's address carries our own id, so a report that
+  arrives first closes that gap.
+- **No SDK.** Twilio advises its own library for the signature. We need one HMAC and one form-encoded
+  request, against a package that brings axios and 5 others. Ours takes the example in the SDK's tests.
+  The cost: if Twilio changes how it signs, we change ours by hand.
+- **WorkBot only answers.** Nothing collects the opt-in WhatsApp asks for before a business writes
+  first. A long reply is cut at 1,600 characters, and stays whole in the chat.
+- **Not tried for real:** no Twilio account has been connected. The tests run against a stand-in.
+- **Date:** 2026-12-29. [`src/inngest/channel-reply.ts`](../../src/inngest/channel-reply.ts),
+  [`src/lib/outbound.ts`](../../src/lib/outbound.ts), [`docs/config.md`](../../docs/config.md#sms-and-whatsapp)

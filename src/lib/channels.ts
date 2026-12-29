@@ -81,22 +81,35 @@ export async function senderOf({ channel, address }: Address): Promise<Sender> {
        values ($1::text, $2::text, $1::text || ':' || $2::text,
          gen_random_uuid()::text)
        on conflict (tenant, channel, address) do update set wrote_at = now()
-       returning person, conversation, opted_out)
-     select person, conversation, opted_out as "optedOut",
-       (select jsonb_build_object('id', id, 'name', name, 'kind', kind,
+       returning id, person, conversation, opted_out)
+     select id, person, conversation, opted_out as "optedOut",
+       (select jsonb_build_object('id', users.id, 'name', name, 'kind', kind,
           'role', role)
-        from users where 'user:' || id = person) as user
+        from users where 'user:' || users.id = person) as user
      from sender`,
     [channel, address],
   );
   return z
     .object({
+      id: z.uuid(),
       person: z.string(),
       conversation: z.string(),
       optedOut: z.boolean(),
       user: User.nullable().transform((user) => user ?? undefined),
     })
     .parse(row);
+}
+
+/** Silences an address, or ends that. Only this one, not the person's others. */
+export async function setOptedOut(
+  { channel, address }: Address,
+  optedOut: boolean,
+): Promise<void> {
+  await senderOf({ channel, address });
+  await query(
+    "update channels set opted_out = $3 where channel = $1 and address = $2",
+    [channel, address, optedOut],
+  );
 }
 
 /**

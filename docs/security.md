@@ -32,12 +32,13 @@ Each role also has everything above it.
   session to sign-in", "each route handler answers 401 to a caller with no key" and "each page
   outside the public list checks the caller". Those 3 find the files on disk, so a new one without a
   check fails. They show that a check is there; which role it asks for is in the call itself.
-- **4 routes need no key:** the chat; `health`, which gives the status and the commit; and `inngest`
-  and `webhooks/github`, which check a signature instead. `PUBLIC_ROUTES` in `src/lib/auth.test.ts`.
+- **6 routes need no key:** the chat; `health`, which gives the status and the commit; and `inngest`,
+  `webhooks/github`, `webhooks/twilio` and `webhooks/twilio/status`, which check a signature instead. `PUBLIC_ROUTES` in `src/lib/auth.test.ts`.
   Inngest's check needs `INNGEST_SIGNING_KEY`: without it the app runs in development mode and
-  checks nothing, so every deployment must set it (`src/inngest/client.ts`). The webhook takes
+  checks nothing, so every deployment must set it (`src/inngest/client.ts`). A webhook takes
   nothing without its secret: `src/app/api/webhooks/github/route.test.ts` "refuses a wrong signature
-  with 401, and takes nothing".
+  with 401, and takes nothing" and `src/inngest/channel-reply.test.ts` "does nothing when it's altered,
+  unsigned or signed for another address".
 - **Which documents the public may read** is `customerSections` in the customer's file, such as
   `content/customers/fieldstone-supply.json`. `src/app/api/chat/route.roles.test.ts` "reads the
   internal documents for an employee only".
@@ -61,7 +62,7 @@ Each role also has everything above it.
 
 ## Phones and Slack
 
-No phone or Slack account can write to WorkBot yet. This is what will hold when one can:
+SMS and WhatsApp arrive through Twilio, when its account is set. Slack isn't connected yet.
 
 - **An address joins a person only by proof:** a one-time code, shown to the person in the chat or on
   their settings page and sent from the phone or Slack account. A matching number or name joins
@@ -78,8 +79,20 @@ No phone or Slack account can write to WorkBot yet. This is what will hold when 
   key doesn't bring it back".
 - **Someone can be tricked** into sending a stranger's code, and what they write then lands in the
   stranger's chat. The reply says so, and "unlink" ends it. The stranger sees the last 4 digits.
-- **WorkBot trusts the address it is given,** so whatever receives messages must check the provider's
-  signature first.
+- **Twilio vouches for the number.** Each message carries a signature over the address called and all of
+  its content, made with the account's token, and is refused before anything reads it if that fails.
+  A number that someone took over, or a sender name forged on the phone network before Twilio, passes.
+  `src/lib/twilio.ts`; `src/lib/twilio.test.ts` "takes the SDK's example, whatever the parameters'
+  order".
+- **STOP silences a number** until it sends START, even for a reply already written. It doesn't silence
+  the same person's other numbers. `src/inngest/channel-reply.test.ts` "holds back a reply that was
+  already written".
+- **Anyone with the number can write,** and each message costs an AI call and a reply. The chat's
+  limits hold for each number: after them it gets one notice, then silence.
+- **Only an admin sees the replies** (`/admin/channels`), with the last 4 digits of the number. Traces
+  show those 4 digits too.
+- **Deleting a chat** on the web doesn't delete the phone's messages in `inbound` and `outbound`: they go
+  after their 30 days.
 
 ## How customers are kept apart
 
@@ -166,6 +179,7 @@ deletes nothing".
 | Chats: every message, reply and tool result, by user or browser                                                | `conversations`                                  | 30 days after the last message, the newest 200 messages; or until that person deletes it    |
 | Phone numbers and Slack ids that wrote, the person and chat each continues, and who asked not to be written to | `channels`                                       | 90 days after the last message; an opt-out stays, with its number alone                     |
 | The code each person last asked for, as a hash                                                                 | `link_codes`                                     | until used, or the night after its 10 minutes                                               |
+| What phones sent and the replies, with their numbers                                                           | `inbound`, `outbound`                            | 30 days                                                                                     |
 | Facts the chat remembers about a person or a browser                                                           | `memories`                                       | until that person erases them on `/settings`; those of a lost cookie or a revoked user stay |
 | Notes, notices to people, and which ticket writes were made                                                    | `notes`, `notifications`, `filings`              | no window                                                                                   |
 | Each AI call: a user's or browser's id or an address, the model, tokens, cost, time, error                     | `traces`                                         | 90 days                                                                                     |
@@ -222,16 +236,17 @@ deletes nothing".
 What each does with the data, including training and retention, is in its own terms, linked here and
 opened on 2026-12-28. WorkBot makes no promise on their behalf.
 
-| Company       | Receives                                                                                                                                                                                                   | Optional                               | Their terms                                                                                                                                                      | Code                                         |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Anthropic** | every AI call: messages, remembered facts, what the tools return, uploaded documents, frames of recordings, and, for a question about a spreadsheet, its column names, 3 sample rows and each query's rows | no                                     | [data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [commercial terms](https://www.anthropic.com/legal/commercial-terms) | `src/lib/routing.ts`, `src/lib/providers.ts` |
-| **Vercel**    | all traffic to the app, and its logs                                                                                                                                                                       | no                                     | [data processing](https://vercel.com/legal/dpa)                                                                                                                  | `next.config.ts`                             |
-| **Neon**      | the whole database                                                                                                                                                                                         | another Postgres with pgvector works   | [security](https://neon.com/docs/security/security-overview)                                                                                                     | `src/lib/db.ts`                              |
-| **Inngest**   | events (ids, a reviewer's corrections) and each step's result: what was read from a document, file names, titles of waiting requests, and error messages                                                   | no, for the inbox and the nightly jobs | [security](https://www.inngest.com/security), [privacy](https://www.inngest.com/privacy)                                                                         | `src/inngest/events.ts`                      |
-| **GitHub**    | the tickets and comments WorkBot files                                                                                                                                                                     | yes: `GITHUB_REPO`                     | [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)                                                    | `src/lib/github.ts`                          |
-| **Voyage AI** | the company's documents and the words searched in them                                                                                                                                                     | yes: `VOYAGE_API_KEY`                  | [terms](https://www.voyageai.com/tos), [privacy](https://www.voyageai.com/privacy)                                                                               | `src/lib/embeddings.ts`                      |
-| **Brave**     | the words of a web search                                                                                                                                                                                  | yes: `BRAVE_SEARCH_KEY`                | [privacy notice](https://api-dashboard.search.brave.com/documentation/resources/privacy-notice)                                                                  | `src/lib/tools/web.ts`                       |
-| **PostHog**   | usage events: a random browser id, a request's id, team and status, and counts; no text a person wrote                                                                                                     | yes: `POSTHOG_KEY`                     | [data processing](https://posthog.com/dpa), [privacy](https://posthog.com/privacy)                                                                               | `src/lib/analytics.tsx`                      |
+| Company       | Receives                                                                                                                                                                                                   | Optional                                       | Their terms                                                                                                                                                      | Code                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Anthropic** | every AI call: messages, remembered facts, what the tools return, uploaded documents, frames of recordings, and, for a question about a spreadsheet, its column names, 3 sample rows and each query's rows | no                                             | [data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [commercial terms](https://www.anthropic.com/legal/commercial-terms) | `src/lib/routing.ts`, `src/lib/providers.ts` |
+| **Vercel**    | all traffic to the app, and its logs                                                                                                                                                                       | no                                             | [data processing](https://vercel.com/legal/dpa)                                                                                                                  | `next.config.ts`                             |
+| **Neon**      | the whole database                                                                                                                                                                                         | another Postgres with pgvector works           | [security](https://neon.com/docs/security/security-overview)                                                                                                     | `src/lib/db.ts`                              |
+| **Inngest**   | events (ids, a reviewer's corrections) and each step's result: what was read from a document, file names, titles of waiting requests, and error messages; for a phone's message, ids only                  | no, for the inbox, phones and the nightly jobs | [security](https://www.inngest.com/security), [privacy](https://www.inngest.com/privacy)                                                                         | `src/inngest/events.ts`                      |
+| **Twilio**    | what phones send, the replies, and the phone numbers                                                                                                                                                       | yes: `TWILIO_ACCOUNT_SID`                      | [data protection](https://www.twilio.com/en-us/legal/data-protection-addendum), [privacy](https://www.twilio.com/en-us/legal/privacy)                            | `src/lib/twilio.ts`                          |
+| **GitHub**    | the tickets and comments WorkBot files                                                                                                                                                                     | yes: `GITHUB_REPO`                             | [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)                                                    | `src/lib/github.ts`                          |
+| **Voyage AI** | the company's documents and the words searched in them                                                                                                                                                     | yes: `VOYAGE_API_KEY`                          | [terms](https://www.voyageai.com/tos), [privacy](https://www.voyageai.com/privacy)                                                                               | `src/lib/embeddings.ts`                      |
+| **Brave**     | the words of a web search                                                                                                                                                                                  | yes: `BRAVE_SEARCH_KEY`                        | [privacy notice](https://api-dashboard.search.brave.com/documentation/resources/privacy-notice)                                                                  | `src/lib/tools/web.ts`                       |
+| **PostHog**   | usage events: a random browser id, a request's id, team and status, and counts; no text a person wrote                                                                                                     | yes: `POSTHOG_KEY`                             | [data processing](https://posthog.com/dpa), [privacy](https://posthog.com/privacy)                                                                               | `src/lib/analytics.tsx`                      |
 
 - **The voice line uses the browser's own speech recognition** (`src/components/voice-line.tsx`).
   Some browsers, Chrome among them, send the audio to their maker. WorkBot gets the text only.

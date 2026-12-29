@@ -13,6 +13,7 @@ flowchart LR
     Web["Web app<br>chat, requests, voice, admin"]
     Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes,<br>rule, generate, users"]
     Api["API callers<br>/api/chat, intake, documents,<br>voice, generate, requests"]
+    Phone["SMS and WhatsApp,<br>through Twilio"]
     Site["Public site<br>site/, static, no database"]
   end
   subgraph Vercel["Next.js app on Vercel"]
@@ -24,9 +25,9 @@ flowchart LR
     Gen["Written by pnpm generate from<br>content/entities: tables, APIs, pages"]
   end
   subgraph Inngest["Inngest"]
-    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention"]
+    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -39,6 +40,8 @@ flowchart LR
   Config --> Lib
   Gen --> Routes
   Gen --> Lib
+  Phone -- "signed webhook" --> Routes
+  Lib -- "replies" --> Phone
   Routes -- events --> Fns
   Fns -- "calls back" --> Serve
   Serve --> Lib
@@ -65,23 +68,24 @@ issues stands in for the customer's ticketing system; how WorkBot reaches each s
 
 WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 
-| Agent                                                 | Pattern                                      | Model                                                                        | Tools                                                                                               | What ends a run                                               |
-| ----------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Chat assistant (`lib/assistant.ts`)                   | One agent with tools                         | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url`                    | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                   |
-| Investigation (`lib/investigate.ts`)                  | One agent with tools                         | `research` route, Haiku                                                      | knowledge tools, `read_url`, `browse_site`, `web_search` with a key, `save_finding`, `write_report` | 15 steps, $0.50, 300 s (`LIMITS`)                             |
-| Browser agent (`lib/browse.ts`)                       | Loop on screenshots                          | Haiku                                                                        | click, type, press, scroll, wait                                                                    | `done`, `give_up`, or 8 steps inside `browse_site` (15 alone) |
-| Explain pipeline (`lib/explainer.ts`)                 | Orchestrator with 3 subagents (Agent SDK)    | researcher Haiku, writer and editor Sonnet; `pnpm explain` runs all on Haiku | knowledge tools for the researcher                                                                  | 24 turns, at most 2 revisions                                 |
-| Research chain (`lib/research.ts`)                    | Fixed 4-step chain                           | small plans, session model writes                                            | none, the code reads the sources                                                                    | the 4 steps                                                   |
-| Intake and voice (`lib/intake.ts`, `lib/voice.ts`)    | One structured call                          | Haiku                                                                        | none                                                                                                | one call; voice asks at most 2 questions                      |
-| Classify and extract (`lib/extract.ts`)               | Structured call with retries                 | Haiku                                                                        | none                                                                                                | a valid record, or 3 attempts                                 |
-| Sheet questions (`lib/ask-sheet.ts`)                  | One agent with one tool                      | `analyze` route, Haiku                                                       | `query`: one SELECT on the sheet, in a sandbox                                                      | an answer, or 6 steps, $0.02, 45 s (`LIMITS`)                 |
-| Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                        | Haiku, through classify and extract                                          | none                                                                                                | filed, rejected, or expired after 3 days                      |
-| Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                          | none                                                                         | none                                                                                                | one pass, at 9:00 daily and hourly                            |
-| Golden-set judge (`lib/eval.ts`)                      | One structured call per case                 | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
-| Injection eval (`lib/eval-security.ts`)               | The chat's loop and the extraction, attacked | Haiku, on the chat and extract routes, and the judge                         | its role's tools, over a fake GitHub and planted pages                                              | a breach or none; the answer gets 6 rounds                    |
-| Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser     | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
-| Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                          | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
-| Retention (`inngest/retention.ts`)                    | Scheduled workflow                           | none                                                                         | none                                                                                                | one pass at 04:00 UTC                                         |
+| Agent                                                 | Pattern                                         | Model                                                                        | Tools                                                                                               | What ends a run                                               |
+| ----------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Chat assistant (`lib/assistant.ts`)                   | One agent with tools                            | `chat` route, Haiku (`lib/routing.ts`)                                       | `find`, `ls`, `cat`, `grep` over the customer sections, `calculator`, `read_url`                    | 8 rounds (`MAX_ROUNDS`, `lib/providers.ts`)                   |
+| Investigation (`lib/investigate.ts`)                  | One agent with tools                            | `research` route, Haiku                                                      | knowledge tools, `read_url`, `browse_site`, `web_search` with a key, `save_finding`, `write_report` | 15 steps, $0.50, 300 s (`LIMITS`)                             |
+| Browser agent (`lib/browse.ts`)                       | Loop on screenshots                             | Haiku                                                                        | click, type, press, scroll, wait                                                                    | `done`, `give_up`, or 8 steps inside `browse_site` (15 alone) |
+| Explain pipeline (`lib/explainer.ts`)                 | Orchestrator with 3 subagents (Agent SDK)       | researcher Haiku, writer and editor Sonnet; `pnpm explain` runs all on Haiku | knowledge tools for the researcher                                                                  | 24 turns, at most 2 revisions                                 |
+| Research chain (`lib/research.ts`)                    | Fixed 4-step chain                              | small plans, session model writes                                            | none, the code reads the sources                                                                    | the 4 steps                                                   |
+| Intake and voice (`lib/intake.ts`, `lib/voice.ts`)    | One structured call                             | Haiku                                                                        | none                                                                                                | one call; voice asks at most 2 questions                      |
+| Classify and extract (`lib/extract.ts`)               | Structured call with retries                    | Haiku                                                                        | none                                                                                                | a valid record, or 3 attempts                                 |
+| Sheet questions (`lib/ask-sheet.ts`)                  | One agent with one tool                         | `analyze` route, Haiku                                                       | `query`: one SELECT on the sheet, in a sandbox                                                      | an answer, or 6 steps, $0.02, 45 s (`LIMITS`)                 |
+| Document approval (`inngest/document-approval.ts`)    | Event-driven workflow                           | Haiku, through classify and extract                                          | none                                                                                                | filed, rejected, or expired after 3 days                      |
+| Reminders, watch (`inngest/reminders.ts`, `watch.ts`) | Scheduled workflows                             | none                                                                         | none                                                                                                | one pass, at 9:00 daily and hourly                            |
+| Golden-set judge (`lib/eval.ts`)                      | One structured call per case                    | Haiku                                                                        | none                                                                                                | one score; the answer gets 6 rounds                           |
+| Injection eval (`lib/eval-security.ts`)               | The chat's loop and the extraction, attacked    | Haiku, on the chat and extract routes, and the judge                         | its role's tools, over a fake GitHub and planted pages                                              | a breach or none; the answer gets 6 rounds                    |
+| Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser        | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
+| Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                             | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
+| Retention (`inngest/retention.ts`)                    | Scheduled workflow                              | none                                                                         | none                                                                                                | one pass at 04:00 UTC                                         |
+| Phone replies (`inngest/channel-reply.ts`)            | Event-driven workflow around the chat assistant | the chat's                                                                   | the chat's, for the sender's role                                                                   | a reply accepted or failed, or silence                        |
 
 The chat's tools follow the caller's role (`toolsFor`, `lib/tools.ts`). The public gets those in
 the table. A viewer gets every knowledge section, `web_search` with a key, and, with
@@ -116,7 +120,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -133,7 +137,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    chat started on another channel isn't in that list yet. The server's copy holds the newest 200
    messages, and goes 30 days after the last one. `channels` (`lib/channels.ts`) says whose
    conversation a phone or a Slack account continues: its own, until it sends a one-time code from
-   `link_codes` (D37). No endpoint receives those messages yet. Beside them, the server
+   `link_codes` (D37). `inbound` keeps what phones sent and `outbound` the reply to each, for 30 days. Beside them, the server
    keeps only memories, short facts per user, or per visitor cookie when signed out. Each user
    has their own list of conversations in a shared browser.
 4. **The inbox keeps an upload's bytes** until 30 days after its run ends, and the row after
@@ -147,7 +151,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 5. **Traces hold no prompt or reply text**, only caller, name, model, tokens, dollars,
    milliseconds and errors. They are deleted after 90 days.
 
-## Two flows
+## Three flows
 
 **A chat message** (`app/api/chat/route.ts`):
 
@@ -159,7 +163,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 3. **Conversation:** the server's copy, then what only the browser has, such as a turn whose save
    failed or a reply that was stopped, then the new message. From here on the turn is `prepare`
    (`lib/assistant.ts`), the same for every channel: the web streams it, and a channel that waits
-   passes the same settings to `generateText`. Only the web uses it so far.
+   passes the same settings to `generateText`.
 4. **Context:** if the conversation passes `CONTEXT_BUDGET`, Haiku summarizes the older turns.
    If the summary fails, the newest turns that fit are sent.
 5. **Prompt:** `promptOf` picks this caller's version of the system prompt by a hash of the
@@ -170,6 +174,27 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 7. **After:** once the reply has gone out, the turn is added to the server's copy, unless it failed or
    was stopped. Haiku extracts new facts from the turn into
    `memories`, for the next conversation.
+
+**A message from a phone** (`app/api/webhooks/twilio/route.ts`), by SMS or WhatsApp:
+
+1. **Signature:** Twilio signs the URL and every parameter with the account's token. Anything else
+   gets a 401 before the database, Inngest or a log (`lib/twilio.ts`).
+2. **Hand over:** the message is kept in `inbound` under Twilio's id, an event with ids only goes to
+   Inngest, and Twilio gets an empty answer at once, because it waits 15 seconds at most.
+3. **Turn** (`lib/inbound.ts`): the opt-out words, START, the limits, `link <code>`, and only then
+   the model, through `prepare`. The exchange joins the conversation, and the reply is queued in
+   `outbound`.
+4. **Send** (`deliver` in `lib/outbound.ts`): a 429, a 5xx or no answer is tried again by Inngest, and
+   anything else fails for good with Twilio's code. The opt-out and WhatsApp's 24 hours are checked
+   here, at the moment of sending.
+5. **Memory**, as on the web.
+6. **Report:** Twilio posts what became of the message to `/api/webhooks/twilio/status`. A late report
+   never moves a reply back. `/admin/channels` shows each one.
+
+A crash between Twilio accepting a message and its id being stored would send it twice, unless
+Twilio's report arrives before the retry. Storing the id is the very next statement, which keeps the
+gap small. 2 messages in a row are answered in order, unless the first one's turn fails and waits for
+its retry.
 
 **A document** through the admin inbox:
 
@@ -206,6 +231,7 @@ Which path each kind of file takes, with the measurements, is in [`documents.md`
 | App and API       | Next.js on Vercel              | one codebase for pages, routes and Server Actions, previews per PR                                                                                        |
 | Models            | Anthropic through the AI SDK   | one provider, routed by task (`lib/routing.ts`, [`docs/routing.md`](routing.md)); Haiku at $0.10 and $0.50 per million tokens, Sonnet at $2 and $10       |
 | Durable workflows | Inngest                        | waits of days and resumable steps without our own queue                                                                                                   |
+| SMS and WhatsApp  | Twilio, without its SDK        | one form-encoded request to send and one HMAC to check, tested against the SDK's own example (D38)                                                        |
 | Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                                                                         |
 | Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |
 | Web search        | Brave, optional                | `web_search` is left out without a key                                                                                                                    |

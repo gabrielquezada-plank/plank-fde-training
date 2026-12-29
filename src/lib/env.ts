@@ -174,6 +174,36 @@ export const SECRETS_KEY_PREVIOUS = secretsKey(
  */
 export const GITHUB_WEBHOOK_SECRET = readOptional("GITHUB_WEBHOOK_SECRET");
 
+function readUrl(name: string): string | undefined {
+  const value = readOptional(name);
+  if (value !== undefined && !/^https?:\/\/[^/?#]+\/?$/.test(value)) {
+    throw new Error(`${name} must be an address such as https://example.com`);
+  }
+  return value?.replace(/\/$/, "");
+}
+
+/**
+ * The app's own public address, which Twilio signs its webhooks with and
+ * reports to. Optional: without it, SMS and WhatsApp are off.
+ */
+export const APP_URL = readUrl("APP_URL");
+
+/**
+ * The Twilio account that carries SMS and WhatsApp (src/lib/twilio.ts). The
+ * token also signs Twilio's webhooks. Optional: without the token they accept
+ * nothing, and without either no reply is sent. Never print the token.
+ */
+export const TWILIO_ACCOUNT_SID = readOptional("TWILIO_ACCOUNT_SID");
+export const TWILIO_AUTH_TOKEN = readOptional("TWILIO_AUTH_TOKEN");
+/** Twilio's API: a regional host, or a stand-in for tests. */
+export const TWILIO_API_URL =
+  readUrl("TWILIO_API_URL") ?? "https://api.twilio.com";
+/**
+ * The template (HX…), approved by WhatsApp and with no variables, sent when
+ * someone last wrote over 24 hours ago. Optional: without it that send fails.
+ */
+export const TWILIO_TEMPLATE_SID = readOptional("TWILIO_TEMPLATE_SID");
+
 /**
  * Inngest Cloud's keys, for the workflow engine (src/inngest/client.ts).
  * Optional: Inngest's Vercel integration sets both in production. Without a

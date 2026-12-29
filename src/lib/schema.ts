@@ -332,6 +332,35 @@ export const SCHEMA: readonly string[] = [
     expires_at timestamptz not null,
     primary key (tenant, person)
   )`,
+  // What phones sent, under Twilio's id for each message.
+  `create table if not exists inbound (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    id text not null,
+    channel text not null check (channel in ('whatsapp', 'sms')),
+    address text not null,
+    text text not null,
+    received_at timestamptz not null default now(),
+    primary key (tenant, id)
+  )`,
+  // The one reply each gets, and what became of it. rank orders the statuses
+  // (src/lib/outbound.ts), so a late report never moves one back.
+  `create table if not exists outbound (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    id uuid not null default gen_random_uuid(),
+    reply_to text not null,
+    channel text not null check (channel in ('whatsapp', 'sms')),
+    address text not null,
+    person text not null,
+    body text not null,
+    status text not null default 'queued',
+    rank int not null default 0,
+    sid text,
+    error text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    primary key (tenant, id),
+    unique (tenant, reply_to)
+  )`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

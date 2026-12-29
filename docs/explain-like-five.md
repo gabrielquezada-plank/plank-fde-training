@@ -506,5 +506,12 @@ message, or at once when the person deletes it, and nobody can open someone else
 because anyone can claim one. So the chat page has a button, "Continue on your phone", that shows a
 short secret code. Sending that code from your phone proves that both are yours, and the phone picks up
 the same chat. A code works once and only for 10 minutes, and a phone that never sent one keeps a chat of
-its own. Employees get a code for Slack on their settings page, and can unlink a phone there. No phone or
-Slack account can send messages to WorkBot yet, so for now the code can be seen but not used.
+its own. Employees get a code for Slack on their settings page, and can unlink a phone there. Slack isn't
+connected yet, so a code for it can be seen but not used.
+
+**Texting WorkBot (a front desk that takes your note).** People can write to WorkBot by SMS or WhatsApp,
+through a phone company called Twilio. The front desk checks that the note really came from Twilio, says
+"got it" at once, and passes it to the back office, which writes the answer and sends it. If the phone
+company is busy, only the sending is tried again, not the thinking. Texting STOP makes WorkBot go quiet
+until START. Admins have a page that shows every reply and whether it arrived. It needs a Twilio
+account, which isn't set up yet, so it has only been tried against a pretend phone company.

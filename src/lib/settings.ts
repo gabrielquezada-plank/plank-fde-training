@@ -65,6 +65,8 @@ const RetentionDays = z.strictObject({
   conversations: Days,
   /** A phone or Slack account that wrote, from its last message. */
   senders: Days,
+  /** What phones sent, and the replies to them. */
+  messages: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */
