@@ -79,6 +79,9 @@ The conversation:
       expect(result).toContain(request.id);
     }
     expect(await ask()).toContain("already");
+    // The same messages again add nothing.
+    expect((await listRequests())[0].details).toBe(request.details);
+    expect(request.details).not.toContain("Added");
     // Someone else who sends the same conversation id gets their own.
     await ask({ owner: "sms:+15105550143", from: undefined });
     expect(await listRequests()).toHaveLength(2);
@@ -87,6 +90,29 @@ The conversation:
     expect(await ask()).toContain("Filed");
     // And reopening the first one breaks nothing.
     expect(await updateRequest(request.id, "open")).toBeDefined();
+  });
+
+  it("adds what was said since to the open request, each message once", async () => {
+    const [first, reply] = [said("A person"), said("Filed.", "assistant")];
+    const order = said("My order is 1042");
+    await ask({ messages: [first] });
+    const later = { messages: [first, reply, order] };
+    const results = await Promise.all([
+      ask(later, "Gave the order number"),
+      ask(later, "Gave the order number"),
+    ]);
+    const [request, ...others] = await listRequests();
+    expect(others).toEqual([]);
+    for (const result of results) expect(result).toContain(request.id);
+    expect(request.details).toMatch(
+      /\[WhatsApp\] Person: A person\n\nAdded \d{4}-\d\d-\d\d \d\d:\d\d UTC, in WorkBot's words: Gave the order number\n\[WhatsApp\] WorkBot: Filed\.\n\[WhatsApp\] Person: My order is 1042$/,
+    );
+    // It isn't a new hand-off, so it uses none of the day's 5.
+    for (let i = 0; i < 6; i++) {
+      later.messages.push(said(`And ${i}`));
+      await ask(later);
+    }
+    expect((await listRequests())[0].details).toContain("And 5");
   });
 
   it("keeps a long reason whole, and clips the title", async () => {

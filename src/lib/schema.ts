@@ -21,7 +21,9 @@ export const SCHEMA: readonly string[] = [
     created_at timestamptz not null default now()
   )`,
   // The conversation an open hand-off came from (src/lib/handoff.ts).
+  // handoff_last is the id of the newest message it holds.
   `alter table requests add column if not exists handoff text`,
+  `alter table requests add column if not exists handoff_last text`,
   `create index if not exists requests_newest_first_idx
     on requests (created_at desc, seq desc)`,
   `create table if not exists notes (

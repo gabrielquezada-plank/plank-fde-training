@@ -34,8 +34,8 @@ reason and what was said, on every channel the conversation was on.
 - **The model gives only the reason.** The conversation, where to reply and the team come from the code.
 - **Where to reply:** the phone number, the Slack thread, or the user's name. A visitor who isn't signed
   in on the web has to write an email address first.
-- **One open request for each conversation.** Asking again returns it. What is said after it isn't added.
-  Once someone marks it done, the person can ask again.
+- **One open request for each conversation.** Asking again, or giving more, such as an order
+  number, adds what was said since to it. Nothing tells the team that it grew. Once someone marks it done, the person can ask again.
 - **Limits in a day:** 5 for a person, and 10 for a phone, a Slack account or a visitor's network address.
 - **Nobody can reply from WorkBot.** The team answers with its own phone or mail.
 

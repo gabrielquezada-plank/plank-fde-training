@@ -773,9 +773,9 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   chat eval fell from 0.94 to 0.80, because those cases expect the web to name the team.
 - **Replies are formatted by us,** from the Markdown tree the Chat SDK parses, not by asking the model: the
   line that tells it how to write is a courtesy.
-- **Cost:** a copy of the conversation outlives the chat's 30 days, inside the request. What is said after
-  the hand-off isn't added, and nobody can reply from WorkBot. An open request nobody closes keeps the
-  person from filing another.
+- **Cost:** a copy of the conversation outlives the chat's 30 days, inside the request, and nobody can reply from WorkBot.
+- **Asking again adds to the open request** what was said since, each message once. It doesn't use the day's
+  limit, and nothing tells the team that the request grew.
 - **To reverse:** take the tool out of `toolsFor`. The requests stay.
 - **Date:** 2026-12-30. [`src/lib/handoff.ts`](../../src/lib/handoff.ts),
   [`src/lib/channel-format.ts`](../../src/lib/channel-format.ts), [`docs/channels.md`](../../docs/channels.md)
