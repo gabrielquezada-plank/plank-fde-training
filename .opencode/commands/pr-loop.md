@@ -7,9 +7,11 @@ description: "Ship one small change as one timed pull request, from branch to a 
 What to ship: `$ARGUMENTS` (empty means nothing was given; then ask what to
 build and stop).
 
-Ship it as one pull request and get it ready to merge. Run the steps in order
-without stopping to ask. Stop and report only if a gate fails twice, the
-change turns out bigger than one small PR, or a paid call needs the user's go.
+Ship it as one pull request and get it ready to merge. Settle the open
+decisions with the user first, then run the rest of the steps in order without
+stopping to ask. Stop and report only if a gate fails twice, the change turns
+out bigger than one small PR, a paid call needs the user's go, or a new
+decision of the kind in step 1 comes up.
 
 **Principles.** AGENTS.md's conventions hold throughout, and so do these:
 
@@ -48,7 +50,16 @@ is never committed and parallel worktrees keep separate logs. Each command runs
 in a fresh shell, so write the path out every time rather than keeping it in a
 variable, and run from the repository root.
 
-1. **branch**: if `git rev-parse --git-dir` and `git rev-parse --git-common-dir`
+1. **decisions**: read the issue and the code it touches, then list the
+   decisions they leave open that the user, a customer or the business would
+   notice: limits, who may do what, what is stored and for how long, what
+   people are told, cost, and differences from the course. For each, give your
+   recommendation, the reason and the alternative, and wait: the user makes the
+   last call. Decide names, file layout and tests yourself. If nothing is open,
+   say so in one line and go on. If a new one comes up later, stop and ask.
+   Record what the user chose, and why, in the notes. This step comes before
+   the log starts, so waiting for an answer isn't timed.
+2. **branch**: if `git rev-parse --git-dir` and `git rev-parse --git-common-dir`
    differ, this is a linked worktree: `main` is checked out elsewhere and cannot
    be switched to here. If the worktree is on a branch other than `main`, stay
    on it and bring it up to date with
@@ -57,25 +68,25 @@ variable, and run from the repository root.
    `git switch -c <short-kebab-name>`. If switching, pulling or merging fails,
    for example over uncommitted changes, stop and report. Empty the log with
    `: > "$(git rev-parse --git-dir)/pr-loop.log"` and log `branch`.
-2. **build**: make the change, following AGENTS.md. Read the relevant guide in
+3. **build**: make the change, following AGENTS.md. Read the relevant guide in
    `node_modules/next/dist/docs/` first. Then trim it once: list every new
    type, module, export, field, table, column and flag the change adds, and
    merge, inline or delete each one that no criterion needs. Keep the list
    for the **pr** step. When the change implements a Linear issue,
    run `/explainlikeiam5 entry WB-N` with the Skill tool, so the issue's plain
    entry in `docs/explain-like-five.md` ships in the same PR.
-3. **check**: `pnpm check`. Fix and rerun until it passes.
-4. **notes**: when the change implements a Linear issue (an id such as
+4. **check**: `pnpm check`. Fix and rerun until it passes.
+5. **notes**: when the change implements a Linear issue (an id such as
    `WB-77` in what to ship), record its decisions there. Skip this step
    otherwise. Follow [Implementation notes](#implementation-notes) below.
-5. **pr**: commit with an honest message (subject says what changed, body says
+6. **pr**: commit with an honest message (subject says what changed, body says
    why), push, `gh pr create --fill`. Then comment the trimmed list on the
    PR (`gh pr comment`): each new concept, kept or cut, and why in a few
    words.
-6. **screenshots**: when the change adds or changes something visible on a
+7. **screenshots**: when the change adds or changes something visible on a
    page, follow [Screenshots](#screenshots) below. Skip this step otherwise,
    and say so in the PR.
-7. **review**: run the Codex review, the same one `/codex:review` runs:
+8. **review**: run the Codex review, the same one `/codex:review` runs:
    `node "$(ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs | sort -V | tail -1)" review ""`.
    CI is already running, so this costs no extra time. If no script is found,
    or two attempts in a row exit non-zero or print no review, run `/pr-review`
@@ -85,7 +96,7 @@ variable, and run from the repository root.
    on the PR: which reviewer ran, each finding with its priority, and what
    was done with it (fixed in which commit, or why not). Comment even when
    there are no findings.
-8. **ci**: CI can take a few seconds to register after a push, and until then
+9. **ci**: CI can take a few seconds to register after a push, and until then
    `gh pr checks` reports nothing or the previous commit. Wait until the newest
    run on the branch is for the pushed commit
    (`gh run list --branch <branch> --limit 1 --json headSha` matches
@@ -170,7 +181,7 @@ about (a form with its error, a table with rows), in the PR description.
 Implementation, tests, boilerplate and refactoring are yours. Record the
 decisions, including any change to the spec, in **one comment** on the issue
 (Linear's `save_comment`), and leave the issue's description as it is. Write
-it once the decisions are final, after **check**. If the review in step 7
+it once the decisions are final, after **check**. If the **review** step
 changes a decision, edit the same comment rather than adding another.
 
 The comment:
