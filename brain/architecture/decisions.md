@@ -775,7 +775,8 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   line that tells it how to write is a courtesy.
 - **Cost:** a copy of the conversation outlives the chat's 30 days, inside the request, and nobody can reply from WorkBot.
 - **Asking again adds to the open request** what was said since, each message once. It doesn't use the day's
-  limit, and nothing tells the team that the request grew.
+  limit, and nothing tells the team that the request grew. It stops at 60,000 characters and says so, so
+  that nobody can fill it without end.
 - **To reverse:** take the tool out of `toolsFor`. The requests stay.
 - **Date:** 2026-12-30. [`src/lib/handoff.ts`](../../src/lib/handoff.ts),
   [`src/lib/channel-format.ts`](../../src/lib/channel-format.ts), [`docs/channels.md`](../../docs/channels.md)
