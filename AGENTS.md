@@ -24,6 +24,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm frameworks`     | Research agent on LangGraph, Claude or OpenAI SDK (paid)         |
 | `pnpm formats`        | What each way of reading a file gets right and costs (paid)      |
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
+| `pnpm channels:send`  | A signed SMS or WhatsApp message to this machine (paid)          |
 | `pnpm users`          | Add people and services, issue and revoke their keys             |
 | `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
 
@@ -131,6 +132,9 @@ never the vendor's; every write tool takes a key and a dry run and goes through 
 Records from a source map into one shape in `src/lib/unified.ts`, rules go in
 `content/rules.rules` (or the customer's `.rules`), and a read of a source that isn't copied goes through `cached` and
 states its age; `docs/data-layer.md` holds the measurements, and D21 is the rule.
+
+**Channels:** `docs/channels.md` says how SMS, WhatsApp and Slack behave, how to try them without an
+account, what going live needs and what is still unproven. Update it when one of those changes.
 
 **Security note:** `docs/security.md` answers a customer's security reviewer. Update it in the same
 change as a role, a tool's access, a table, a provider or a retention window.

@@ -511,8 +511,9 @@ account is configured".
 `TWILIO_API_URL` changes Twilio's host: a regional one, or a stand-in for tests.
 
 **STOP** and Twilio's other words (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE, OPTOUT) silence that
-address until it sends START. On SMS Twilio answers those itself, so WorkBot doesn't. A US number may
-need to be registered before it can send SMS: check with Twilio.
+address until it sends START. On SMS Twilio answers those itself, so WorkBot doesn't. What
+Twilio, Meta and the law ask for before real customers write is in [`channels.md`](channels.md#going-live),
+with how to try it without an account.
 
 ## Retention
 

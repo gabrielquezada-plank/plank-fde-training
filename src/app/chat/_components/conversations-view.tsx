@@ -165,7 +165,7 @@ export function ConversationsView({
             numbers={numbers}
           >
             {numbers.whatsapp || numbers.sms
-              ? `Send this to ${assistant} from your phone, and this chat goes on there.`
+              ? `Send this to ${assistant} from your phone, and this chat goes on there. An administrator can then read it whole.`
               : `${assistant} has no phone number yet, so there is nowhere to send this for now.`}
           </LinkCode>
         )}

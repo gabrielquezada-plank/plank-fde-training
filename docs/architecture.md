@@ -192,7 +192,8 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    here, at the moment of sending.
 6. **Memory**, as on the web.
 7. **Report:** Twilio posts what became of the message to `/api/webhooks/twilio/status`. A late report
-   never moves a reply back. `/admin/channels` shows each one.
+   never moves a reply back. `/admin/channels` shows each one, what a channel still misses, and
+   the conversations that a phone or Slack took part in.
 
 A crash between Twilio accepting a message and its id being stored would send it twice, unless
 Twilio's report arrives before the retry. Storing the id is the very next statement, which keeps the

@@ -90,3 +90,54 @@ export async function deleteConversation(
 export async function deleteConversations(person: string): Promise<void> {
   await query("delete from conversations where person = $1", [person]);
 }
+
+/*
+ * For an admin only, in /admin/channels: the conversations a phone or Slack
+ * took part in. One that stayed on the web is found by neither function.
+ */
+
+const ON_A_CHANNEL = `jsonb_path_exists(messages,
+  '$[*].metadata.channel ? (@ != "web")')`;
+
+/** One of those conversations, in a list. */
+export type ChannelConversation = {
+  id: string;
+  person: string;
+  /** The user's name, when the person is one. */
+  name: string | null;
+  channels: Channel[];
+  count: number;
+  updatedAt: Date;
+};
+
+const NAMED = `(select name from users where 'user:' || users.id = person)
+  as name`;
+
+/** The latest first. */
+export const listChannelConversations = (limit = 50) =>
+  query<ChannelConversation>(
+    `select id, person, ${NAMED},
+       jsonb_array_length(messages) as count, updated_at as "updatedAt",
+       (select jsonb_agg(distinct coalesce(m->'metadata'->>'channel', 'web'))
+        from jsonb_array_elements(messages) as m) as channels
+     from conversations where ${ON_A_CHANNEL}
+     order by updated_at desc, id limit $1`,
+    [limit],
+  );
+
+/** One of them, whole; undefined for any other id. */
+export async function readChannelConversation(
+  id: string,
+): Promise<
+  | (Pick<ChannelConversation, "person" | "name"> & { messages: UIMessage[] })
+  | undefined
+> {
+  const [row] = await query<
+    Pick<ChannelConversation, "person" | "name"> & Copy
+  >(
+    `select person, ${NAMED}, messages from conversations
+     where id = $1 and ${ON_A_CHANNEL}`,
+    [id],
+  );
+  return row;
+}
