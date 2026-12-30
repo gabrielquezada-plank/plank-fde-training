@@ -58,7 +58,8 @@ export async function Channels() {
       )}
       {user && (
         <LinkCode label="Link Slack" make={makeSlackCode}>
-          Send this to {customer.assistant} in Slack, as a direct message.
+          Send this to {customer.assistant} in Slack, as a direct message. An
+          administrator can read what is written to it there.
           {!(SLACK_BOT_TOKEN && SLACK_SIGNING_SECRET) &&
             ` ${customer.assistant} isn't connected to Slack here, so there is nowhere to send it for now.`}
         </LinkCode>

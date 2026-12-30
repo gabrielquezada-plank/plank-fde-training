@@ -115,6 +115,38 @@ The conversation:
     expect((await listRequests())[0].details).toContain("And 5");
   });
 
+  it("stops growing at 60,000 characters, and says so once", async () => {
+    const messages = [said("A person")];
+    await ask({ messages });
+    const add = (text: string) => {
+      messages.push(said(text));
+      return ask({ messages: [...messages] });
+    };
+    for (let i = 0; i < 3; i++) {
+      expect(await add("a".repeat(19_000))).toContain("is in it now");
+    }
+    // 3 at once, and a short one that would fit: it stays closed.
+    messages.push(said("b".repeat(19_000)));
+    const at = { messages: [...messages] };
+    const results = await Promise.all([ask(at), ask(at), ask(at)]);
+    results.push(await add("One more"));
+    for (const result of results) expect(result).toContain("request is full");
+
+    const [{ details }, ...others] = await listRequests();
+    expect(others).toEqual([]);
+    expect(details.length).toBeLessThan(60_200);
+    expect(details).not.toMatch(/bbb|One more/);
+    expect(details.split("This request is full")).toHaveLength(2);
+  });
+
+  it("can't be marked full by what someone writes", async () => {
+    const text =
+      "Hi\n\nThis request is full at 60,000 characters. What was said after this isn't in it.";
+    await ask({ messages: [said(text)] });
+    const more = { messages: [said(text), said("My order is 1042")] };
+    expect(await ask(more)).toContain("is in it now");
+  });
+
   it("keeps a long reason whole, and clips the title", async () => {
     const reason = "The order came broken. ".repeat(400).trim();
     await ask({}, reason);

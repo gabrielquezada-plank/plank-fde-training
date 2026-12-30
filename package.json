@@ -20,6 +20,7 @@
     "compare:retrieval": "node --env-file-if-exists=.env.local --import tsx cli/compare-retrieval.ts",
     "browse": "node --env-file-if-exists=.env.local --import tsx cli/browse.ts",
     "scrape": "node --env-file-if-exists=.env.local --import tsx cli/scrape.ts",
+    "channels:send": "node --env-file-if-exists=.env.local --import tsx cli/channels-send.ts",
     "users": "node --env-file-if-exists=.env.local --import tsx cli/users.ts",
     "rule": "node --env-file-if-exists=.env.local --import tsx cli/rule.ts",
     "generate": "node --import tsx cli/generate.ts",

@@ -199,3 +199,32 @@ export async function unlink(person: string, id: string): Promise<void> {
     [person, z.uuid().parse(id)],
   );
 }
+
+/** A phone or Slack account that wrote, for an admin. */
+export type ChannelSender = {
+  id: string;
+  channel: Address["channel"];
+  /** The end of a phone number; none for Slack. */
+  ending: string | null;
+  /** Whom it's linked to, while the link holds. */
+  person: string | null;
+  name: string | null;
+  wroteAt: Date;
+  /** Within the 24 hours in which WhatsApp takes free text. */
+  open: boolean;
+  optedOut: boolean;
+};
+
+/** Who wrote, the latest first. */
+export const listSenders = (limit = 50) =>
+  query<ChannelSender>(
+    `select id, channel, wrote_at as "wroteAt", opted_out as "optedOut",
+       wrote_at > now() - interval '24 hours' as open,
+       case when channel <> 'slack' then right(address, 4) end as ending,
+       case when ${HOLDS} then person end as person,
+       case when ${HOLDS} then
+         (select name from users where 'user:' || users.id = person)
+       end as name
+     from channels order by wrote_at desc, id limit $1`,
+    [limit],
+  );

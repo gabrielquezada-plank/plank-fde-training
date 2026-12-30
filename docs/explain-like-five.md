@@ -528,3 +528,12 @@ ask again or remember their order number, it is added to the same note. On the w
 first, or nobody could answer. A person can't reply from inside WorkBot yet, so the team uses its own
 phone or mail. WorkBot also learned manners for each place: plain words in a text message, bold in
 WhatsApp, and no sending a customer to a team that only employees can reach.
+
+**Trying it for Real, Almost (a dress rehearsal).** We ran one real conversation across two places. A
+visitor asked about a delivery on the website, moved to WhatsApp with a secret code, asked "what if nobody
+is there when it comes?", and WorkBot knew what "it" was. Then the visitor said two boxes arrived broken
+and asked for a person, and the note reached the right team with the whole story. The phone was a pretend
+one, so no message really left the computer. Admins got a page to read such a conversation from start to
+end, with what WorkBot looked up, and to see what each channel still needs. Chats that stay on the website
+can't be opened there. There is also a list of what it takes to open the doors, such as phone company and
+WhatsApp approvals, some of which take weeks.

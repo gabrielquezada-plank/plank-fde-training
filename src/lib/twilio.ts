@@ -23,16 +23,14 @@ export const isPhone = (from: Address): from is Phone =>
   from.channel !== "slack";
 
 /**
- * Whether Twilio signed the request: the HMAC-SHA1, under the auth token, of
- * the URL it called and each parameter, name then value, sorted by name.
+ * Twilio's signature of a request: the HMAC-SHA1, under the auth token, of the
+ * URL it calls and each parameter, name then value, sorted by name.
  */
-export function signedByTwilio(
+export function signatureOf(
   url: string,
   params: URLSearchParams,
-  header: string | null,
   token: string,
-): boolean {
-  if (!header) return false;
+): string {
   const names = [...new Set(params.keys())].sort();
   const signed = names.map((name) =>
     // A repeated name counts once for each different value, as in the SDK.
@@ -41,9 +39,20 @@ export function signedByTwilio(
       .map((value) => name + value)
       .join(""),
   );
-  const expected = createHmac("sha1", token)
+  return createHmac("sha1", token)
     .update(url + signed.join(""))
-    .digest();
+    .digest("base64");
+}
+
+/** Whether Twilio signed the request. */
+export function signedByTwilio(
+  url: string,
+  params: URLSearchParams,
+  header: string | null,
+  token: string,
+): boolean {
+  if (!header) return false;
+  const expected = Buffer.from(signatureOf(url, params, token), "base64");
   const given = Buffer.from(header, "base64");
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
@@ -76,7 +85,7 @@ export async function fromTwilio(
 }
 
 /** An address as Twilio writes it: whatsapp:+1555… or +1555…. */
-const written = ({ channel, address }: Phone) =>
+export const written = ({ channel, address }: Phone) =>
   channel === "whatsapp" ? `whatsapp:${address}` : address;
 
 /** The phone behind Twilio's From; undefined for a short code or a name. */

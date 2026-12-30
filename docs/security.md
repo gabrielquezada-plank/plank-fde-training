@@ -90,8 +90,16 @@ SMS and WhatsApp arrive through Twilio, and Slack through its own app, each only
   already written".
 - **Anyone with the number can write,** and each message costs an AI call and a reply. The chat's
   limits hold for each number: after them it gets one notice, then silence.
-- **Only an admin sees the replies** (`/admin/channels`), with the last 4 digits of the number. Traces
-  show those 4 digits too.
+- **An admin can read a whole conversation that a phone or Slack took part in** (`/admin/channels`), with
+  its tool calls and their results. That includes what was written on the web in the same chat, by an
+  employee too. A chat that stayed on the web can't be opened there. The pages show the last 4 digits of
+  a number, as traces do; a [hand-off](channels.md#hand-offs) shows all of it, to reply.
+  `src/lib/history.ts`; `src/app/admin/channels/_components/overview.test.tsx` "is closed, as is the
+  list, to anyone but an admin" and "lists the conversations a phone or Slack took part in, and none
+  that stayed on the web".
+- **People are told so** beside the code that links a phone or Slack. Someone who only texts the number
+  isn't, so the customer's privacy notice has to say it.
+- **Opening a conversation leaves no record** of which admin did it.
 - **Deleting a chat** on the web doesn't delete the phone's messages in `inbound` and `outbound`: they go
   after their 30 days.
 

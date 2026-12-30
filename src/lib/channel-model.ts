@@ -29,6 +29,18 @@ export const channelOf = (message: UIMessage): Channel =>
 /** Where a message came from: a phone's number, as +15105550142, or a Slack id. */
 export type Address = { channel: Exclude<Channel, "web">; address: string };
 
+/**
+ * Who a person is, for an admin's page: a user's name, the end of a phone's
+ * number, a Slack thread, or a browser nobody signed in on.
+ */
+export function whoIs(person: string, name: string | null): string {
+  if (name) return name;
+  if (person.startsWith("slack:")) return "Slack";
+  const phone = /^(whatsapp|sms):\+\d+(\d{4})$/.exec(person);
+  if (phone) return `${CHANNEL_LABELS[phone[1] as Channel]} …${phone[2]}`;
+  return person.startsWith("user:") ? "A removed user" : "A web visitor";
+}
+
 /** Who sent it, and the conversation it continues. */
 export type Sender = {
   /** Our id for the address, which says nothing about it. */

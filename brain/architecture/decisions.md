@@ -775,7 +775,27 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   line that tells it how to write is a courtesy.
 - **Cost:** a copy of the conversation outlives the chat's 30 days, inside the request, and nobody can reply from WorkBot.
 - **Asking again adds to the open request** what was said since, each message once. It doesn't use the day's
-  limit, and nothing tells the team that the request grew.
+  limit, and nothing tells the team that the request grew. It stops at 60,000 characters and says so, so
+  that nobody can fill it without end.
 - **To reverse:** take the tool out of `toolsFor`. The requests stay.
 - **Date:** 2026-12-30. [`src/lib/handoff.ts`](../../src/lib/handoff.ts),
   [`src/lib/channel-format.ts`](../../src/lib/channel-format.ts), [`docs/channels.md`](../../docs/channels.md)
+
+## D41
+
+**An admin can read a conversation that a phone or Slack took part in, and no other.**
+
+- **Why:** someone has to be able to see why a customer got an answer. Until now nobody could open another
+  person's chat.
+- **Decision:** the rule is in the query, not on the page: `src/lib/history.ts` finds a conversation only
+  if one of its messages came by a channel other than the web. The page shows it whole, with each tool's
+  result, because an answer can't be judged without what it was based on.
+- **What it costs:** an employee who continues a web chat on their phone opens all of it, the web part
+  too. The app says so beside the code. Someone who only texts the number has to learn it from the
+  customer's privacy notice.
+- **Left out:** a record of which admin opened what. It needs a table, and there are few admins. A stricter
+  customer, such as a clinic, would ask for it.
+- **Against every conversation:** it would help support more, and employees would lose the privacy of their
+  own chats.
+- **Date:** 2026-12-30. [`src/lib/history.ts`](../../src/lib/history.ts),
+  [`docs/channels.md`](../../docs/channels.md), [`docs/security.md`](../../docs/security.md)

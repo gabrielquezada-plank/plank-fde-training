@@ -22,6 +22,10 @@ const LIMITS = { person: 5, address: 10 };
 
 /** The most of a conversation a request carries; the newest is kept. */
 const MAX_TRANSCRIPT = 20_000;
+/** The most a request grows to, with everything added to it later. */
+const MAX_GROWN = 60_000;
+/** Ends a request that is full. Nobody can write it: their lines are indented. */
+const FULL = `\n\nThis request is full at ${MAX_GROWN.toLocaleString("en-US")} characters. What was said after this isn't in it.`;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -64,7 +68,7 @@ const emailIn = (messages: UIMessage[]) =>
     )
     .at(-1);
 
-type Open = { id: string; last: string | null };
+type Open = { id: string; last: string | null; full: boolean };
 
 /** The conversation's hand-off nobody has closed yet. */
 async function openHandOff(key: string): Promise<Open | undefined> {
@@ -74,15 +78,19 @@ async function openHandOff(key: string): Promise<Open | undefined> {
     [key],
   );
   const [row] = await query<Open>(
-    "select id, handoff_last as last from requests where handoff = $1",
-    [key],
+    `select id, handoff_last as last, right(details, length($2)) = $2 as full
+     from requests where handoff = $1`,
+    [key, FULL],
   );
   return row;
 }
 
-/** Adds what was said since to the open request, each message once. */
+/**
+ * Adds what was said since to the open request, each message once, until the
+ * request is full.
+ */
 async function addTo(
-  { id, last }: Open,
+  { id, last, full }: Open,
   key: string,
   messages: UIMessage[],
   reason: string,
@@ -90,23 +98,32 @@ async function addTo(
   // Without the last one, such as in a conversation cut to its newest
   // messages, everything counts as new: better twice than never.
   const since = messages.slice(messages.findIndex((m) => m.id === last) + 1);
-  if (since.length > 0) {
+  if (since.length > 0 && !full) {
     const time = new Date().toISOString().slice(0, 16).replace("T", " ");
-    const [added] = await query(
-      `update requests set details = details || $3, handoff_last = $4
-       where id = $1 and handoff_last is not distinct from $2 returning id`,
+    const [added] = await query<Pick<Open, "full">>(
+      `update requests set handoff_last = $4, details = details ||
+         case when length(details) + length($3) <= $5 then $3 else $6 end
+       where id = $1 and handoff_last is not distinct from $2
+       returning right(details, length($6)) = $6 as full`,
       [
         id,
         last,
         `\n\nAdded ${time} UTC, in ${customer.assistant}'s words: ${reason}\n${transcriptOf(since)}`,
         messages.at(-1)!.id,
+        MAX_GROWN,
+        FULL,
       ],
     );
-    if (!added) {
+    if (added) {
+      full = added.full;
+    } else {
       // Another call added to it first: add what it left out, if anything.
       const now = await openHandOff(key);
       if (now) return addTo(now, key, messages, reason);
     }
+  }
+  if (full) {
+    return `This conversation is already with a person, as request ${id}, but that request is full: what was said last isn't in it, and no new one was filed. Tell them a person has the conversation so far but not their last message, and to keep it for when that person replies. Promise no time, call or refund.`;
   }
   return `This conversation is already with a person, as request ${id}, and what was said since is in it now. No new request was filed. Tell them it was passed on, and promise no time, call or refund.`;
 }

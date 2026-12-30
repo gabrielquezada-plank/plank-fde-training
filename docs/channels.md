@@ -1,8 +1,14 @@
 # Channels
 
 [What each channel's reply looks like](#replies), [how a conversation reaches a person](#hand-offs), and
-how WorkBot answers [in Slack](#slack). Connecting SMS and WhatsApp is in
+how WorkBot answers [in Slack](#slack). Then [trying it on your machine](#try-it-on-your-machine),
+[what going live needs](#going-live), [what is still unproven](#what-is-unproven) and
+[what isn't built](#what-isnt-built). The settings for SMS and WhatsApp are in
 [`config.md`](config.md#sms-and-whatsapp).
+
+An admin sees all of it at `/admin/channels`: what each channel still misses, who wrote, what became of
+each reply, and each conversation that a phone or Slack took part in, whole. A chat that stayed on the
+web isn't there.
 
 ## Replies
 
@@ -35,7 +41,8 @@ reason and what was said, on every channel the conversation was on.
 - **Where to reply:** the phone number, the Slack thread, or the user's name. A visitor who isn't signed
   in on the web has to write an email address first.
 - **One open request for each conversation.** Asking again, or giving more, such as an order
-  number, adds what was said since to it. Nothing tells the team that it grew. Once someone marks it done, the person can ask again.
+  number, adds what was said since to it. Nothing tells the team that it grew. It starts with
+  up to 20,000 characters of the conversation and stops at 60,000 in all, which it says. Once someone marks it done, the person can ask again.
 - **Limits in a day:** 5 for a person, and 10 for a phone, a Slack account or a visitor's network address.
 - **Nobody can reply from WorkBot.** The team answers with its own phone or mail.
 
@@ -127,3 +134,91 @@ needs `message.channels`. WorkBot drops the ones outside its threads before it s
   Inngest runs them. Messages that waited are answered when someone writes in the thread again, within
   the 10 minutes.
 - `SLACK_API_URL`, read by the SDK itself, changes Slack's host: a stand-in for tests.
+
+## Try it on your machine
+
+It needs no account. The model's answers are real, on the Anthropic key: the run below cost $0.003.
+
+1. In `.env.local`, set `APP_URL=http://localhost:3000`, and `TWILIO_AUTH_TOKEN` to a made-up value from
+   `openssl rand -hex 16`. Leave `TWILIO_ACCOUNT_SID` empty, so nothing can leave the machine.
+2. Run `pnpm dev`, and `pnpm inngest` in another terminal.
+3. On `/chat`, ask something, then choose **Continue on your phone** for a code.
+4. Send it as a phone would. The command signs the message as Twilio does, and takes only numbers
+   reserved for fiction:
+
+   ```sh
+   pnpm channels:send whatsapp +15105550142 "link <code>"
+   pnpm channels:send whatsapp +15105550142 "And what if nobody is there when it comes?"
+   ```
+
+5. Open the chat again: the new turns say "via WhatsApp". `/admin/channels` has the conversation, and
+   each reply as failed, "no Twilio account is configured".
+
+**The run of 2026-12-30:** a built app, its own database and Inngest's dev server. A visitor asked about
+delivery on the web, linked a WhatsApp number, asked "what if nobody is there when it comes?" and got the
+answer for that delivery, then reported 2 broken boxes and asked for a person. `hand_off` filed the
+request with both channels' messages. 3 turns on Haiku, 10 model calls with the memories, $0.0026.
+
+If a dev server keeps reloading after a build or `pnpm typecheck`, restart it: those rewrite
+`next-env.d.ts`, which it watches.
+
+## Going live
+
+Every channel needs a deployment on a public address, `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` for
+SMS and WhatsApp, and a customer who has agreed to the retention windows (`retentionDays`). New tables
+are made when the new version first starts. The rules below are the vendors' own, read on 2026-12-30.
+Check them again before you start: some reviews take weeks.
+
+**First, a privacy notice.** It should say that an AI answers, that an administrator can read what is
+written on these channels, and how long it is kept. The app says the second only beside the codes it
+shows, so someone who just texts the number never sees it.
+
+**SMS**
+
+- A paid Twilio account and a number, in the customer's file as `numbers.sms`.
+- An ordinary 10-digit number that texts the US:
+  [register a brand and a campaign](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc).
+  Unregistered traffic is filtered more and costs more.
+- A toll-free number for the US and Canada:
+  [Twilio has to verify it](https://www.twilio.com/docs/messaging/compliance/toll-free/console-onboarding)
+  before it can send.
+- The webhook's address on the number, and the 3 settings, as in [`config.md`](config.md#sms-and-whatsapp).
+
+**WhatsApp**
+
+- [A sender](https://www.twilio.com/docs/whatsapp/self-sign-up): a paid Twilio account, a Meta Business
+  Portfolio, a number not already on WhatsApp, and Meta's verification of the business, which can take
+  several weeks. Meta also reviews the name people see.
+- The number in the customer's file as `numbers.whatsapp`, and the same webhook.
+- [A template that WhatsApp approved](https://www.twilio.com/docs/whatsapp/key-concepts), in
+  `TWILIO_TEMPLATE_SID`. Over 24 hours after someone last wrote, nothing else may be sent.
+- [An opt-in](https://whatsappbusiness.com/policy/) before the business contacts someone. WorkBot only
+  answers people who wrote first, and collects none, so don't use it to write first.
+
+**Slack**
+
+- An app made from [the manifest](#the-manifest), installed in the workspace, and its 2 keys, as in
+  [Connect it](#connect-it).
+
+**Then check each one:** write from a real phone or workspace, see the reply arrive, see it reach
+Delivered on `/admin/channels`, send STOP and START, and ask for a person.
+
+## What is unproven
+
+The code for these runs in tests or against a stand-in, and never ran against the real service:
+
+- Any message reaching a phone, Twilio's reports on it, and its trying again when the app is down.
+- Twilio's own signature. Ours matches the example in the tests of its SDK.
+- A WhatsApp template after 24 hours.
+- Anything in Slack.
+- The workflow on Inngest Cloud.
+
+## What isn't built
+
+- **iMessage.** [Apple Messages for Business](https://register.apple.com/resources/messages/messaging-documentation/)
+  goes through a provider that Apple approved, and Apple reviews the experience before it opens.
+- **Quiet hours.** A reply goes out at any hour, since it answers someone who just wrote.
+- **Typing indicators, and attachments.** A photo gets a reply that WorkBot reads only text.
+- **An alert when a hand-off arrives.** The team has to look at its requests.
+- **A reply by a person from WorkBot.** They use their own phone or mail.
+- **A record of which admin opened a conversation.**
