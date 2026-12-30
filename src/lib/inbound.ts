@@ -1,16 +1,14 @@
-import { generateText, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
 import { z } from "zod";
 
-import { learn, prepare } from "@/lib/assistant";
-import { CHANNEL_LABELS, type Channel, type Sender } from "@/lib/channel-model";
+import { answer, answerId, learn } from "@/lib/assistant";
+import { CHANNEL_LABELS } from "@/lib/channel-model";
 import { linkCommand, senderOf, setOptedOut } from "@/lib/channels";
-import { chatToolsFor, usable } from "@/lib/chat";
 import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
-import { addMessages, openConversation } from "@/lib/history";
+import { openConversation } from "@/lib/history";
 import { queueReply, replyTo } from "@/lib/outbound";
 import { CHAT_BURST, hit } from "@/lib/rate-limit";
-import { withTrace } from "@/lib/tracing";
 import type { Phone } from "@/lib/twilio";
 
 /*
@@ -57,7 +55,7 @@ const limitKey = (person: string) =>
  * Counts a message. Over a limit, the first gets a notice and the rest get
  * nothing, so nobody can make WorkBot pay for a stream of refusals.
  */
-async function overLimit(
+export async function overLimit(
   person: string,
 ): Promise<{ notice?: string } | undefined> {
   const key = limitKey(person);
@@ -80,44 +78,6 @@ async function overLimit(
       ? "That's a lot of messages at once. Try again in a few minutes."
       : undefined,
   };
-}
-
-/** The id of the assistant's answer to a message, in the conversation. */
-const answerId = (message: string) => `${message}:reply`;
-
-/**
- * The assistant's turn. It keeps the exchange, so running it again finds the
- * answer and pays for no other.
- */
-async function assistant(
-  { id, channel, text }: { id: string; channel: Channel; text: string },
-  { person, conversation, user }: Sender,
-): Promise<void> {
-  const copy = (await openConversation(conversation, person)) ?? [];
-  if (copy.some((message) => message.id === answerId(id))) return;
-  const question: UIMessage = {
-    id,
-    role: "user",
-    parts: [{ type: "text", text }],
-  };
-  const before = await usable(copy, chatToolsFor(user?.role));
-  const turn = await prepare({
-    user,
-    person,
-    caller: person,
-    messages: [...before.filter((message) => message.id !== id), question],
-  });
-  const result = await withTrace(turn.trace, () => generateText(turn.settings));
-  const reply =
-    result.text.trim() || "I couldn't answer that. Try asking another way.";
-  await addMessages(conversation, person, channel, [
-    question,
-    {
-      id: answerId(id),
-      role: "assistant",
-      parts: [{ type: "text", text: reply }],
-    },
-  ]);
 }
 
 const textOf = (message: UIMessage) =>
@@ -161,7 +121,17 @@ export async function takeTurn(id: string): Promise<Turn | null> {
       `${customer.assistant} can only read text on ${CHANNEL_LABELS[from.channel]}. Write your question as a message.`,
     );
   }
-  await assistant({ ...message, text }, sender);
+  const { person, conversation, user } = sender;
+  await answer({
+    id,
+    channel: message.channel,
+    text,
+    conversation,
+    owner: person,
+    person,
+    caller: person,
+    user,
+  });
   return { by: "assistant" };
 }
 

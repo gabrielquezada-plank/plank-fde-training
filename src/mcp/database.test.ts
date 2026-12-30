@@ -124,6 +124,7 @@ describe("databaseServer", () => {
       "cache",
       "cache_reads",
       "channels",
+      "chat_state",
       "chunks",
       "contacts",
       "conversations",

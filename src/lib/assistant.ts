@@ -1,11 +1,13 @@
 import {
   convertToModelMessages,
+  generateText,
   isStepCount,
   type SystemModelMessage,
   type UIMessage,
 } from "ai";
 
-import { chatToolsFor } from "@/lib/chat";
+import type { Channel } from "@/lib/channel-model";
+import { chatToolsFor, usable } from "@/lib/chat";
 import {
   compact,
   fitContext,
@@ -13,6 +15,7 @@ import {
   type Compacted,
 } from "@/lib/context";
 import { CONTEXT_BUDGET } from "@/lib/env";
+import { addMessages, openConversation } from "@/lib/history";
 import {
   type Exchange,
   extractMemories,
@@ -123,6 +126,62 @@ export async function prepare({
     learn: async (exchange: Exchange): Promise<void> => {
       if (person) await learn(person, caller, exchange, known);
     },
+  };
+}
+
+/** The id of the assistant's answer to a message, in the conversation. */
+export const answerId = (message: string) => `${message}:reply`;
+
+/**
+ * The turn of a channel that waits for the whole reply. It keeps the exchange
+ * in the conversation, so running it again for the same message finds the
+ * answer, pays for no other and returns undefined.
+ */
+export async function answer({
+  id,
+  channel,
+  text,
+  conversation,
+  owner,
+  ...who
+}: {
+  /** The channel's id for the message. */
+  id: string;
+  channel: Channel;
+  text: string;
+  conversation: string;
+  /** Whose conversation it is: a person, or a thread that several share. */
+  owner: string;
+} & Pick<Parameters<typeof prepare>[0], "user" | "person" | "caller">) {
+  const copy = (await openConversation(conversation, owner)) ?? [];
+  if (copy.some((message) => message.id === answerId(id))) return undefined;
+  const question: UIMessage = {
+    id,
+    role: "user",
+    parts: [{ type: "text", text }],
+  };
+  const before = await usable(copy, chatToolsFor(who.user?.role));
+  const turn = await prepare({
+    ...who,
+    messages: [...before.filter((message) => message.id !== id), question],
+  });
+  const result = await withTrace(turn.trace, () => generateText(turn.settings));
+  const reply =
+    result.text.trim() || "I couldn't answer that. Try asking another way.";
+  await addMessages(conversation, owner, channel, [
+    question,
+    {
+      id: answerId(id),
+      role: "assistant",
+      parts: [{ type: "text", text: reply }],
+    },
+  ]);
+  const calls = result.steps.flatMap((step) => step.toolCalls);
+  return {
+    text: reply,
+    /** The tools it called, each once. */
+    tools: [...new Set(calls.map(({ toolName }) => toolName))],
+    learn: turn.learn,
   };
 }
 

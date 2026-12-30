@@ -361,6 +361,15 @@ export const SCHEMA: readonly string[] = [
     primary key (tenant, id),
     unique (tenant, reply_to)
   )`,
+  // What the Chat SDK keeps between requests (src/lib/chat-state.ts): the
+  // threads it follows, its locks, queues and caches. No end means no expiry.
+  `create table if not exists chat_state (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    key text not null,
+    value jsonb not null,
+    expires_at timestamptz,
+    primary key (tenant, key)
+  )`,
   ...ENTITY_TABLES,
   // Who may call. Keys and sessions are stored as hashes, so a copy of these
   // tables signs nobody in. The natural keys start with tenant, which the

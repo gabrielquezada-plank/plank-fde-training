@@ -5,6 +5,7 @@ import { makeSlackCode, unlinkChannel } from "@/lib/channel-actions";
 import { CHANNEL_LABELS } from "@/lib/channel-model";
 import { listLinks } from "@/lib/channels";
 import { customer } from "@/lib/customer";
+import { SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET } from "@/lib/env";
 import { memoryOwner } from "@/lib/memory-owner";
 
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -22,10 +23,9 @@ export async function Channels() {
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold">Linked channels</h2>
         <p className="text-muted-foreground">
-          What a linked phone or Slack account writes joins your chat with{" "}
-          {customer.assistant}
-          {user && ", and it can do what your role can"}. Unlink one you lost or
-          don&apos;t know.
+          What a linked phone writes joins your chat with {customer.assistant}
+          {user && ", and a linked phone or Slack can do what your role can"}.
+          Unlink one you lost or don&apos;t know.
         </p>
       </div>
       {links.length > 0 && (
@@ -58,9 +58,9 @@ export async function Channels() {
       )}
       {user && (
         <LinkCode label="Link Slack" make={makeSlackCode}>
-          Send this to {customer.assistant} in Slack, as a direct message.{" "}
-          {customer.assistant} isn&apos;t in Slack yet, so there is nowhere to
-          send it for now.
+          Send this to {customer.assistant} in Slack, as a direct message.
+          {!(SLACK_BOT_TOKEN && SLACK_SIGNING_SECRET) &&
+            ` ${customer.assistant} isn't connected to Slack here, so there is nowhere to send it for now.`}
         </LinkCode>
       )}
     </section>

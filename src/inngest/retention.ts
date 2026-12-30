@@ -93,6 +93,9 @@ export const retention = inngest.createFunction(
       linkCodes: await step.run("link-codes", () =>
         count("delete from link_codes where expires_at < now()"),
       ),
+      chatState: await step.run("chat-state", () =>
+        count("delete from chat_state where expires_at < now()"),
+      ),
       sessions: await step.run("sessions", () =>
         count("delete from sessions where expires_at < now()"),
       ),

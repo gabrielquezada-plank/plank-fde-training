@@ -129,6 +129,11 @@ export async function linkCommand(
        returning 1`,
       [channel, address],
     );
+    if (channel === "slack") {
+      return rows.length > 0
+        ? `Unlinked. ${customer.assistant} no longer knows who you are in Slack.`
+        : "This Slack account isn't linked to anyone.";
+    }
     return rows.length > 0
       ? `Unlinked. What you write on ${label} from now on is a conversation of its own.`
       : `This ${label} isn't linked to another chat.`;
@@ -157,9 +162,13 @@ export async function linkCommand(
      returning 1`,
     [channel, address, hashOf(code)],
   );
-  return linked.length > 0
-    ? `Linked. This ${label} now continues the chat with ${customer.assistant} where the code was made, and whoever made it can read what you write here. If that wasn't you, reply "unlink".`
-    : `That code didn't work. A code works once, for ${LINK_MINUTES} minutes: get a new one and try again.`;
+  if (linked.length === 0) {
+    return `That code didn't work. A code works once, for ${LINK_MINUTES} minutes: get a new one and try again.`;
+  }
+  // In Slack the thread is the conversation, so a link sets only who writes.
+  return channel === "slack"
+    ? `Linked. ${customer.assistant} now answers you in Slack as whoever made the code, with what their role can do. If that wasn't you, reply "unlink".`
+    : `Linked. This ${label} now continues the chat with ${customer.assistant} where the code was made, and whoever made it can read what you write here. If that wasn't you, reply "unlink".`;
 }
 
 const Link = z.object({

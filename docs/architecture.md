@@ -14,6 +14,7 @@ flowchart LR
     Term["Terminal<br>pnpm chat, explain, scrape,<br>browse, video, extract, eval, routes,<br>rule, generate, users"]
     Api["API callers<br>/api/chat, intake, documents,<br>voice, generate, requests"]
     Phone["SMS and WhatsApp,<br>through Twilio"]
+    Slack["Slack,<br>through the Chat SDK"]
     Site["Public site<br>site/, static, no database"]
   end
   subgraph Vercel["Next.js app on Vercel"]
@@ -27,7 +28,7 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -42,6 +43,8 @@ flowchart LR
   Gen --> Lib
   Phone -- "signed webhook" --> Routes
   Lib -- "replies" --> Phone
+  Slack -- "signed events" --> Routes
+  Lib -- "replies" --> Slack
   Routes -- events --> Fns
   Fns -- "calls back" --> Serve
   Serve --> Lib
@@ -120,7 +123,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -196,6 +199,19 @@ Twilio's report arrives before the retry. Storing the id is the very next statem
 gap small. Messages from one phone are answered one at a time, but 2 sent
 in the same moment can be answered in either order.
 
+**A message from Slack** (`app/api/webhooks/slack/route.ts`), a mention, a direct message or a message in
+a thread the bot follows:
+
+1. **Check and filter:** `lib/bot.ts` checks Slack's signature and drops what isn't for the bot, before
+   the SDK, which would keep every author's name.
+2. **Answer Slack** at once. The rest runs after the response, in the same function.
+3. **Lock:** one turn at a time in a thread. A message that arrives meanwhile waits in `chat_state`.
+4. **Turn:** the author's linked account gives the role, and the thread is the conversation.
+5. **Post** in the thread: Markdown, or a card that names the tools.
+
+It doesn't go through Inngest, so a server that stops during a turn loses that reply (D39).
+[`channels.md`](channels.md) has the setup.
+
 **A document** through the admin inbox:
 
 1. **Upload:** up to 10 files of 10 MB are saved in `inbox`, and one `document/received`
@@ -231,6 +247,7 @@ Which path each kind of file takes, with the measurements, is in [`documents.md`
 | App and API       | Next.js on Vercel              | one codebase for pages, routes and Server Actions, previews per PR                                                                                        |
 | Models            | Anthropic through the AI SDK   | one provider, routed by task (`lib/routing.ts`, [`docs/routing.md`](routing.md)); Haiku at $0.10 and $0.50 per million tokens, Sonnet at $2 and $10       |
 | Durable workflows | Inngest                        | waits of days and resumable steps without our own queue                                                                                                   |
+| Slack             | Vercel's Chat SDK              | it handles Slack's deadlines, duplicates, locks and format, and could serve Teams or Google Chat; its state is in our own table (D39)                     |
 | SMS and WhatsApp  | Twilio, without its SDK        | one form-encoded request to send and one HMAC to check, tested against the SDK's own example (D38)                                                        |
 | Data and vectors  | Postgres with pgvector (Neon)  | one store for rows and embeddings                                                                                                                         |
 | Embeddings        | Voyage `voyage-3.5`, optional  | word search works without a key (`lib/embeddings.ts`)                                                                                                     |

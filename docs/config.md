@@ -536,8 +536,8 @@ deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:
 A window is a whole number of days, 1 or more. Anything else stops the app at start. A longer
 window works the same way.
 
-`src/inngest/retention.ts` applies them every night at 04:00 UTC, and deletes expired sessions.
-Its run in Inngest shows how many rows went, by kind. To run it now, send `retention/requested`
+`src/inngest/retention.ts` applies them every night at 04:00 UTC, and deletes expired sessions
+and the Slack bot's expired state. Its run in Inngest shows how many rows went, by kind. To run it now, send `retention/requested`
 from Inngest's dashboard. **What it deletes can't be brought back.** Each deployment deletes its own tenant's
 rows only, so every tenant needs its deployment running.
 

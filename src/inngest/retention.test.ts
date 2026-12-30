@@ -37,6 +37,7 @@ const NOTHING = {
   inbound: 0,
   outbound: 0,
   linkCodes: 0,
+  chatState: 0,
   sessions: 0,
 };
 
@@ -131,6 +132,7 @@ beforeEach(async () => {
     "inbound",
     "outbound",
     "link_codes",
+    "chat_state",
     "users",
     "requests",
   ]) {
@@ -149,6 +151,11 @@ describe("retention", () => {
       `insert into link_codes (person, hash, conversation, expires_at) values
          ('v1', 'a', 'c1', now() - interval '1 second'),
          ('v2', 'b', 'c1', now() + interval '1 minute')`,
+    );
+    await query(
+      `insert into chat_state (key, value, expires_at) values
+         ('old', '1', now() - interval '1 second'),
+         ('new', '1', now() + interval '1 minute')`,
     );
     for (const days of aged(measurements)) {
       await read(days);
@@ -183,6 +190,7 @@ describe("retention", () => {
       inbound: 1,
       outbound: 1,
       linkCodes: 1,
+      chatState: 1,
       sessions: 1,
     });
     for (const table of [
@@ -195,6 +203,7 @@ describe("retention", () => {
       "inbound",
       "outbound",
       "link_codes",
+      "chat_state",
       "sessions",
     ]) {
       expect(await total(table), table).toBe(1);

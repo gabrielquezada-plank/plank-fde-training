@@ -498,16 +498,14 @@ works, not how it does on messy real ones. The files can be made for free and up
 lived only in the browser where it began, like a sticky note on one desk. Now WorkBot also keeps it in
 its own notebook, and each line says where it came from, such as "via WhatsApp". When a person writes,
 WorkBot reads the notebook first, so it knows what was said elsewhere. The part that thinks up a reply
-moved to one shared place, so every channel will get the same answers. Only the web uses it so far:
-WhatsApp, SMS and Slack aren't connected yet. A chat leaves the notebook 30 days after its last
-message, or at once when the person deletes it, and nobody can open someone else's.
+moved to one shared place, so every channel gets the same answers. A chat
+leaves the notebook 30 days after its last message, or at once when the person deletes it, and nobody can open someone else's.
 
 **One person across channels (a secret handshake).** WorkBot can't tell who you are from a phone number,
 because anyone can claim one. So the chat page has a button, "Continue on your phone", that shows a
 short secret code. Sending that code from your phone proves that both are yours, and the phone picks up
 the same chat. A code works once and only for 10 minutes, and a phone that never sent one keeps a chat of
-its own. Employees get a code for Slack on their settings page, and can unlink a phone there. Slack isn't
-connected yet, so a code for it can be seen but not used.
+its own. Employees get a code for Slack on their settings page, and can unlink a phone there.
 
 **Texting WorkBot (a front desk that takes your note).** People can write to WorkBot by SMS or WhatsApp,
 through a phone company called Twilio. The front desk checks that the note really came from Twilio, says
@@ -515,3 +513,10 @@ through a phone company called Twilio. The front desk checks that the note reall
 company is busy, only the sending is tried again, not the thinking. Texting STOP makes WorkBot go quiet
 until START. Admins have a page that shows every reply and whether it arrived. It needs a Twilio
 account, which isn't set up yet, so it has only been tried against a pretend phone company.
+
+**WorkBot in Slack (a colleague you tap on the shoulder).** Write `@WorkBot` in a Slack channel and it
+answers right there, then keeps listening in that thread, so nobody has to tap again. Several people can
+talk in one thread, and WorkBot checks each one's badge: what it can look up depends on who is asking.
+Everybody in the channel hears the answer, so private questions belong in a direct message. It ignores
+everything else people say in the channel. If 3 people write while it is thinking, all 3 get an answer.
+It needs a Slack app, which isn't set up yet, so it has only been tried against a pretend Slack.
