@@ -1983,3 +1983,103 @@ One run on Haiku, 91 calls, $0.035. Typed PDFs scored 59 of 59 fields both ways,
 about a third less. Scans scored 59 of 59, contracts 65 of 66 and the questions 5 of 5. No path
 changed. These are 10 tidy, made-up documents a set, and no larger model was compared. The contracts
 and the tenth invoice were written for this ticket.
+
+## WB-134: One turn for every channel
+
+Conversations are kept on the server, and one piece of code turns a message into a reply on every
+channel. (PR #313)
+
+- [x] `prepare` in `src/lib/assistant.ts` holds the web chat's turn: the versioned prompt first, then what is known about the person, and the conversation trimmed to the context budget
+- [x] The web streams the turn, and the other channels wait for it
+- [x] A `conversations` table and `src/lib/history.ts`: each conversation has its person and its messages, and each message is marked with its channel
+- [x] `POST /api/chat` starts from the server's copy when there is one, and updates it after each reply
+- [x] The save is guarded in SQL: an update applies only where the stored person matches
+- [x] The chat page fetches the server's copy and labels each message that came by another channel
+
+Messages are added in SQL and matched by id, so 2 channels that save at once both land (D36). A failed
+or stopped turn saves nothing. A conversation goes 30 days after its last message, or when the person
+deletes it.
+
+## WB-135: One person across channels
+
+A one-time code proves that a phone or a Slack account belongs to a person, so it continues their
+chat. (PR #314)
+
+- [x] `linkCode` in `src/lib/channels.ts` makes a code of 8 characters without look-alikes, valid for 10 minutes and stored as a SHA-256 hash
+- [x] A `channels` table records each sender, the person behind it, the conversation it continues, when it last wrote and whether it opted out
+- [x] `link <code>`, sent from a phone or a Slack account, links that address to the person and their conversation
+- [x] A linked user gets the tools of their role, and anyone else gets the public's
+- [x] "Continue on your phone" on the chat page shows the code, with links that open WhatsApp or the SMS app
+- [x] Employees link Slack from their settings page
+
+The role is read at each message, and revoking a person's keys ends the link (D37). A Slack code starts
+a new conversation, since the settings page has none open. No sending number is set in the customer's
+file, so the page says there is nowhere to send a phone's code yet.
+
+## WB-136: SMS and WhatsApp through Twilio
+
+A signed webhook keeps the message and answers at once, and a workflow writes and sends the reply. (PR
+#315)
+
+- [x] `src/lib/twilio.ts` checks the signature over `APP_URL`, and sends through the Messaging API with a status callback
+- [x] `/api/webhooks/twilio` hands the message to Inngest under Twilio's message id and answers with empty TwiML
+- [x] `src/inngest/channel-reply.ts` has 4 steps: the turn, the reply queued in `outbound`, the send and the memory
+- [x] `deliver` in `src/lib/outbound.ts` never sends again a message that has Twilio's id, retries a 429 or a 5xx, and fails for good on anything else
+- [x] Outside WhatsApp's 24 hours, it sends the approved template or fails with that reason
+- [x] `/api/webhooks/twilio/status` records Twilio's word on each message
+- [x] STOP, UNSUBSCRIBE, CANCEL, END and QUIT silence an address until it sends START
+- [x] `/admin/channels` shows each reply and what happened to it
+
+There is no Twilio SDK: ours is one signature and one request (D38). It ran against a stand-in, never a
+real Twilio account. 2 messages sent in the same moment can be answered in either order, and a crash
+between Twilio accepting a reply and its id being stored can send it twice.
+
+## WB-137: Slack through the Chat SDK
+
+A mention in Slack is answered in its thread, and WorkBot keeps answering there without another
+mention. (PR #316)
+
+- [x] `src/lib/chat-state.ts` keeps the SDK's state in one table, with each operation as one statement
+- [x] `src/lib/bot.ts`: a mention starts a thread the bot follows, and each message in it continues the conversation
+- [x] The thread is the conversation, and the author's linked account sets the role
+- [x] A reply that used tools goes as a card that names them
+- [x] `/api/webhooks/slack` is served through the SDK
+- [x] The Slack app's manifest is in `docs/channels.md`
+
+Messages outside WorkBot's threads are dropped before the SDK sees them, and memories are used in direct
+messages only (D39). The turn runs after the response and not in Inngest, so a server that stops during
+it loses that reply. It ran against a stand-in, never a real Slack workspace.
+
+## WB-138: Channel replies and hand-offs
+
+Replies fit their channel, and someone who asks for a person gets a request filed with the
+conversation. (PR #317)
+
+- [x] A line per channel tells the model how to write
+- [x] `render` in `src/lib/channel-format.ts` strips Markdown for SMS, writes WhatsApp's own bold, and holds each channel's length limit
+- [x] `hand_off` in `src/lib/handoff.ts`, offered on every channel, files a request with the reason, the conversation and where to reply
+- [x] On SMS and WhatsApp, the model is told that a sender who isn't linked is a customer
+- [x] A test checks that the next turn sees the tool calls of a turn on SMS or WhatsApp
+
+`hand_off` is the first tool the public may write with, so the code sets its limits: one open request
+for each conversation, 5 a day for a person and 10 for an address (D40). Asking again adds what was said
+since. A Slack thread keeps only the hand-off's tool call, because its authors have different roles. CI's
+eval caught that offering the tool made one answer skip the documents, and its description was changed.
+
+## WB-139: Run it and plan going live
+
+One conversation went from the web to WhatsApp on this machine, and `docs/channels.md` says what going
+live needs. (PR #319)
+
+- [x] `APP_URL` and a token of our own sign the test messages, and Inngest's dev server points at the app
+- [x] A question on the web, a code, then on WhatsApp `link <code>`, a follow-up and a report of damaged goods, each turn on the real model
+- [x] The chat page, opened again, shows the WhatsApp turns, labeled
+- [x] `/admin/channels` shows which channels are on, who has linked, each message sent, and why it did not leave the machine
+- [x] An admin can open a conversation from there and read it whole, with its tool calls and channel labels
+- [x] `docs/channels.md` lists what going live needs for SMS, WhatsApp and Slack
+- [x] It also says what is unproven and what isn't built
+
+The run was 3 turns on Haiku, 10 model calls, $0.0026. Each reply is marked failed, "no Twilio account
+is configured", as expected. An admin reads only the conversations that a phone or Slack took part in
+(D41). `pnpm channels:send` was added to repeat the run by hand. A hand-off request stops growing at
+60,000 characters. Nothing ran on a real Twilio account, a real Slack workspace or Inngest Cloud.
