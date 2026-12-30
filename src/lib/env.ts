@@ -205,6 +205,14 @@ export const TWILIO_API_URL =
 export const TWILIO_TEMPLATE_SID = readOptional("TWILIO_TEMPLATE_SID");
 
 /**
+ * The Slack app's bot token (xoxb-...) and the secret Slack signs each request
+ * with (src/lib/bot.ts). Optional: without both, /api/webhooks/slack answers
+ * 503 and accepts nothing. Never print them.
+ */
+export const SLACK_BOT_TOKEN = readOptional("SLACK_BOT_TOKEN");
+export const SLACK_SIGNING_SECRET = readOptional("SLACK_SIGNING_SECRET");
+
+/**
  * Inngest Cloud's keys, for the workflow engine (src/inngest/client.ts).
  * Optional: Inngest's Vercel integration sets both in production. Without a
  * signing key the client runs in dev mode, against the local dev server

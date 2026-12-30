@@ -71,6 +71,9 @@ lag by each path. The terminal chat gets `find_ticket`, `find_contact`,
 cost: [`docs/integrations.md`](docs/integrations.md). The copy, its paths, its rules and its cache,
 with their measurements and what isn't built: [`docs/data-layer.md`](docs/data-layer.md).
 
+WorkBot answers in Slack once its app is set up: [`docs/channels.md`](docs/channels.md) has the
+manifest, the steps and how it behaves.
+
 What a customer's security reviewer asks, with the code behind each answer and what isn't built:
 [`docs/security.md`](docs/security.md).
 

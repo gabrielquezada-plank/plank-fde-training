@@ -728,3 +728,27 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Not tried for real:** no Twilio account has been connected. The tests run against a stand-in.
 - **Date:** 2026-12-29. [`src/inngest/channel-reply.ts`](../../src/inngest/channel-reply.ts),
   [`src/lib/outbound.ts`](../../src/lib/outbound.ts), [`docs/config.md`](../../docs/config.md#sms-and-whatsapp)
+
+## D39
+
+**Slack goes through Vercel's Chat SDK, with its state in our own table.**
+
+- **Why the SDK here, and none for Twilio (D38):** Slack needs more than a signature. It wants an answer
+  in 3 seconds, delivers again, sends a mention twice, and has its own text format. The same code could
+  serve Teams or Google Chat.
+- **State:** the SDK's Postgres adapter brings its own driver and tables, outside our tenants' policy.
+  `chat_state` holds it instead, one statement for each operation.
+- **A filter before the SDK.** Slack sends every message of a channel. The SDK looks up and keeps each
+  author's name before it asks whether the message matters, so ours drops the others first.
+- **The conversation belongs to the thread,** not to its first author, because several write in it. A
+  link gives an author their role and, in a direct message, their memories.
+- **The author's full role, in public.** The reply is theirs to share, like anything they post. A
+  channel shared with another company gets the public's tools.
+- **Every waiting message gets its own turn.** The SDK hands over the newest with the others beside it.
+  Joining them would mix authors with different roles.
+- **A code typed in a channel is used at once,** so nobody else who reads it can.
+- **Cost:** a turn runs after the response, not in Inngest, so a server that stops loses the reply. The
+  SDK is 2 packages that move together, and brings Slack's client and axios.
+- **Not tried for real:** no Slack workspace has been connected. The tests run against a stand-in.
+- **Date:** 2026-12-30. [`src/lib/bot.ts`](../../src/lib/bot.ts),
+  [`src/lib/chat-state.ts`](../../src/lib/chat-state.ts), [`docs/channels.md`](../../docs/channels.md)

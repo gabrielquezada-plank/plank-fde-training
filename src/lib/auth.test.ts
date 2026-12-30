@@ -210,6 +210,7 @@ describe("every way in is checked", () => {
     "health",
     "inngest",
     "webhooks/github",
+    "webhooks/slack",
     "webhooks/twilio",
     "webhooks/twilio/status",
   ];
