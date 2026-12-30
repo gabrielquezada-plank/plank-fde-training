@@ -95,6 +95,7 @@ The conversation:
     const [request] = await listRequests();
     expect(request.details).toContain(reason);
     expect(request.title.length).toBeLessThanOrEqual(120);
+    expect(request.title).toMatch(/ (The|order|came|broken\.)…$/);
   });
 
   it("keeps the newest of a conversation too long to attach, and says so", async () => {

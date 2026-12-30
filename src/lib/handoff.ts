@@ -146,7 +146,10 @@ export const handOff = tool({
        on conflict (tenant, handoff) do nothing returning id`,
       [
         title.length > MAX_TITLE_LENGTH
-          ? `${title.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…`
+          ? `${title
+              .slice(0, MAX_TITLE_LENGTH)
+              .replace(/\s+\S*$/, "")
+              .slice(0, MAX_TITLE_LENGTH - 1)}…`
           : title,
         details,
         customer.handOffs,
