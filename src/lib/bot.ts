@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { MAX_MESSAGE_LENGTH } from "@/app/api/chat/types";
 import { answer } from "@/lib/assistant";
+import { cut } from "@/lib/channel-format";
 import { linkCommand, senderOf } from "@/lib/channels";
 import { chatState } from "@/lib/chat-state";
 import { customer } from "@/lib/customer";
@@ -64,9 +65,7 @@ function blocksOf(text: string): string[] {
 
 /** The reply as Slack shows it: a card naming the tools when it used any. */
 export function postable(text: string, tools: string[]): PostableMessage {
-  const markdown = (
-    text.length > MAX_REPLY ? `${text.slice(0, MAX_REPLY)}…` : text
-  )
+  const markdown = cut(text, MAX_REPLY)
     // <!channel> would notify everyone, whoever put it in the model's mouth.
     .replaceAll("<!", "< !");
   if (tools.length === 0) return { markdown };
@@ -120,17 +119,20 @@ async function reply(thread: Thread, message: Message): Promise<void> {
 
   // In a channel shared with another company, its people read the reply too.
   const outsiders = thread.channelVisibility === "external" && !thread.isDM;
+  const { fullName } = message.author;
   const turn = await answer({
     id: message.id,
     channel: "slack",
     // With several people in a thread, the model has to know who said what.
-    text: thread.isDM ? text : `${message.author.fullName}: ${text}`,
+    text: thread.isDM ? text : `${fullName}: ${text}`,
     conversation: thread.id,
     owner: thread.id,
     user: outsiders ? undefined : user,
     // Memories are the person's own, so only a direct message uses them.
     person: thread.isDM ? person : undefined,
     caller: person,
+    replyTo: `Slack, ${fullName} in ${thread.id}`,
+    from: `slack:${from.address}`,
   });
   if (!turn) return;
   await thread.post(postable(turn.text, turn.tools));

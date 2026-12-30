@@ -752,3 +752,30 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Not tried for real:** no Slack workspace has been connected. The tests run against a stand-in.
 - **Date:** 2026-12-30. [`src/lib/bot.ts`](../../src/lib/bot.ts),
   [`src/lib/chat-state.ts`](../../src/lib/chat-state.ts), [`docs/channels.md`](../../docs/channels.md)
+
+## D40
+
+**`hand_off` is the first tool the public may write with, and the model chooses only its reason.**
+
+- **Why:** some conversations need a person, and the customer shouldn't start again. Until now a caller
+  with no role could only read.
+- **Decision:** it files a high-priority request for the customer's `handOffs` team. The conversation,
+  where to reply and the team come from the turn's context (`withTrace`) and the customer's file, so no text
+  can attach someone else's chat or choose where a reply goes.
+- **Limits in the database, not in the prompt:** a unique index keeps one open request for each
+  conversation, and there are 5 a day for a person and 10 for an address.
+- **A visitor who isn't signed in on the web** has no address, so the tool refuses until they have written
+  an email themselves. It is taken from their message, not from the model.
+- **The turn's tool calls are kept on SMS and WhatsApp,** as on the web. The course kept only the text at
+  first, and the model doubted its own "I've filed it" and filed again. Slack's threads are shared between
+  roles, so there only the hand-off's call is kept.
+- **Only SMS and WhatsApp are told "this is a customer".** The course told every signed-out caller, and its
+  chat eval fell from 0.94 to 0.80, because those cases expect the web to name the team.
+- **Replies are formatted by us,** from the Markdown tree the Chat SDK parses, not by asking the model: the
+  line that tells it how to write is a courtesy.
+- **Cost:** a copy of the conversation outlives the chat's 30 days, inside the request. What is said after
+  the hand-off isn't added, and nobody can reply from WorkBot. An open request nobody closes keeps the
+  person from filing another.
+- **To reverse:** take the tool out of `toolsFor`. The requests stay.
+- **Date:** 2026-12-30. [`src/lib/handoff.ts`](../../src/lib/handoff.ts),
+  [`src/lib/channel-format.ts`](../../src/lib/channel-format.ts), [`docs/channels.md`](../../docs/channels.md)

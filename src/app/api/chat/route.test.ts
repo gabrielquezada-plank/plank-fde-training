@@ -155,6 +155,7 @@ describe("POST /api/chat", () => {
       "grep",
       "calculator",
       "read_url",
+      "hand_off",
     ]);
   });
 

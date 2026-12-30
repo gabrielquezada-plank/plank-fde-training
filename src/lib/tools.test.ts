@@ -15,7 +15,15 @@ describe("toolsFor", () => {
   const ticketTools = githubTools(async () => {
     throw new Error("No tool here reaches GitHub.");
   }, "fieldstone/tickets");
-  const PUBLIC = ["find", "ls", "cat", "grep", "calculator", "read_url"];
+  const PUBLIC = [
+    "find",
+    "ls",
+    "cat",
+    "grep",
+    "calculator",
+    "read_url",
+    "hand_off",
+  ];
 
   it("gives the public the least: no notes, web search or tickets", () => {
     const tools = toolsFor(undefined, "brave-key", ticketTools);

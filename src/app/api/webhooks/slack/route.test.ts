@@ -19,6 +19,7 @@ import { query } from "@/lib/db";
 import { readConversation } from "@/lib/history";
 import { remember } from "@/lib/memory";
 import { CHAT_BURST } from "@/lib/rate-limit";
+import { listRequests } from "@/lib/requests";
 import type { Role } from "@/lib/roles";
 
 // From Slack's signed request to the reply, with the real SDK, and a stand-in
@@ -194,6 +195,7 @@ beforeEach(async () => {
     "channels",
     "link_codes",
     "conversations",
+    "requests",
     "rate_limits",
     "memories",
     "users",
@@ -437,6 +439,24 @@ describe("who may do what", () => {
     expect(JSON.stringify(await readConversation(id, id))).not.toContain(
       "faq/",
     );
+  });
+
+  it("hands a thread to a person once, and the next turn knows it", async () => {
+    const { thread_ts, id } = await start("Do you deliver?");
+    const handOff = { tool: "hand_off", input: { reason: "A refund" } };
+    says(handOff, "A person will reply here.");
+    await deliver(event({ text: "A person, please", thread_ts }));
+    const [request] = await listRequests();
+    expect(request.details).toContain(`Reply to: Slack, Name U1 in ${id}`);
+    expect(request.details).toContain(
+      "[Slack] Person: Name U1: Do you deliver?",
+    );
+
+    const seen = says(handOff, "It's with them.");
+    await deliver(event({ text: "And?", user: "U2", thread_ts }));
+    expect(JSON.stringify(seen[0].prompt)).toContain(request.id);
+    expect(JSON.stringify(seen[0].prompt)).toContain("posted in Slack");
+    expect(await listRequests()).toHaveLength(1);
   });
 
   it("gives everyone the public's tools in a channel shared with another company", async () => {

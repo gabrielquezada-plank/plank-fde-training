@@ -269,6 +269,7 @@ describe("prepare", () => {
     const turn = await prepare({
       person: "ana",
       caller: "ana",
+      conversation: { id: "c1", owner: "ana", channel: "web" },
       messages: [q1, r1, q2],
     });
     const { text } = await withTrace(turn.trace, () =>
@@ -282,6 +283,8 @@ describe("prepare", () => {
     ];
     expect(waits.prompt).toEqual(web.prompt);
     expect(waits.tools).toEqual(web.tools);
+    // The web has no line of its own: its prompt is the one that was measured.
+    expect(web.prompt.filter(({ role }) => role === "system")).toHaveLength(1);
     expect(waits.prompt[0]).toMatchObject({
       role: "system",
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },

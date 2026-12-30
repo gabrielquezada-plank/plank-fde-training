@@ -5,6 +5,7 @@ import { settings } from "@/lib/customer";
 
 import { BRAVE_SEARCH_KEY, GITHUB_REPO } from "@/lib/env";
 import { githubTools } from "@/lib/github";
+import { handOff } from "@/lib/handoff";
 import { customerSections, knowledgeTools } from "@/lib/knowledge-tools";
 import { permits, type Role } from "@/lib/roles";
 import { fromOutside, tool, type Tool } from "@/lib/tool";
@@ -128,8 +129,8 @@ export async function runTool(
 
 /**
  * The tools a role is offered. The public, with no role, gets the least it
- * needs: the knowledge tools over the customer sections, the calculator and
- * page reading. An employee gets every tool their role reaches, over the
+ * needs: the knowledge tools over the customer sections, the calculator, page
+ * reading and a hand-off to a person. An employee gets every tool their role reaches, over the
  * whole knowledge base, with web search when BRAVE_SEARCH_KEY is set and the
  * ticket tools when a repository is. Offering is a
  * courtesy to the model: each tool checks the role again when it runs.
@@ -139,11 +140,14 @@ export function toolsFor(
   braveKey = BRAVE_SEARCH_KEY,
   tickets: Tool[] = GITHUB_REPO ? githubTools() : [],
 ): Tool[] {
-  if (!role) return [...knowledgeTools(customerSections), calculator, readUrl];
+  if (!role) {
+    return [...knowledgeTools(customerSections), calculator, readUrl, handOff];
+  }
   return [
     ...knowledgeTools(),
     calculator,
     readUrl,
+    handOff,
     saveNoteTool,
     ...(braveKey ? [webSearch(braveKey)] : []),
     ...tickets,

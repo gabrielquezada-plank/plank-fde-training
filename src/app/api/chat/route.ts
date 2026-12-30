@@ -22,7 +22,13 @@ import { userOf } from "@/lib/auth";
 import { unsaved } from "@/lib/channel-model";
 import { chatToolsFor, usable, withOffered } from "@/lib/chat";
 import { addMessages, openConversation, readConversation } from "@/lib/history";
-import { CHAT_BURST, callerKey, rateLimited, userKey } from "@/lib/rate-limit";
+import {
+  addressOf,
+  CHAT_BURST,
+  callerKey,
+  rateLimited,
+  userKey,
+} from "@/lib/rate-limit";
 import { logError } from "@/lib/redact";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
@@ -149,6 +155,13 @@ export async function POST(request: Request) {
     user,
     person,
     caller,
+    conversation: {
+      id,
+      owner: caller,
+      channel: "web",
+      replyTo: user && `${user.name}, signed in on the web`,
+      from: user ? undefined : addressOf(request.headers),
+    },
     messages: [...before, ...fresh, question],
   });
 
