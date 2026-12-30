@@ -29,6 +29,7 @@
     "intents": { "complaint": "frontdesk", "question": "frontdesk" }
   },
   "alerts": "frontdesk",
+  "handOffs": "frontdesk",
   "departments": [
     "Billing",
     "Front Desk",

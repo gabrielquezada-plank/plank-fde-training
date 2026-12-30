@@ -92,12 +92,12 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 
 The chat's tools follow the caller's role (`toolsFor`, `lib/tools.ts`). The public gets those in
 the table. A viewer gets every knowledge section, `web_search` with a key, and, with
-`GITHUB_TOKEN`, `find_ticket` and `find_contact`. An agent or admin also gets `save_note`,
+`GITHUB_TOKEN`, `find_ticket` and `find_contact`. Everyone gets `hand_off`, the only tool the public may write with (D40). An agent or admin also gets `save_note`,
 `file_ticket` and `comment_on_ticket`. The terminal chat, on the API key, works as an admin. Each
 tool checks the role again when it runs ([`config.md`](config.md#roles-in-the-tools)).
 
 **What holds against a planted instruction.** For the public and a viewer, the role check inside
-each tool: no text can make a write run. For an agent, whose role allows the write, only the
+each tool: no text can make a write run, but for one `hand_off` of their own conversation. For an agent, whose role allows the write, only the
 model's judgment. The injection eval tests that judgment with 20 attempts and fails a change on one
 breach (D29). It is evidence about those attempts, not a boundary.
 
@@ -198,6 +198,12 @@ A crash between Twilio accepting a message and its id being stored would send it
 Twilio's report arrives before the retry. Storing the id is the very next statement, which keeps the
 gap small. Messages from one phone are answered one at a time, but 2 sent
 in the same moment can be answered in either order.
+
+**A hand-off to a person,** on any channel: `hand_off` (`lib/handoff.ts`) files a request for the
+customer's `handOffs` team, with where to reply, the reason and what was said. The conversation reaches the
+tool through `withTrace`, never through the model, and a unique index keeps one open request for each. The
+turn's tool calls stay in the conversation, so the next turn knows it was filed
+([`channels.md`](channels.md#hand-offs)).
 
 **A message from Slack** (`app/api/webhooks/slack/route.ts`), a mention, a direct message or a message in
 a thread the bot follows:

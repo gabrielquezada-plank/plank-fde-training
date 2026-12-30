@@ -29,6 +29,8 @@ started with its own `CUSTOMER`.
    - **`filing.kinds`** names a team for all 5 kinds: `invoice`, `email`, `letter`, `job` and `contract`.
    - **`departments`** keeps Finance, IT, Operations, People and Support beside the tenant's
      own. They own the documents in `content/knowledge/`, which every tenant shares today.
+   - **`alerts` and `handOffs`** name a team each: the one that hears WorkBot's alerts, and the one that
+     looks after customers and gets the conversations [handed to a person](channels.md#hand-offs).
    - **`color` and `icon`** come from the lists in `src/lib/customer.ts`.
    - **`numbers`** is optional: WorkBot's own phone numbers, such as
      `{ "whatsapp": "+15105550100", "sms": "+15105550101" }`. With one, "Continue on your phone" in the
@@ -432,11 +434,11 @@ key is lost, `pnpm users key "<name>"` issues another.
 
 The model picks which tool to call, so the role is checked inside the tool, not in the prompt.
 
-| Role           | Tools in the chat                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------ |
-| nobody         | the documents customers may read (`find`, `ls`, `cat`, `grep`), `calculator`, `read_url`         |
-| viewer         | the same over every document, `web_search`, `find_ticket`, `find_contact`                        |
-| agent or admin | also `save_note`, `file_ticket`, `comment_on_ticket`, and the investigation's tools on a request |
+| Role           | Tools in the chat                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| nobody         | the documents customers may read (`find`, `ls`, `cat`, `grep`), `calculator`, `read_url`, `hand_off` |
+| viewer         | the same over every document, `web_search`, `find_ticket`, `find_contact`                            |
+| agent or admin | also `save_note`, `file_ticket`, `comment_on_ticket`, and the investigation's tools on a request     |
 
 - **A new tool** names its `access` in `tool()` (`src/lib/tool.ts`): the lowest role that may call
   it, or `"public"`. Without one it doesn't compile.

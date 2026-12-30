@@ -18,8 +18,9 @@ import { createUser, issueKey } from "@/lib/auth";
 import { linkCode, senderOf } from "@/lib/channels";
 import { query } from "@/lib/db";
 import { addMessages, openConversation, readConversation } from "@/lib/history";
-import { deliver, fit, giveUp, listOutbound } from "@/lib/outbound";
+import { deliver, giveUp, listOutbound } from "@/lib/outbound";
 import { CHAT_BURST } from "@/lib/rate-limit";
+import { listRequests } from "@/lib/requests";
 
 // The whole path of a message from a phone: the signed webhook, the workflow,
 // and the send to a stand-in for Twilio's Messaging API on this machine.
@@ -96,14 +97,32 @@ const usage = {
   inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 };
-function says(text: string) {
+type Step = string | { tool: string; input: object };
+/** The model's next answers, the last one again and again. */
+function says(...steps: Step[]) {
   const mock = new MockLanguageModelV4({
-    doGenerate: async () => ({
-      content: [{ type: "text", text }],
-      finishReason: { unified: "stop", raw: undefined },
-      usage,
-      warnings: [],
-    }),
+    doGenerate: async () => {
+      const step = steps.length > 1 ? steps.shift()! : steps[0];
+      const text = typeof step === "string";
+      return {
+        content: [
+          text
+            ? { type: "text", text: step }
+            : {
+                type: "tool-call",
+                toolCallId: crypto.randomUUID(),
+                toolName: step.tool,
+                input: JSON.stringify(step.input),
+              },
+        ],
+        finishReason: {
+          unified: text ? "stop" : "tool-calls",
+          raw: undefined,
+        },
+        usage,
+        warnings: [],
+      };
+    },
   });
   model.current = mock;
   return mock.doGenerateCalls;
@@ -178,6 +197,7 @@ beforeEach(async () => {
     "channels",
     "link_codes",
     "conversations",
+    "requests",
     "rate_limits",
     "users",
     "traces",
@@ -533,11 +553,84 @@ describe("opting out", () => {
   });
 });
 
-describe("fit", () => {
-  it("cuts a long reply at a word, within Twilio's 1,600 characters", () => {
-    expect(fit("Yes.")).toBe("Yes.");
-    const cut = fit("freight ".repeat(300));
-    expect(cut.length).toBeLessThanOrEqual(1600);
-    expect(cut).toMatch(/freight… \(cut to fit\)$/);
+describe("a customer who asks for a person", () => {
+  const handOff = { tool: "hand_off", input: { reason: "A broken order" } };
+
+  it.each([
+    ["WhatsApp", WHATSAPP],
+    ["SMS", PHONE],
+  ])(
+    "on %s gets a request with the transcript, and the next turn knows it",
+    async (label, from) => {
+      says("Yes, by freight.");
+      await write("Do you deliver?", from);
+      says(handOff, "A person will reply here.");
+      await write("I want to talk to a person", from);
+      expect(bodies().at(-1)).toBe("A person will reply here.");
+      const [request] = await listRequests();
+      expect(request).toMatchObject({
+        title: `Hand-off from ${label}: A broken order`,
+        team: "support",
+      });
+      expect(request.details).toContain(`Reply to: ${label}, ${PHONE}`);
+      expect(request.details).toContain(
+        `[${label}] Person: Do you deliver?\n[${label}] WorkBot: Yes, by freight.\n[${label}] Person: I want to talk`,
+      );
+
+      const calls = says(handOff, "It's with them already.");
+      await write("Did you tell them?", from);
+      const prompt = JSON.stringify(calls[0].prompt);
+      expect(prompt).toContain('"toolName":"hand_off"');
+      expect(prompt).toContain(`Filed request ${request.id}`);
+      expect(await listRequests()).toHaveLength(1);
+    },
+  );
+
+  it("keeps a failed call too, and drops one whose input didn't fit", async () => {
+    says(
+      { tool: "calculator", input: { expression: "1 +" } },
+      { tool: "calculator", input: {} },
+      "I can't work that out.",
+    );
+    await write("1 +?");
+    const calls = says("No.");
+    await write("Why?");
+    const parts = calls[0].prompt.flatMap(({ content }) =>
+      typeof content === "string" ? [] : content.map(({ type }) => type),
+    );
+    expect(parts.filter((type) => type === "tool-call")).toHaveLength(1);
+    expect(parts.filter((type) => type === "tool-result")).toHaveLength(1);
+    expect(JSON.stringify(calls[0].prompt)).toContain("I can't work that out.");
+  });
+
+  it("is known to be one until a user links the phone, and each channel gets its line", async () => {
+    const system = async (from?: string) => {
+      const calls = says("Yes.");
+      await write("Hi", from);
+      return JSON.stringify(
+        calls[0].prompt.filter(({ role }) => role === "system").slice(1),
+      );
+    };
+    expect(await system()).toMatch(
+      /WhatsApp message.*This person is a customer/,
+    );
+    expect(await system(PHONE)).toMatch(/\(SMS\).*This person is a customer/);
+
+    const user = await createUser({ name: "A", kind: "person", role: "agent" });
+    await issueKey(user.id);
+    await write(`link ${await linkCode(`user:${user.id}`, "c3")}`);
+    const linked = await system();
+    expect(linked).toContain("WhatsApp message");
+    expect(linked).not.toContain("is a customer");
+  });
+
+  it("reads a reply in the marks of their channel", async () => {
+    says("**Yes**, by [freight](https://example.com/f) ✅");
+    await write("Do you deliver?");
+    await write("Do you deliver?", PHONE);
+    expect(bodies()).toEqual([
+      "*Yes*, by freight (https://example.com/f) ✅",
+      "Yes, by freight (https://example.com/f)",
+    ]);
   });
 });

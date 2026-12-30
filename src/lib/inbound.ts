@@ -2,6 +2,7 @@ import type { UIMessage } from "ai";
 import { z } from "zod";
 
 import { answer, answerId, learn } from "@/lib/assistant";
+import { render } from "@/lib/channel-format";
 import { CHANNEL_LABELS } from "@/lib/channel-model";
 import { linkCommand, senderOf, setOptedOut } from "@/lib/channels";
 import { customer } from "@/lib/customer";
@@ -131,6 +132,8 @@ export async function takeTurn(id: string): Promise<Turn | null> {
     person,
     caller: person,
     user,
+    replyTo: `${CHANNEL_LABELS[from.channel]}, ${from.address}`,
+    from: `${from.channel}:${from.address}`,
   });
   return { by: "assistant" };
 }
@@ -148,7 +151,8 @@ export async function queueTurn(id: string, turn: Turn): Promise<string> {
     if (!reply) throw new Error("the conversation was deleted");
     body = textOf(reply);
   }
-  return queueReply(id, { channel, address }, person, body);
+  const shown = render(channel, body);
+  return queueReply(id, { channel, address }, person, shown);
 }
 
 /** Keeps what an exchange told about the person, for their next chat. */

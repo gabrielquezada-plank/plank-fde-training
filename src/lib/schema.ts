@@ -20,6 +20,10 @@ export const SCHEMA: readonly string[] = [
     status text not null default 'open',
     created_at timestamptz not null default now()
   )`,
+  // The conversation an open hand-off came from (src/lib/handoff.ts).
+  // handoff_last is the id of the newest message it holds.
+  `alter table requests add column if not exists handoff text`,
+  `alter table requests add column if not exists handoff_last text`,
   `create index if not exists requests_newest_first_idx
     on requests (created_at desc, seq desc)`,
   `create table if not exists notes (
@@ -487,6 +491,10 @@ export const SCHEMA: readonly string[] = [
       create unique index filings_kind_key_idx on filings (tenant, kind, key);
     end if;
   end $$`,
+  // One hand-off at a time for a conversation, held by the index and not by the
+  // model. After the tenant column, which an older table gets above.
+  `create unique index if not exists requests_handoff_idx
+    on requests (tenant, handoff)`,
 ];
 
 /**

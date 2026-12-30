@@ -47,6 +47,8 @@ export const Customer = z
     }),
     /** The team that hears WorkBot's alerts. */
     alerts: z.string(),
+    /** The team that looks after customers, which gets the hand-offs. */
+    handOffs: z.string(),
     /** The departments that may own a knowledge document. */
     departments: z.array(z.string().min(1)).min(1),
     /** The departments the assistant sends people to. */
@@ -87,6 +89,7 @@ export const Customer = z
     for (const [intent, id] of Object.entries(c.filing.intents))
       team(["filing", "intents", intent], id);
     team(["alerts"], c.alerts);
+    team(["handOffs"], c.handOffs);
     const department = (path: (string | number)[], name: string) => {
       if (!c.departments.includes(name))
         ctx.addIssue({

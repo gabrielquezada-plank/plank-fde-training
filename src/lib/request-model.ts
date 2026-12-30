@@ -78,6 +78,8 @@ export type RequestStatus = z.infer<typeof RequestStatus>;
  * parsing, so rows and JSON parse the same way.
  */
 export const WorkRequest = RequestDraft.extend({
+  // A hand-off carries its conversation, past what a person may type.
+  details: z.string(),
   id: z.uuid(),
   status: RequestStatus,
   createdAt: z

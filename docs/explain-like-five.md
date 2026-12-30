@@ -520,3 +520,11 @@ talk in one thread, and WorkBot checks each one's badge: what it can look up dep
 Everybody in the channel hears the answer, so private questions belong in a direct message. It ignores
 everything else people say in the channel. If 3 people write while it is thinking, all 3 get an answer.
 It needs a Slack app, which isn't set up yet, so it has only been tried against a pretend Slack.
+
+**Asking for a Person (passing the phone to a grown-up).** Wherever someone is chatting, they can say "I
+want to talk to a person". WorkBot then puts a note on the list of the team that looks after customers,
+with why they need help, where to reply, and everything said so far, so nobody has to start again. If they
+ask again or remember their order number, it is added to the same note. On the website, a visitor who isn't signed in has to leave an email
+first, or nobody could answer. A person can't reply from inside WorkBot yet, so the team uses its own
+phone or mail. WorkBot also learned manners for each place: plain words in a text message, bold in
+WhatsApp, and no sending a customer to a team that only employees can reach.

@@ -36,6 +36,7 @@
     "intents": { "complaint": "support", "question": "support" }
   },
   "alerts": "operations",
+  "handOffs": "support",
   "departments": ["Finance", "IT", "Operations", "People", "Support"],
   "directory": ["Finance", "IT", "Operations", "Support"],
   "incidents": "Operations",

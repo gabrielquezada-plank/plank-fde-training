@@ -24,6 +24,8 @@ on:
       - "src/lib/cache.ts"
       - "src/lib/github.ts"
       - "src/lib/tools/**"
+      - "src/lib/handoff.ts"
+      - "src/lib/channel-format.ts"
       - "src/lib/knowledge*.ts"
       - "src/lib/routing.ts"
       - "src/lib/settings.ts"

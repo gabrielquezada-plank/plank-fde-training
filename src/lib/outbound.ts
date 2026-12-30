@@ -92,17 +92,6 @@ async function move(
   );
 }
 
-/** The most characters Twilio takes in one message. */
-const MAX_BODY = 1600;
-const CUT = "… (cut to fit)";
-
-/** The text whole, or cut at a word with a note that it was. */
-export function fit(text: string): string {
-  if (text.length <= MAX_BODY) return text;
-  const room = text.slice(0, MAX_BODY - CUT.length);
-  return room.replace(/\s+\S*$/, "").trimEnd() + CUT;
-}
-
 /**
  * Sends a queued reply. It throws when the send is worth another try, and
  * then the caller runs it again. A reply that has Twilio's id is never sent
@@ -145,7 +134,7 @@ export async function deliver(id: string): Promise<Status> {
   const sent = await sendMessage(
     id,
     to,
-    closed ? { template: TWILIO_TEMPLATE_SID! } : { text: fit(row.body) },
+    closed ? { template: TWILIO_TEMPLATE_SID! } : { text: row.body },
   );
   if (sent.outcome === "accepted") {
     await move(id, "accepted", { sid: sent.sid });

@@ -134,7 +134,15 @@ describe("the chat's tools by role", () => {
       expect((await chat(key, [says("Hi")])).status).toBe(200);
       return current.doStreamCalls[0].tools!.map((t) => t.name);
     };
-    const open = ["find", "ls", "cat", "grep", "calculator", "read_url"];
+    const open = [
+      "find",
+      "ls",
+      "cat",
+      "grep",
+      "calculator",
+      "read_url",
+      "hand_off",
+    ];
     expect(await offered()).toEqual(open);
     // A key that proves nobody is the public, not an employee.
     expect(await offered("wb_made-up")).toEqual(open);

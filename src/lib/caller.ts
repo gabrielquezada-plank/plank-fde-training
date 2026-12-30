@@ -1,6 +1,22 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import type { UIMessage } from "ai";
+
+import type { Channel } from "@/lib/channel-model";
 import type { Role } from "@/lib/roles";
+
+/** The conversation a turn belongs to, for a tool that hands it to a person. */
+export type Conversation = {
+  id: string;
+  /** Whose it is: a person, or a thread that several share. */
+  owner: string;
+  channel: Channel;
+  /** Where a person can reply; nowhere for a visitor who isn't signed in. */
+  replyTo?: string;
+  /** The address they write from, to count their hand-offs. */
+  from?: string;
+  messages: UIMessage[];
+};
 
 /**
  * Who the running code works for. It is set once at the top of a request or
@@ -18,6 +34,8 @@ export type TraceContext = {
   role?: Role;
   /** The signed-in user, whose own token a call to a provider uses. */
   userId?: string;
+  /** The conversation, in a chat; no trace stores it. */
+  conversation?: Conversation;
 };
 
 const store = new AsyncLocalStorage<TraceContext>();
