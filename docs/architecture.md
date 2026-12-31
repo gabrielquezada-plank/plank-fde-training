@@ -219,10 +219,12 @@ a thread the bot follows:
 It doesn't go through Inngest, so a server that stops during a turn loses that reply (D39).
 [`channels.md`](channels.md) has the setup.
 
-**A document** through the admin inbox:
+**A document** through the admin inbox or `POST /api/documents`:
 
 1. **Upload:** up to 10 files of 10 MB are saved in `inbox`, and one `document/received`
-   event per file goes to Inngest (`lib/inbox-actions.ts`). Every upload path decides what a
+   event per file goes to Inngest (`lib/inbox-actions.ts`). `POST /api/documents` does the same
+   with one file, a text or the address of a page, and answers 202 with an address that says how
+   it goes ([`execution.md`](execution.md#following-a-document)). Every upload path decides what a
    file is from its bytes (`lib/files.ts`), never from its name or declared type, and refuses
    anything but a PDF, an image or a Word file before the rate limit and any model call.
 2. **Choose the path:** a PDF with a text layer goes to the model as its pages' text, and a
@@ -242,8 +244,11 @@ It doesn't go through Inngest, so a server that stops during a turn loses that r
 5. **File:** with no doubtful field, or after approval, it becomes a request for the right
    team. The record is attached and the uploader notified.
 
-`POST /api/documents` and the new-request page run the same classify and extract in the
-request. They file at once and mark the doubtful fields on the request instead of waiting.
+The new-request page runs the same classify and extract in the request. It files at once and
+marks the doubtful fields on the request instead of waiting.
+
+What kind of work every operation is, and which are in the wrong place, is in
+[`execution.md`](execution.md).
 
 ## The technology
 
@@ -339,7 +344,7 @@ has a partial one; Voyage and Brave degrade:
 - **Anthropic:** every answer, extraction and agent fails. The chat shows its one sentence
   and Retry, and a workflow step retries, then fails.
 - **Postgres:** everything fails, including the rate limit, so no request is served.
-- **Inngest:** inbox uploads are marked failed with a message to try again. A waiting review
+- **Inngest:** documents sent to the inbox or the API are marked failed with a message to try again. A waiting review
   resumes when the engine is back.
 - **Voyage:** search uses words. **Brave:** the investigation reads given URLs only.
 

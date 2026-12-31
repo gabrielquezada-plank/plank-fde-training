@@ -75,6 +75,9 @@ with their measurements and what isn't built: [`docs/data-layer.md`](docs/data-l
 WorkBot also answers by SMS, on WhatsApp and in Slack: [`docs/channels.md`](docs/channels.md) has how it
 behaves, how to try it with `pnpm channels:send` and no account, and what going live needs.
 
+Which operations are requests, streams, jobs or workflows, how to follow a document sent to
+`POST /api/documents`, and what is still in the wrong place: [`docs/execution.md`](docs/execution.md).
+
 What a customer's security reviewer asks, with the code behind each answer and what isn't built:
 [`docs/security.md`](docs/security.md).
 

@@ -14,7 +14,7 @@ file and title, such as `src/lib/auth.test.ts` "ends with its key", so it can be
 - Not there yet: single sign-on, multi-factor sign-in, an audit log, erasing one person's data on
   request, and an outside penetration test. See [what is not built](#what-is-not-built-yet).
 
-Reviewed on 2026-12-28.
+Reviewed on 2026-12-31.
 
 ## Who can do what
 
@@ -172,8 +172,9 @@ These are decided in code, below the model, whatever it reads or is told:
   builds text past the memory limit" and "stops a runaway query after 5 seconds, and the next one
   runs". It is not a separate process: DuckDB's own guide advises one for untrusted SQL, so a flaw in
   DuckDB itself would be a flaw in the app.
-- **A document it is unsure of waits for a person,** when it comes through the inbox. One sent to
-  `POST /api/documents` or the new-request page is filed at once, with its doubtful fields marked.
+- **A document it is unsure of waits for a person,** when it comes through the inbox or
+  `POST /api/documents`. One sent from the new-request page is filed at once, with its doubtful fields
+  marked.
   `src/inngest/document-approval.ts`; `src/lib/extract.ts` (`THRESHOLD`).
 
 - **What a hand-off can't prove:** its text was written by someone outside, and is marked so. On the web a
@@ -210,7 +211,7 @@ deletes nothing".
 | Data                                                                                                             | Tables                                           | Kept                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Requests, with their reports, recordings' notes and documents' records, and the conversations handed to a person | `requests`, `reports`, `recordings`, `documents` | until an admin deletes the request                                                                   |
-| Uploaded files, and what was read from them                                                                      | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                          |
+| Uploaded files, texts and pages sent to the API, and what was read from them                                     | `inbox`                                          | the file: 30 days after its run ends; the record: no window                                          |
 | Uploaded spreadsheets, with their column names and totals                                                        | `sheets`                                         | 30 days                                                                                              |
 | Copies of tickets, and the people and companies seen in them and documents                                       | `tickets`, `contacts`                            | no window; a ticket goes when it is deleted at GitHub                                                |
 | Chats: every message, reply and tool result, by user, browser, phone or Slack thread                             | `conversations`                                  | 30 days after the last message, the newest 200 messages; or until that person deletes it             |
@@ -281,7 +282,7 @@ opened on 2026-12-28. WorkBot makes no promise on their behalf.
 | **Anthropic** | every AI call: messages, remembered facts, what the tools return, uploaded documents, frames of recordings, and, for a question about a spreadsheet, its column names, 3 sample rows and each query's rows     | no                                             | [data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [commercial terms](https://www.anthropic.com/legal/commercial-terms) | `src/lib/routing.ts`, `src/lib/providers.ts` |
 | **Vercel**    | all traffic to the app, and its logs                                                                                                                                                                           | no                                             | [data processing](https://vercel.com/legal/dpa)                                                                                                                  | `next.config.ts`                             |
 | **Neon**      | the whole database                                                                                                                                                                                             | another Postgres with pgvector works           | [security](https://neon.com/docs/security/security-overview)                                                                                                     | `src/lib/db.ts`                              |
-| **Inngest**   | events (ids, a reviewer's corrections) and each step's result: what was read from a document, file names, titles of waiting requests, and error messages; for a phone's message, ids and WorkBot's fixed texts | no, for the inbox, phones and the nightly jobs | [security](https://www.inngest.com/security), [privacy](https://www.inngest.com/privacy)                                                                         | `src/inngest/events.ts`                      |
+| **Inngest**   | events (ids, a reviewer's corrections) and each step's result: what was read from a document, file names, titles of waiting requests, and error messages; for a phone's message, ids and WorkBot's fixed texts | no, for documents, phones and the nightly jobs | [security](https://www.inngest.com/security), [privacy](https://www.inngest.com/privacy)                                                                         | `src/inngest/events.ts`                      |
 | **Twilio**    | what phones send, the replies, and the phone numbers                                                                                                                                                           | yes: `TWILIO_ACCOUNT_SID`                      | [data protection](https://www.twilio.com/en-us/legal/data-protection-addendum), [privacy](https://www.twilio.com/en-us/legal/privacy)                            | `src/lib/twilio.ts`                          |
 | **GitHub**    | the tickets and comments WorkBot files                                                                                                                                                                         | yes: `GITHUB_REPO`                             | [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)                                                    | `src/lib/github.ts`                          |
 | **Voyage AI** | the company's documents and the words searched in them                                                                                                                                                         | yes: `VOYAGE_API_KEY`                          | [terms](https://www.voyageai.com/tos), [privacy](https://www.voyageai.com/privacy)                                                                               | `src/lib/embeddings.ts`                      |

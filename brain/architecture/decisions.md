@@ -799,3 +799,25 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
   own chats.
 - **Date:** 2026-12-30. [`src/lib/history.ts`](../../src/lib/history.ts),
   [`docs/channels.md`](../../docs/channels.md), [`docs/security.md`](../../docs/security.md)
+
+## D42
+
+**A document sent to the API is read by the approval workflow, and the caller follows an address.**
+
+- **Why:** the endpoint read the document while the caller waited, 2 model calls or more. A slow model or a
+  deploy lost the work, and nothing tried it again.
+- **Decision:** the request only checks the document, keeps it in `inbox` and sends the event the admin upload
+  already sent. It answers 202 with `/api/documents/<id>`. There is one way to read a document in the
+  background, not 2.
+- **Doubtful fields wait for a person,** as in the inbox, for up to 3 days. The endpoint used to file at once
+  and mark them.
+- **Text and pages are kept like files,** as rows of `inbox` with their own media type. A page is fetched once
+  by the run and its text replaces its address, so both model calls read the same page.
+- **What it costs:** callers have to change, from a 201 with the request to a 202 they follow. The API needs
+  Inngest: without it, it answers 503. A doubtful document that nobody reviews expires unfiled.
+- **Left out:** the new-request page still reads its document in the request, because the person waits to land
+  on the request. Investigating a request is the next to move. Both are named in `docs/execution.md`.
+- **To reverse:** call `ingest` in the route again. It is still what the new-request page uses.
+- **Date:** 2026-12-31. [`src/app/api/documents/route.ts`](../../src/app/api/documents/route.ts),
+  [`src/inngest/document-approval.ts`](../../src/inngest/document-approval.ts),
+  [`docs/execution.md`](../../docs/execution.md)

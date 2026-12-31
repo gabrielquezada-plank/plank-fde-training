@@ -537,3 +537,13 @@ one, so no message really left the computer. Admins got a page to read such a co
 end, with what WorkBot looked up, and to see what each channel still needs. Chats that stay on the website
 can't be opened there. There is also a list of what it takes to open the doors, such as phone company and
 WhatsApp approvals, some of which take weeks.
+
+## Doing work in the right place
+
+**Sorting the Work (a ticket at the deli counter).** Some jobs are quick, and some take a while. Until now, a
+program that sent WorkBot a document had to stand at the counter until it was read. Now it gets a numbered
+ticket at once, and can look up at the board to see how its order is going: being read, waiting for a person to
+check something, or done. If WorkBot isn't sure what a document says, it asks a person before filing it, and
+gives up after 3 days without an answer. There is also a list of everything WorkBot does, sorted by how long it
+takes and who is waiting. A few things are still done at the counter that shouldn't be, such as investigating
+a request, and the list says so.
