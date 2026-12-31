@@ -25,6 +25,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm formats`        | What each way of reading a file gets right and costs (paid)      |
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
 | `pnpm channels:send`  | A signed SMS or WhatsApp message to this machine (paid)          |
+| `pnpm load`           | Load-test the document queue; free, or on Haiku with `--paid`    |
 | `pnpm users`          | Add people and services, issue and revoke their keys             |
 | `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
 

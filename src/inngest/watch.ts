@@ -5,6 +5,7 @@ import { customer } from "@/lib/customer";
 import { inngest } from "@/inngest/client";
 import { watchRequested } from "@/inngest/events";
 import { ALERT_DAILY_DOLLARS } from "@/lib/env";
+import { unreadSince } from "@/lib/inbox";
 import { notify } from "@/lib/notify";
 import { traceSummary } from "@/lib/tracing";
 
@@ -15,6 +16,8 @@ const MIN_CALLS = 10;
 /** The windows the watch reads, in hours. */
 const FAILURE_WINDOW = 1;
 const SPEND_WINDOW = 24;
+/** A document unread for longer, in minutes, says the queue is behind. */
+const QUEUE_MINUTES = 30;
 
 /** What the watch reads from a window of traces. */
 type Window = { calls: number; errors: number; dollars: number };
@@ -59,10 +62,11 @@ export const watch = inngest.createFunction(
   },
   async ({ step }) => {
     const alerts = await step.run("check", async () => {
-      const [hour, day, letters] = await Promise.all([
+      const [hour, day, letters, unread] = await Promise.all([
         traceSummary(FAILURE_WINDOW, 0),
         traceSummary(SPEND_WINDOW, 0),
         newLetters(FAILURE_WINDOW),
+        unreadSince(QUEUE_MINUTES),
       ]);
       const found = alertsOf(hour, day).map((message) => ({
         message,
@@ -73,6 +77,12 @@ export const watch = inngest.createFunction(
         found.push({
           message: `${letters} ${letters === 1 ? "job" : "jobs"} gave up in the last hour.`,
           link: "/admin/jobs",
+        });
+      }
+      if (unread > 0) {
+        found.push({
+          message: `${unread} ${unread === 1 ? "document has" : "documents have"} waited over ${QUEUE_MINUTES} minutes to be read.`,
+          link: "/admin/inbox",
         });
       }
       return found;

@@ -335,7 +335,8 @@ of 2 prompt versions cost $0.0389 for 137 calls.
   itself, so its address could carry the conversation out.
 - **Watching:** an hourly `watch` alerts the customer's `alerts` team (Fieldstone's is
   `operations`) when over 10% of at least 10 calls failed
-  in the last hour, or the day's spend passes `ALERT_DAILY_DOLLARS` ($5).
+  in the last hour, the day's spend passes `ALERT_DAILY_DOLLARS` ($5), a job gave up, or a
+  document has waited over 30 minutes to be read.
 
 ## Reliability as missing
 

@@ -253,3 +253,14 @@ export async function waitingSince(hours: number): Promise<InboxItem[]> {
   );
   return rows.map((row) => InboxItem.parse(row));
 }
+
+/** How many documents nothing has read yet, that many minutes on. */
+export async function unreadSince(minutes: number): Promise<number> {
+  const [row] = await query<{ count: number }>(
+    `select count(*)::int as count from inbox
+     where status = 'received'
+       and updated_at < now() - make_interval(mins => $1)`,
+    [minutes],
+  );
+  return row.count;
+}
