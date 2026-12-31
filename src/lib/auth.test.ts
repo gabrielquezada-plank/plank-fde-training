@@ -207,6 +207,7 @@ describe("every way in is checked", () => {
   /** Routes open to anyone, or that check a signature of their own. */
   const PUBLIC_ROUTES = [
     "chat",
+    "chat/[id]/stream",
     "health",
     "inngest",
     "webhooks/github",

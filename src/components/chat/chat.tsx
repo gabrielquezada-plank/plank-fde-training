@@ -35,7 +35,21 @@ export function sendsOnEnter(event: {
   return event.key === "Enter" && !event.shiftKey && !event.isComposing;
 }
 
-const transport = new DefaultChatTransport({ api: "/api/chat" });
+const API = "/api/chat";
+
+/**
+ * The server's copy of a conversation, which may have turns from another
+ * channel. Without an answer, this browser's copy stays.
+ */
+async function readCopy(id: string): Promise<UIMessage[] | undefined> {
+  try {
+    const response = await fetch(`${API}?id=${encodeURIComponent(id)}`);
+    if (!response.ok) return undefined;
+    return GetResponse.parse(await response.json()).messages;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A conversation with WorkBot over /api/chat. The list follows the stream
@@ -46,16 +60,34 @@ export function Chat({
   id,
   initialMessages,
   onMessages,
+  resume = false,
   className,
 }: {
   /** The assistant's name, from the customer's file, passed by the server. */
   assistant: string;
   id?: string;
   initialMessages?: UIMessage[];
-  /** Called with the whole conversation each time a reply finishes. */
+  /** Called with the whole conversation when a question goes out and when its reply finishes. */
   onMessages?: (messages: UIMessage[]) => void;
+  /** Picks up a reply that is still being written, on opening and after a lost connection. */
+  resume?: boolean;
   className?: string;
 }) {
+  // The server's copy, from when the conversation was opened or picked up.
+  const [copy, setCopy] = useState<UIMessage[]>();
+  const [transport] = useState(
+    () =>
+      new DefaultChatTransport({
+        api: API,
+        // The hook asks for a reply under way with a GET. The copy is read
+        // after its answer: with none under way, the last reply is saved.
+        fetch: async (input, init) => {
+          const response = await fetch(input, init);
+          if (init?.method === "GET" && id) void readCopy(id).then(setCopy);
+          return response;
+        },
+      }),
+  );
   const {
     messages,
     setMessages,
@@ -64,23 +96,22 @@ export function Chat({
     status,
     stop,
     error,
-  } = useChat({ id, messages: initialMessages, transport });
-  // The server's copy, from when the conversation was opened.
-  const [copy, setCopy] = useState<UIMessage[]>();
+  } = useChat({ id, messages: initialMessages, transport, resume });
   const [input, setInput] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const lastStatus = useRef(status);
   const latest = useRef({ messages, onMessages, saved: messages.length });
 
-  // Fires when the status returns to ready, so the page saves once per
-  // reply, not once per token.
+  // Fires when a question goes out, so a reload finds it, and when the status
+  // returns to ready: twice per reply, not once per token.
   useEffect(() => {
     latest.current.messages = messages;
     latest.current.onMessages = onMessages;
-    const finished = status === "ready" && lastStatus.current !== "ready";
+    const changed = status !== lastStatus.current;
     lastStatus.current = status;
-    if (finished && messages.length > 0) {
+    const asked = status === "submitted" && messages.at(-1)?.role === "user";
+    if (changed && (asked || status === "ready") && messages.length > 0) {
       latest.current.saved = messages.length;
       onMessages?.(messages);
     }
@@ -97,21 +128,6 @@ export function Chat({
       }
     };
   }, []);
-
-  // Opening a conversation asks for the server's copy, which may have turns
-  // from another channel. Without an answer, this browser's copy stays.
-  useEffect(() => {
-    if (!id || latest.current.messages.length === 0) return;
-    const request = new AbortController();
-    fetch(`/api/chat?id=${encodeURIComponent(id)}`, { signal: request.signal })
-      .then(async (response) => {
-        if (response.ok) {
-          setCopy(GetResponse.parse(await response.json()).messages);
-        }
-      })
-      .catch(() => {});
-    return () => request.abort();
-  }, [id]);
 
   // Shown between replies, so it never replaces one that is streaming. Doing
   // it again changes nothing: what came after the copy stays after it.
@@ -133,6 +149,19 @@ export function Chat({
     following.current = true;
     sendMessage({ text });
     setInput("");
+  }
+
+  // Closing the connection alone would leave the model writing. The reply is
+  // named, so that a stop that arrives late can't end the next one.
+  function stopReply() {
+    const reply = messages.at(-1);
+    stop();
+    if (!id || reply?.role !== "assistant") return;
+    const query = new URLSearchParams({ reply: reply.id });
+    fetch(`${API}/${encodeURIComponent(id)}/stream?${query}`, {
+      method: "DELETE",
+      keepalive: true,
+    }).catch(() => {});
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -210,7 +239,7 @@ export function Chat({
           className="max-h-48 min-h-10 resize-none"
         />
         {status === "streaming" ? (
-          <Button type="button" variant="outline" onClick={() => stop()}>
+          <Button type="button" variant="outline" onClick={stopReply}>
             Stop
           </Button>
         ) : (

@@ -888,3 +888,24 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **To reverse:** make `fileRequest` a plain insert and call `track` where requests are filed.
 - **Date:** 2026-12-31. [`src/lib/events.ts`](../../src/lib/events.ts),
   [`docs/execution.md`](../../docs/execution.md#events)
+
+## D46
+
+**A web reply is copied to Postgres while it is written, so a page that lost it can pick it up.**
+
+- **Why:** a reload in the middle of a reply lost the question and the answer.
+- **How:** numbered parts, about 10 a second, that a new page reads from the first and follows to the end. The AI SDK's
+  guide keeps them in Redis. Ours are in Postgres: a second store to run and secure isn't worth a few seconds of text.
+- **After a reload** the page goes back to a chat only while its reply is being written. Otherwise it opens a new one.
+- **Closing the page doesn't stop the reply.** It is finished, saved and paid for: the server can't tell a reload from a
+  goodbye.
+- **Stop does.** It names its reply and takes the parts away; the writer finds out within about a second and aborts the
+  model. The course doesn't say that Stop breaks. The half reply stays in that browser alone.
+- **The parts can hold internal documents,** so they go a second after the reply is saved, and only the person who asked
+  can read them: after a sign-out there is nothing to replay. A reply whose server stopped isn't replayed after 10
+  seconds of silence, and is deleted when the next reply starts, or that night.
+- **A lost connection resumes too,** when the person comes back to the tab. One that drops while they watch shows an
+  error, and Retry asks again.
+- **What it costs:** a table that is written about 10 times a second for each reply. The reply never waits for it.
+- **To reverse:** take `startReply` out of the chat route, and `resume` and `stopReply` out of the chat. Drop the table.
+- **Date:** 2026-12-31. [`src/lib/resumable.ts`](../../src/lib/resumable.ts)

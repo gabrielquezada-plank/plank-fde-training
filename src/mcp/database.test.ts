@@ -146,6 +146,7 @@ describe("databaseServer", () => {
       "prompts",
       "rate_limits",
       "recordings",
+      "reply_parts",
       "reports",
       "requests",
       "sessions",

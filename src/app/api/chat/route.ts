@@ -22,6 +22,7 @@ import { userOf } from "@/lib/auth";
 import { unsaved } from "@/lib/channel-model";
 import { chatToolsFor, usable, withOffered } from "@/lib/chat";
 import { addMessages, openConversation, readConversation } from "@/lib/history";
+import { personOf } from "@/lib/memory-owner";
 import {
   addressOf,
   CHAT_BURST,
@@ -30,6 +31,7 @@ import {
   userKey,
 } from "@/lib/rate-limit";
 import { logError } from "@/lib/redact";
+import { startReply } from "@/lib/resumable";
 import { withTrace } from "@/lib/tracing";
 import { visitorId } from "@/lib/visitor";
 
@@ -62,8 +64,7 @@ export async function GET(request: Request) {
     Object.fromEntries(new URL(request.url).searchParams),
   );
   if (!query.success) return invalid(query.error);
-  const user = await userOf(request.headers);
-  const person = user ? userKey(user) : await visitorId();
+  const person = await personOf(request.headers);
   const messages = person && (await readConversation(query.data.id, person));
   // Someone else's conversation is one that doesn't exist.
   if (!messages) return new Response(null, { status: 404 });
@@ -151,6 +152,10 @@ export async function POST(request: Request) {
   const before = (await usable(copy ?? [], tools)).filter(
     (message) => message.id !== question.id,
   );
+  // The browser and the server hold the reply under one id, so that the next
+  // turn finds it in both, and a stop names the reply it means.
+  const replyId = generateId();
+  const reply = person ? startReply(replyId, id, person) : undefined;
   const turn = await prepare({
     user,
     person,
@@ -163,23 +168,49 @@ export async function POST(request: Request) {
       from: user ? undefined : addressOf(request.headers),
     },
     messages: [...before, ...fresh, question],
+  }).catch(async (error) => {
+    await reply?.end();
+    throw error;
   });
 
   const result = withTrace(turn.trace, () =>
     streamText({
       ...turn.settings,
+      abortSignal: reply?.signal,
       // The default logs the error whole, with the request it carries.
       onError: ({ error }) => logError("chat:", error),
     }),
   );
 
+  let completed: UIMessage | undefined;
+  /** Follows the reply to its end, also when the browser has left it. */
+  async function finish(stream: ReadableStream<string>) {
+    await reply?.record(stream);
+    if (completed && copy && person) {
+      try {
+        await addMessages(id, person, "web", [...fresh, question, completed]);
+      } catch (error) {
+        // The browser still has the turn, and sends it with the next.
+        logError("Could not save the conversation", error);
+      }
+    }
+    // Only now, so that a page told there is no reply finds it saved.
+    await Promise.all([
+      reply?.end(),
+      completed &&
+        turn.learn({ user: textOf(question), assistant: textOf(completed) }),
+    ]);
+  }
+
   return createUIMessageStreamResponse({
+    // A copy of the stream, so none of this adds to the reply's latency.
+    consumeSseStream: person
+      ? ({ stream }) => after(finish(stream))
+      : undefined,
     stream: toUIMessageStream({
       stream: result.stream,
       tools,
-      // The browser and the server hold the reply under one id, so that the
-      // next turn finds it in both.
-      generateMessageId: generateId,
+      generateMessageId: () => replyId,
       // By default the browser would read "An error occurred."; it gets one
       // sentence, and the provider's message stays in the trace.
       onError: () => MODEL_UNREACHABLE,
@@ -187,26 +218,7 @@ export async function POST(request: Request) {
         // A turn that failed or was stopped saves nothing. A model that breaks
         // off mid-reply counts as completed, with "error" as its reason.
         if (outcome.status !== "completed" || finishReason === "error") return;
-        if (!person) return;
-        // After the reply has gone out, so it adds nothing to its latency.
-        after(async () => {
-          if (copy) {
-            try {
-              await addMessages(id, person, "web", [
-                ...fresh,
-                question,
-                responseMessage,
-              ]);
-            } catch (error) {
-              // The browser still has the turn, and sends it with the next.
-              logError("Could not save the conversation", error);
-            }
-          }
-          await turn.learn({
-            user: textOf(question),
-            assistant: textOf(responseMessage),
-          });
-        });
+        completed = responseMessage;
       },
     }),
   });

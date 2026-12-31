@@ -569,3 +569,10 @@ never a request without a card. Two readers go through the cards in order, each 
 leaves a note for the team, once, and the other adds to the count. A card nobody can read is tried 3 times and then put on
 the Jobs list, so the cards behind it aren't stuck. If the counting service is closed, its cards simply wait, and after 30 minutes the team in charge is told. The
 notes stay inside WorkBot for now: it doesn't send mail yet.
+
+**Replies That Survive a Reload (a friend taking notes).** WorkBot answers word by word. If you reloaded the page in the
+middle, the question and the answer were both gone. Now, while WorkBot speaks, a friend writes down every word. When you
+come back, the friend reads you what you missed and carries on with the rest. It also works when a phone loses its
+connection and you come back to the page. If you close the page for good, WorkBot still finishes the answer and keeps it
+in the chat. Pressing Stop now really makes it stop talking, instead of only covering your ears. The notes are thrown
+away a second after the answer is finished, and nobody but you can hear them read.

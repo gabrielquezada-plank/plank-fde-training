@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import { z } from "zod";
 
 /** The browser makes one up for each conversation, a UUID. */
-const ConversationId = z.string().min(1).max(100);
+export const ConversationId = z.string().min(1).max(100);
 
 /**
  * POST /api/chat: the envelope useChat sends. The messages themselves are
