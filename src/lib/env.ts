@@ -270,6 +270,37 @@ export const CONTEXT_BUDGET = readContextBudget();
 export const RATE_LIMIT_PER_HOUR = readRateLimit();
 
 /**
+ * The WebSocket server of live calls (pnpm realtime), as browsers reach it.
+ * On your machine it is that command's own address. On Vercel, unset means
+ * there is none, and the voice line works without it.
+ */
+export const REALTIME_URL = readRealtimeUrl();
+
+function readRealtimeUrl(): string | undefined {
+  const value = readOptional("REALTIME_URL");
+  if (value === undefined) {
+    return VERCEL_ENV ? undefined : "ws://localhost:3301";
+  }
+  if (!/^wss?:\/\/[^?#]+$/.test(value)) {
+    throw new Error("REALTIME_URL must start with ws:// or wss://");
+  }
+  return value;
+}
+
+/** The app's addresses, whose pages that server lets connect. */
+export const REALTIME_ORIGINS = (
+  readOptional("REALTIME_ORIGINS") ?? "http://localhost:3000"
+)
+  .split(",")
+  .map((origin) => origin.trim());
+
+/**
+ * The database's direct address, for that server only: LISTEN doesn't work
+ * through a pooler. Unset means DATABASE_URL.
+ */
+export const REALTIME_DATABASE_URL = readOptional("REALTIME_DATABASE_URL");
+
+/**
  * The day's model spend, in dollars, past which the hourly watch
  * alerts the operations team. Optional: 5 by default.
  */

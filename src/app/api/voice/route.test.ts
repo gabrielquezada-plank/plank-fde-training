@@ -7,6 +7,7 @@ import {
   PostResponse,
   VoiceFailed,
 } from "@/app/api/voice/types";
+import { callName } from "@/lib/calls";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 
@@ -20,6 +21,12 @@ vi.mock("@/lib/routing", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/routing")>();
   return { ...actual, modelFor: () => model.current };
 });
+
+const published = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/lib/calls", async (original) => ({
+  ...(await original<typeof import("@/lib/calls")>()),
+  publish: async (frame: unknown) => void published.push(frame),
+}));
 
 const { POST } = await import("@/app/api/voice/route");
 
@@ -70,6 +77,23 @@ beforeEach(async () => {
 });
 
 describe("POST /api/voice", () => {
+  it("tells the team what was said, under the call's short name, and only for a named call", async () => {
+    published.length = 0;
+    model.current = scripted({ say: "Who is affected?", done: false });
+    await post({ turns: [REPORT] });
+    expect(published).toEqual([]);
+
+    const call = crypto.randomUUID();
+    await post({ turns: [REPORT], call });
+    const name = callName(call);
+    expect(call).not.toContain(name);
+    expect(published).toEqual([
+      { type: "turn", call: name, role: "caller", text: REPORT.text },
+      { type: "turn", call: name, role: "workbot", text: "Who is affected?" },
+    ]);
+    expect((await post({ turns: [REPORT], call: "mine" })).status).toBe(400);
+  });
+
   it("answers 200 with a question while WorkBot needs more", async () => {
     model.current = scripted({ say: "Who is affected?", done: false });
 

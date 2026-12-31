@@ -61,6 +61,20 @@ Each role also has everything above it.
 - **When someone leaves,** revoke their keys and, separately, their GitHub token. The person stays
   on the list: there is no way to remove one yet.
 
+## Live calls
+
+- **Who may follow a voice call:** any signed-in user, a viewer included. An agent or an admin can also write to the
+  caller. The voice page tells the caller so. `src/lib/realtime.postgres.test.ts` "lets a caller on one server and
+  the team on the other hear each other".
+- **Getting in** takes a pass that works once, within a minute, and only from the app's own pages. The same file, "lets
+  nobody in without a pass, twice with one, or from another site".
+- **Access ends during a call too:** each connection is checked every 30 seconds, and again for each note. "closes on
+  someone who signs out, or whose key is revoked".
+- **What was said comes from the app,** never from a page. "takes nothing from a caller's page, and nothing malformed".
+- **Nothing is kept.** The text passes through Postgres's `NOTIFY`, whose channels have no row-level security: whoever
+  can open a session on the database can listen. Each customer has a channel, and each frame names its customer. "drops
+  another customer's frame, and shortens one too long for Postgres".
+
 ## Phones and Slack
 
 SMS and WhatsApp arrive through Twilio, and Slack through its own app, each only when its keys are set.
@@ -229,6 +243,7 @@ deletes nothing".
 | Web pages read, per caller                                                                                                    | `cache`                                          | read again after an hour; no window                                                                                                 |
 | Usage counts, by user, browser, address or phone number                                                                       | `rate_limits`                                    | about a day: old ones go as new ones come                                                                                           |
 | People and services, their keys' hashes, sessions and sealed tokens                                                           | `users`, `keys`, `sessions`, `credentials`       | sessions 7 days; a token until it is revoked; users and revoked keys: no window                                                     |
+| One-time passes to the live calls, as hashes, each with its session's hash                                                    | `realtime_tickets`                               | until used, or until a pass is asked for after its minute                                                                           |
 | The company's documents, prompts and reference lists                                                                          | `chunks`, `prompts`, `vendors`, `locations`      | no window                                                                                                                           |
 
 - **A conversation belongs to one person,** a user or a browser's cookie. Another person's id reads as

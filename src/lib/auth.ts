@@ -114,6 +114,56 @@ export async function userOf(from: Headers): Promise<User | undefined> {
   return rows[0] && User.parse(rows[0]);
 }
 
+/** How long a pass to the live calls works, once. */
+const TICKET_SECONDS = 60;
+
+/**
+ * A pass to the realtime server, for the session in the cookie, and for one
+ * call when the page is its caller's. Undefined without a live session.
+ */
+export async function issueTicket(
+  from: Headers,
+  call?: string,
+): Promise<string | undefined> {
+  const session = cookieOf(from, SESSION_COOKIE);
+  if (!session) return undefined;
+  await query("delete from realtime_tickets where expires_at < now()");
+  const ticket = secret();
+  const rows = await query(
+    `insert into realtime_tickets (hash, session, call, expires_at)
+     select $1, hash, $3::uuid, now() + make_interval(secs => $4)
+     from sessions where hash = $2 and expires_at > now() returning hash`,
+    [hashOf(ticket), hashOf(session), call ?? null, TICKET_SECONDS],
+  );
+  return rows.length > 0 ? ticket : undefined;
+}
+
+/** Uses a pass up: whose session it is for, by its hash, and which call. */
+export async function redeemTicket(
+  ticket: string,
+): Promise<{ session: string; call: string | null } | undefined> {
+  const [row] = await query<{ session: string; call: string | null }>(
+    `with used as (
+       delete from realtime_tickets where hash = $1
+       returning session, call, expires_at
+     ) select session, call from used where expires_at > now()`,
+    [hashOf(ticket)],
+  );
+  return row;
+}
+
+/** Who a session belongs to now, for a connection that outlives a request. */
+export async function sessionUser(session: string): Promise<User | undefined> {
+  const [row] = await query(
+    `select u.id, u.name, u.kind, u.role
+     from sessions s join keys k on k.id = s.key_id
+       join users u on u.id = k.user_id
+     where s.hash = $1 and s.expires_at > now() and k.revoked_at is null`,
+    [session],
+  );
+  return row && User.parse(row);
+}
+
 /** The signed-in user, looked up once per render. */
 export const currentUser = cache(async () => userOf(await headers()));
 

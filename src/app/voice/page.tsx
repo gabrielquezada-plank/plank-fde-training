@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { VoiceLine } from "@/components/voice-line";
 import { customer } from "@/lib/customer";
+import { REALTIME_URL } from "@/lib/env";
 import { TEAM_LABELS } from "@/lib/requests";
 import { SignedIn } from "@/components/signed-in";
 
@@ -31,6 +32,7 @@ export default function VoicePage() {
             <VoiceLine
               assistant={customer.assistant}
               teamLabels={TEAM_LABELS}
+              live={Boolean(REALTIME_URL)}
             />
           </SignedIn>
         </div>

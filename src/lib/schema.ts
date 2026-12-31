@@ -456,6 +456,16 @@ export const SCHEMA: readonly string[] = [
     expires_at timestamptz not null,
     primary key (tenant, hash)
   )`,
+  // One-time passes to the live calls (src/lib/realtime.ts), as hashes. Each
+  // is bound to its session, by hash too, so access ends with the session.
+  `create table if not exists realtime_tickets (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    hash text not null,
+    session text not null,
+    call uuid,
+    expires_at timestamptz not null,
+    primary key (tenant, hash)
+  )`,
   // The tokens people connect, sealed by src/lib/secrets.ts: key names which
   // key sealed one, for a rotation.
   `create table if not exists credentials (

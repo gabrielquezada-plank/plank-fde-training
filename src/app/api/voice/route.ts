@@ -4,6 +4,7 @@ import {
   type PostResponse,
   type VoiceFailed,
 } from "@/app/api/voice/types";
+import { callName, publish } from "@/lib/calls";
 import { rateLimited } from "@/lib/rate-limit";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
@@ -49,12 +50,21 @@ export async function POST(request: Request) {
   const limited = await rateLimited(request);
   if (limited) return limited;
 
+  // The app tells the team what was said, not the page, which could make it
+  // up. In parallel with the model, so the caller doesn't wait for it.
+  const { turns, call } = body.data;
+  const tell = async (role: "caller" | "workbot", text: string) => {
+    if (call) await publish({ type: "turn", call: callName(call), role, text });
+  };
+  const told = tell("caller", turns.at(-1)!.text);
+
   let reply: VoiceReply;
   try {
     reply = await withTrace({ caller: "api", name: "voice" }, () =>
-      voiceTurn(body.data.turns, modelFor("chat")),
+      voiceTurn(turns, modelFor("chat")),
     );
   } catch {
+    await told;
     return Response.json(
       {
         error: "WorkBot couldn't answer just now. Try again, or type it.",
@@ -64,6 +74,8 @@ export async function POST(request: Request) {
   }
 
   const { say, request: filed } = reply;
+  await told;
+  await tell("workbot", say);
   if (!filed) return Response.json({ say } satisfies PostResponse);
 
   // 201: this turn created the request.

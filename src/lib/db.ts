@@ -22,6 +22,8 @@ type Database = {
     text: string,
     params: unknown[],
   ) => Promise<Row[]>;
+  /** Runs the work while no other process runs its own. */
+  alone: (work: () => Promise<void>) => Promise<void>;
 };
 
 /** The owner applies the schema; the rows it finds need a tenant. */
@@ -43,6 +45,14 @@ function connect(url: string | undefined): Database {
         ]);
         return [...rows];
       },
+      // A transaction of its own holds the lock while the work uses other
+      // connections: a pooler keeps one for it, unlike a session's lock.
+      alone: async (work) => {
+        await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(hashtext('workbot.schema'))`;
+          await work();
+        });
+      },
     };
   }
   // PGlite creates its own folder but not the ones above it.
@@ -55,14 +65,20 @@ function connect(url: string | undefined): Database {
         await tx.query(scope, [tenant]);
         return (await tx.query<Row>(text, params)).rows;
       }),
+    // An embedded database is open in one process at a time.
+    alone: (work) => work(),
   };
 }
 
 async function open(): Promise<Database> {
   const db = connect(DATABASE_URL);
-  for (const statement of SCHEMA) {
-    await db.query(AS_OWNER, CUSTOMER, statement, []);
-  }
+  // "create table if not exists" isn't safe beside itself, and several
+  // processes can start at once on an empty database.
+  await db.alone(async () => {
+    for (const statement of SCHEMA) {
+      await db.query(AS_OWNER, CUSTOMER, statement, []);
+    }
+  });
   return db;
 }
 

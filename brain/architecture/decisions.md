@@ -909,3 +909,24 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **What it costs:** a table that is written about 10 times a second for each reply. The reply never waits for it.
 - **To reverse:** take `startReply` out of the chat route, and `resume` and `stopReply` out of the chat. Drop the table.
 - **Date:** 2026-12-31. [`src/lib/resumable.ts`](../../src/lib/resumable.ts)
+
+## D47
+
+**Live calls run on a WebSocket server of their own, and Postgres carries the text between servers.**
+
+- **Why:** a call can outlast a function, and a listener needs a process that stays up. With several servers, a note has to
+  reach the one that holds the caller.
+- **How:** `NOTIFY` on a channel for each customer, and every server listens. No Redis: the database is there already.
+- **The app publishes what was said, not the page.** In the course the page does. A page could make up a line that WorkBot
+  never said.
+- **Calls aren't kept,** as in the course: another store of what people say would have to be protected and deleted. Whoever
+  opens the page late misses the beginning.
+- **The caller is told** that the team can follow and write. The course doesn't say it.
+- **A note is shown, not spoken,** with the writer's name, and the model doesn't see it.
+- **A viewer watches, an agent writes.** Access is checked again every 30 seconds, so it ends within a call.
+- **No Dockerfile and no host yet.** `docs/execution.md` says what one needs. Until then the deployed site has no live calls.
+- **The schema is applied under a lock,** held by a transaction, which a pooler respects and a session's lock doesn't.
+- **What it costs:** the `ws` package, a second process to run, and a channel that any session of the database can hear.
+- **To reverse:** unset `REALTIME_URL`. The voice line works without it.
+- **Date:** 2026-12-31. [`src/lib/realtime.ts`](../../src/lib/realtime.ts), [`src/lib/calls.ts`](../../src/lib/calls.ts),
+  [`docs/execution.md`](../../docs/execution.md#live-calls)

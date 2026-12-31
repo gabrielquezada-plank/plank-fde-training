@@ -36,6 +36,7 @@
     "extract:eval": "node --env-file-if-exists=.env.local --import tsx cli/extract-eval.ts",
     "formats": "DATABASE_URL=memory:// node --env-file-if-exists=.env.local --import tsx cli/formats.ts",
     "load": "node --env-file-if-exists=.env.local --import tsx cli/load.ts",
+    "realtime": "node --env-file-if-exists=.env.local --import tsx cli/realtime.ts",
     "video": "node --env-file-if-exists=.env.local --import tsx cli/video.ts",
     "check": "turbo run generate:check lint format:check typecheck test build --output-logs=new-only"
   },
@@ -77,6 +78,7 @@
     "sax": "^2.0.1",
     "undici": "^8.14.1",
     "unpdf": "^3.1.0",
+    "ws": "8.23.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -86,6 +88,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "8.18.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "eslint-config-prettier": "^10.1.9",

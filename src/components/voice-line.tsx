@@ -5,6 +5,8 @@ import { ArrowRight, Phone, PhoneOff, Send } from "lucide-react";
 import Link from "next/link";
 import {
   type FormEvent,
+  Fragment,
+  useCallback,
   useEffect,
   useReducer,
   useRef,
@@ -15,6 +17,8 @@ import {
 import { PostResponse } from "@/app/api/voice/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useRealtime } from "@/hooks/use-realtime";
+import type { ServerFrame } from "@/lib/realtime-model";
 import { IDLE, next, type VoiceState } from "@/lib/voice-model";
 
 /**
@@ -172,17 +176,36 @@ const subscribeNever = () => () => {};
 export function VoiceLine({
   assistant,
   teamLabels,
+  live = false,
 }: {
   /** The assistant's name, from the customer's file. */
   assistant: string;
   /** Each team's label by its id, from the customer's file. */
   teamLabels: Record<string, string>;
+  /** Whether the team can follow the call, on /admin/calls. */
+  live?: boolean;
 }) {
   const [voice, dispatch] = useReducer(next, IDLE);
   const [filed, setFiled] = useState<Filed>();
   const [notice, setNotice] = useState<string>();
   const [microphone, setMicrophone] = useState(false);
   const [typed, setTyped] = useState("");
+  // What the team wrote, each under the turn it came after. The model never
+  // reads them, so they aren't turns.
+  const [notes, setNotes] = useState<
+    { from: string; text: string; after: number }[]
+  >([]);
+  const [call, setCall] = useState<string>();
+  const turnCount = voice.turns.length;
+  const onFrame = useCallback(
+    (frame: ServerFrame) => {
+      if (frame.type !== "note") return;
+      const { from, text } = frame;
+      setNotes((all) => [...all, { from, text, after: turnCount }]);
+    },
+    [turnCount],
+  );
+  useRealtime({ on: live && voice.state !== "idle", call, onFrame });
   const listener = useRef<Listener>(undefined);
   const speaker = useRef<Speaker>(undefined);
   // Set when the reply filed the request: the call ends after that line,
@@ -197,6 +220,8 @@ export function VoiceLine({
   function startCall(withMicrophone: boolean) {
     setFiled(undefined);
     setNotice(undefined);
+    setNotes([]);
+    setCall(crypto.randomUUID());
     lastLine.current = false;
     dispatch({ type: "start" });
     if (!withMicrophone) return;
@@ -240,7 +265,7 @@ export function VoiceLine({
         const response = await fetch("/api/voice", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ turns }),
+          body: JSON.stringify({ turns, call: live ? call : undefined }),
         });
         const body: unknown = await response.json();
         if (!response.ok) {
@@ -263,7 +288,7 @@ export function VoiceLine({
     return () => {
       current = false;
     };
-  }, [state, turns, assistant]);
+  }, [state, turns, assistant, call, live]);
 
   // Speaking: say the last line. When the caller cuts in, the state leaves
   // speaking early, and the cleanup cancels the speech; current stops the
@@ -324,6 +349,11 @@ export function VoiceLine({
         )}
       </div>
 
+      {live && (
+        <p className="text-sm text-muted-foreground">
+          Your team can follow this call and write to you.
+        </p>
+      )}
       {!supported && (
         <p className="text-sm text-muted-foreground">
           This browser can&apos;t listen or speak here, so type what happened
@@ -337,17 +367,19 @@ export function VoiceLine({
       {(voice.turns.length > 0 || voice.interim) && (
         <ol aria-label="Transcript" className="flex flex-col gap-4">
           {voice.turns.map((turn, index) => (
-            <li
-              key={index}
-              className={cn(
-                "max-w-[85%] text-sm leading-relaxed",
-                turn.role === "caller"
-                  ? "self-end rounded-2xl bg-muted px-4 py-2.5"
-                  : "self-start",
-              )}
-            >
-              {turn.text}
-            </li>
+            <Fragment key={index}>
+              <li
+                className={cn(
+                  "max-w-[85%] text-sm leading-relaxed",
+                  turn.role === "caller"
+                    ? "self-end rounded-2xl bg-muted px-4 py-2.5"
+                    : "self-start",
+                )}
+              >
+                {turn.text}
+              </li>
+              <TeamNotes notes={notes.filter((n) => n.after === index + 1)} />
+            </Fragment>
           ))}
           {voice.interim && (
             <li className="max-w-[85%] self-end rounded-2xl bg-muted px-4 py-2.5 text-sm italic text-muted-foreground">
@@ -391,6 +423,21 @@ export function VoiceLine({
       </form>
     </div>
   );
+}
+
+/** What the team wrote, in the transcript but marked as theirs. */
+function TeamNotes({ notes }: { notes: { from: string; text: string }[] }) {
+  return notes.map(({ from, text }, index) => (
+    <li
+      key={index}
+      className="max-w-[85%] self-start rounded-2xl border px-4 py-2.5 text-sm leading-relaxed"
+    >
+      <span className="block text-xs font-medium text-muted-foreground">
+        {from}, from your team
+      </span>
+      {text}
+    </li>
+  ));
 }
 
 /** An error notice the screen reader announces as soon as it appears. */
