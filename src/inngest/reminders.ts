@@ -2,6 +2,7 @@ import { cron } from "inngest";
 
 import { inngest } from "@/inngest/client";
 import { remindersRequested } from "@/inngest/events";
+import { keepLetter } from "@/lib/dead-letters";
 import { waitingSince } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { staleRequests, TEAM_LABELS } from "@/lib/requests";
@@ -20,6 +21,8 @@ export const STALE_DAYS = 7;
 export const reminders = inngest.createFunction(
   {
     id: "reminders",
+    concurrency: 1,
+    onFailure: (failure) => keepLetter("reminders", failure),
     // 09:00 UTC every day: Inngest reads a cron in UTC unless it starts
     // with TZ=. The admin inbox's button sends reminders/requested.
     triggers: [cron("0 9 * * *"), remindersRequested],

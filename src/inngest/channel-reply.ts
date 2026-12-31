@@ -1,5 +1,7 @@
 import { inngest } from "@/inngest/client";
 import { messageReceived } from "@/inngest/events";
+import { failFast } from "@/inngest/fail-fast";
+import { keepLetter } from "@/lib/dead-letters";
 import { learnFrom, queueTurn, takeTurn } from "@/lib/inbound";
 import { deliver, giveUp } from "@/lib/outbound";
 
@@ -12,18 +14,21 @@ import { deliver, giveUp } from "@/lib/outbound";
 export const channelReply = inngest.createFunction(
   {
     id: "channel-reply",
-    retries: 4,
+    retries: 3,
     triggers: [messageReceived],
     // One step at a time for each sender, so that 2 turns never write to one
-    // conversation at once. It doesn't promise the order they arrived in.
-    concurrency: { key: "event.data.sender", limit: 1 },
-    onFailure: async ({ event, error }) => {
-      await giveUp(event.data.event.data.id, error.message);
+    // conversation at once, and 20 in all. Messages are answered in order,
+    // mostly: one that waits for a retry can let a later one through.
+    concurrency: [{ key: "event.data.sender", limit: 1 }, { limit: 20 }],
+    onFailure: async (failure) => {
+      const { id, sender } = failure.event.data.event.data;
+      await keepLetter("channel-reply", failure, sender);
+      await giveUp(id, failure.error.message);
     },
   },
   async ({ event, step }) => {
     const { id } = event.data;
-    const turn = await step.run("turn", () => takeTurn(id));
+    const turn = await step.run("turn", () => failFast(() => takeTurn(id)));
     if (!turn) return { status: "silent" };
     const reply = await step.run("queue", () => queueTurn(id, turn));
     const status = await step.run("send", () => deliver(reply));

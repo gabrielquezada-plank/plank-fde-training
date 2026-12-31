@@ -25,6 +25,7 @@ const {
   conversations,
   senders,
   messages,
+  deadLetters,
 } = settings.retentionDays;
 const NOTHING = {
   traces: 0,
@@ -36,6 +37,7 @@ const NOTHING = {
   senders: 0,
   inbound: 0,
   outbound: 0,
+  deadLetters: 0,
   linkCodes: 0,
   chatState: 0,
   sessions: 0,
@@ -103,6 +105,12 @@ async function exchange(days: number) {
     [`SM${days}`, days],
   );
 }
+const letter = (days: number) =>
+  query(
+    `insert into dead_letters (run_id, source, event, error, created_at)
+     values ($1::text, 'sync', '{}', 'x', ${ago("$2")})`,
+    [`run-${days}`, days],
+  );
 async function upload(status: InboxStatus, days: number) {
   const { id } = await receive({
     name: "invoice.pdf",
@@ -131,6 +139,7 @@ beforeEach(async () => {
     "channels",
     "inbound",
     "outbound",
+    "dead_letters",
     "link_codes",
     "chat_state",
     "users",
@@ -147,6 +156,7 @@ describe("retention", () => {
     for (const days of aged(conversations)) await conversation(days);
     for (const days of aged(senders)) await sender(days);
     for (const days of aged(messages)) await exchange(days);
+    for (const days of aged(deadLetters)) await letter(days);
     await query(
       `insert into link_codes (person, hash, conversation, expires_at) values
          ('v1', 'a', 'c1', now() - interval '1 second'),
@@ -189,6 +199,7 @@ describe("retention", () => {
       senders: 1,
       inbound: 1,
       outbound: 1,
+      deadLetters: 1,
       linkCodes: 1,
       chatState: 1,
       sessions: 1,
@@ -202,6 +213,7 @@ describe("retention", () => {
       "channels",
       "inbound",
       "outbound",
+      "dead_letters",
       "link_codes",
       "chat_state",
       "sessions",

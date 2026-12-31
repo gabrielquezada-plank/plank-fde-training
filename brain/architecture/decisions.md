@@ -821,3 +821,26 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Date:** 2026-12-31. [`src/app/api/documents/route.ts`](../../src/app/api/documents/route.ts),
   [`src/inngest/document-approval.ts`](../../src/inngest/document-approval.ts),
   [`docs/execution.md`](../../docs/execution.md)
+
+## D43
+
+**Every background function has a cap, one layer retries, and a run that gives up is kept for a person.**
+
+- **Why:** one sender with 500 documents could take every place, and a run that failed for good was only an
+  error on a row, or nothing at all for a schedule.
+- **Caps:** documents run 2 steps at a time for each sender and 10 in all, replies 1 for each phone and 20 in
+  all, and each schedule 1. They are Inngest's own limits, not a queue of ours.
+- **Retries:** Inngest tries a failed step 3 more times. The AI SDK's retries are off in those 2 functions,
+  because 2 layers multiply the calls just when the provider is struggling. An error the provider marks as
+  final ends the run at once.
+- **Dead letters:** a row in `dead_letters` with the run's ids, its owner and the redacted error. An admin sends
+  it back once from `/admin/jobs`. There is no button to dismiss one: a problem can't be hidden, and it goes
+  after 30 days. The alert team hears once an hour how many arrived, not once for each.
+- **What it costs:** a phone reply that fails in the middle of its tool calls starts over, so its calls are paid
+  again, and a note it had already saved is saved twice. Tickets and hand-offs aren't repeated. A reminder
+  sent back repeats the notices the first run sent.
+- **Not known:** what Inngest does with a cap above the plan's own (5 steps at once on the free one).
+- **To reverse:** take the `concurrency` out of a function, and `maxRetries` out of its calls. The table can stay.
+- **Date:** 2026-12-31. [`src/lib/dead-letters.ts`](../../src/lib/dead-letters.ts),
+  [`src/inngest/fail-fast.ts`](../../src/inngest/fail-fast.ts),
+  [`docs/execution.md`](../../docs/execution.md)

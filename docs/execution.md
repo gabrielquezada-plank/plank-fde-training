@@ -34,7 +34,7 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 | `/api/intake` and `submitRequest`                                                                                                                                                                                                                                                                                                                    | Filing a request, with 1 model call at most                                                                         |
 | `/api/voice`                                                                                                                                                                                                                                                                                                                                         | One turn of a call, 1 or 2 model calls. The caller is listening                                                     |
 | `POST /api/documents` and `/api/documents/[id]`                                                                                                                                                                                                                                                                                                      | The first checks the document, keeps it and answers 202. The second says how the reading goes                       |
-| `uploadDocuments`, `review`, `runReminders`                                                                                                                                                                                                                                                                                                          | They write to the inbox or send an event, and a run does the work                                                   |
+| `uploadDocuments`, `review`, `runReminders`, `sendLetterBack`                                                                                                                                                                                                                                                                                        | They write to the inbox or send an event, and a run does the work                                                   |
 | `/api/webhooks/github`, `/api/webhooks/twilio`, `/api/webhooks/twilio/status`                                                                                                                                                                                                                                                                        | A signature check and a write. The sender expects an answer within seconds                                          |
 | `/api/webhooks/slack`                                                                                                                                                                                                                                                                                                                                | It answers Slack at once, and the turn runs [after the response](#after-the-response)                               |
 | `/api/inngest`                                                                                                                                                                                                                                                                                                                                       | How the engine calls each step                                                                                      |
@@ -63,6 +63,26 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 
 Reading a document is a job as well. One made-up invoice was filed 4.8 s after it was sent: 1.4 s to classify it
 and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps of the workflow below.
+
+### Limits and failures
+
+| Function                                               | Steps at once                | Tries after the first |
+| ------------------------------------------------------ | ---------------------------- | --------------------- |
+| `document-approval`                                    | 2 for each sender, 10 in all | 3                     |
+| `channel-reply`                                        | 1 for each phone, 20 in all  | 3                     |
+| `sync`, `reconcile`, `reminders`, `watch`, `retention` | 1 each                       | 3                     |
+
+- **A sender is a user**, from the admin inbox or from the API, by the id of whose session or key it was.
+- **What a limit counts** is steps running, not runs. A document waiting for a reviewer holds no place.
+- **One layer tries again.** In a document's and a phone's run, a failed model call goes back to Inngest, which
+  waits longer each time. The AI SDK's own 2 retries are off there. A record that doesn't fit its schema is
+  still asked for up to 3 times in one step, because the model is told what was wrong.
+- **An error the provider marks as final** (`failFast`), such as a malformed PDF, ends the run at once.
+- **A run that gives up leaves a dead letter** at `/admin/jobs`, for 30 days. An admin can send it back once. If
+  it fails again it leaves a new letter. The hourly watch tells the alert team how many arrived.
+- **Inngest's plan has a limit of its own** for the whole account: 5 steps at once on the free plan and 100 on
+  Pro ([pricing](https://www.inngest.com/pricing), read on 2026-12-31). Its docs don't say what happens to a
+  function whose limit is higher than the plan's, so look at its dashboard after a deploy.
 
 ### Workflows
 

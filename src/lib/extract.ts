@@ -201,7 +201,14 @@ export async function extract<S extends z.ZodObject>(
     attempts = ATTEMPTS,
     threshold = THRESHOLD,
     web,
-  }: { attempts?: number; threshold?: number; web?: WebOptions } = {},
+    maxRetries,
+  }: {
+    attempts?: number;
+    threshold?: number;
+    web?: WebOptions;
+    /** Tries after a failed call; 0 when the caller tries again itself. */
+    maxRetries?: number;
+  } = {},
 ): Promise<Extraction<z.infer<S>>> {
   const fields = Object.keys(schema.shape);
   const Wrapped = z.object({
@@ -229,6 +236,7 @@ export async function extract<S extends z.ZodObject>(
     try {
       const result = await generateText({
         model,
+        maxRetries,
         system: EXTRACT_PROMPT,
         messages,
         output: Output.object({ schema: Wrapped }),

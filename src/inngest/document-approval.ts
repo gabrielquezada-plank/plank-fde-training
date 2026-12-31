@@ -1,6 +1,7 @@
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
+import { failFast } from "@/inngest/fail-fast";
 import { documentReceived, documentReviewed } from "@/inngest/events";
 import { schemas, type Kind } from "@/lib/document-model";
 import {
@@ -13,15 +14,18 @@ import {
 import type { ExtractedDocument } from "@/lib/documents";
 import { track } from "@/lib/analytics";
 import { pageText, route } from "@/lib/extract";
-import { fileOf, getItem, keepPage, updateItem } from "@/lib/inbox";
+import { keepLetter } from "@/lib/dead-letters";
+import { fileOf, getItem, keepPage, markFailed, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
-import { createRequest, RequestInput } from "@/lib/requests";
-import { redact } from "@/lib/redact";
+import { createRequest, getRequest, RequestInput } from "@/lib/requests";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
 
 /** How long a doubtful document waits for a reviewer before it expires. */
 export const REVIEW_TIMEOUT = "3d";
+
+/** The AI SDK's own: Inngest runs the step again, and 2 layers multiply. */
+const NO_RETRIES = 0;
 
 /** Where a reviewer answers: the admin inbox. */
 const INBOX_LINK = "/admin/inbox";
@@ -45,18 +49,6 @@ async function sourceOf(id: string): ReturnType<typeof route> {
     return route({ kind: "text", text: new TextDecoder().decode(bytes) });
   }
   return route({ kind: "file", data: bytes, mediaType });
-}
-
-/**
- * Marks a document failed once its run has spent its retries, so it never
- * sits at received. A document already filed stays stored: only a step after
- * filing, such as the uploader's notice, can fail then. The message can quote
- * the document, so it is redacted.
- */
-export async function markFailed(id: string, message: string): Promise<void> {
-  const item = await getItem(id);
-  if (!item || item.status === "stored") return;
-  await updateItem(id, { status: "failed", error: redact(message) });
 }
 
 /**
@@ -115,9 +107,13 @@ export const documentApproval = inngest.createFunction(
     id: "document-approval",
     retries: 3,
     triggers: [documentReceived],
-    // The retries are spent: mark the row, so it never sits at received.
-    onFailure: async ({ event, error }) => {
-      await markFailed(event.data.event.data.id, error.message);
+    // Steps running at once. A run waiting for a reviewer holds no place.
+    concurrency: [{ key: "event.data.uploader", limit: 2 }, { limit: 10 }],
+    // The run gave up: keep it, and mark the row, so it never sits at received.
+    onFailure: async (failure) => {
+      const { id, uploader } = failure.event.data.event.data;
+      await keepLetter("document-approval", failure, uploader);
+      await markFailed(id, failure.error.message);
     },
   },
   async ({ event, step }) => {
@@ -130,7 +126,8 @@ export const documentApproval = inngest.createFunction(
       const { source } = await sourceOf(id);
       const { kind } = await withTrace(
         { caller: "workflow", name: "classify" },
-        () => classify(source, modelFor("triage")),
+        () =>
+          failFast(() => classify(source, modelFor("triage"), {}, NO_RETRIES)),
       );
       await updateItem(id, { kind });
       return kind;
@@ -144,7 +141,10 @@ export const documentApproval = inngest.createFunction(
       // one that started the run.
       const extracted = await withTrace(
         { caller: "workflow", name: "extract" },
-        () => read(source, kind, modelFor("extract")),
+        () =>
+          failFast(() =>
+            read(source, kind, modelFor("extract"), {}, NO_RETRIES),
+          ),
       );
       const { data, confidence, review } = extracted;
       await updateItem(id, {
@@ -213,13 +213,18 @@ export const documentApproval = inngest.createFunction(
 
     // Returns what the next steps use, not the request with its Date.
     const filed = await step.run("file", async () => {
-      const request = await createRequest(
-        RequestInput.parse(
-          toRequest({ type: kind, data } as ExtractedDocument),
-        ),
-      );
-      const { id, title, team, priority } = request;
-      return { id, title, team, priority };
+      // A run sent back may find the request the first one filed.
+      const before = (await getItem(id))?.requestId;
+      const request =
+        (before && (await getRequest(before))) ||
+        (await createRequest(
+          RequestInput.parse(
+            toRequest({ type: kind, data } as ExtractedDocument),
+          ),
+        ));
+      await updateItem(id, { requestId: request.id });
+      const { title, team, priority } = request;
+      return { id: request.id, title, team, priority };
     });
 
     await step.run("attach", () =>

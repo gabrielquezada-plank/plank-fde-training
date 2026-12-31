@@ -197,12 +197,15 @@ export async function answer({
   owner,
   replyTo,
   from,
+  maxRetries,
   ...who
 }: {
   /** The channel's id for the message. */
   id: string;
   text: string;
   conversation: string;
+  /** Tries after a failed model call; 0 when the caller runs it again. */
+  maxRetries?: number;
 } & Omit<Conversation, "id" | "messages"> &
   Pick<Parameters<typeof prepare>[0], "user" | "person" | "caller">) {
   const copy = (await openConversation(conversation, owner)) ?? [];
@@ -218,7 +221,9 @@ export async function answer({
     conversation: { id: conversation, owner, channel, replyTo, from },
     messages: [...before.filter((message) => message.id !== id), question],
   });
-  const result = await withTrace(turn.trace, () => generateText(turn.settings));
+  const result = await withTrace(turn.trace, () =>
+    generateText({ ...turn.settings, maxRetries }),
+  );
   const reply =
     result.text.trim() || "I couldn't answer that. Try asking another way.";
   await addMessages(conversation, owner, channel, [

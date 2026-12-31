@@ -13,10 +13,6 @@ vi.mock("next/cache", async (original) => ({
   ...(await original<typeof import("next/cache")>()),
   refresh: vi.fn(),
 }));
-vi.mock("@/lib/visitor", async (original) => ({
-  ...(await original<typeof import("@/lib/visitor")>()),
-  visitorId: async () => "visitor-1",
-}));
 
 const send = vi.spyOn(inngest, "send");
 
@@ -58,7 +54,7 @@ describe("uploadDocuments", () => {
         items.map(({ id }) =>
           expect.objectContaining({
             name: "document/received",
-            data: { id, uploader: "visitor-1" },
+            data: { id, uploader: expect.stringMatching(/^user:/) },
           }),
         ),
       ),

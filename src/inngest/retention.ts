@@ -2,6 +2,7 @@ import { cron } from "inngest";
 
 import { inngest } from "@/inngest/client";
 import { retentionRequested } from "@/inngest/events";
+import { keepLetter } from "@/lib/dead-letters";
 import { settings } from "@/lib/customer";
 import { query } from "@/lib/db";
 
@@ -29,6 +30,8 @@ const older = (column: string) =>
 export const retention = inngest.createFunction(
   {
     id: "retention",
+    concurrency: 1,
+    onFailure: (failure) => keepLetter("retention", failure),
     // 04:00 UTC, an hour after the tickets are reconciled.
     triggers: [cron("0 4 * * *"), retentionRequested],
   },
@@ -41,6 +44,7 @@ export const retention = inngest.createFunction(
       conversations,
       senders,
       messages,
+      deadLetters,
     } = settings.retentionDays;
     return {
       traces: await step.run("traces", () =>
@@ -89,6 +93,11 @@ export const retention = inngest.createFunction(
       ),
       outbound: await step.run("outbound", () =>
         count(`delete from outbound where ${older("created_at")}`, [messages]),
+      ),
+      deadLetters: await step.run("dead-letters", () =>
+        count(`delete from dead_letters where ${older("created_at")}`, [
+          deadLetters,
+        ]),
       ),
       linkCodes: await step.run("link-codes", () =>
         count("delete from link_codes where expires_at < now()"),

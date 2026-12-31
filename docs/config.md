@@ -528,6 +528,7 @@ How long each kind of row is kept, in days, is `retentionDays` in `content/defau
 | `conversations` | The server's copy of a chat, from its last message                                             | 30      |
 | `senders`       | A phone or Slack account that wrote, from its last message. One that opted out keeps only that | 90      |
 | `messages`      | What phones sent and the replies to them, beside the chat's own copy                           | 30      |
+| `deadLetters`   | A background run that gave up, from when it did                                                | 30      |
 
 **When a contract asks for less,** put the windows that differ in the customer's file, build and
 deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:

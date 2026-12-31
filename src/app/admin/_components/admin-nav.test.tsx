@@ -52,6 +52,13 @@ describe("AdminNav", () => {
     );
   });
 
+  it("offers Jobs to admins only", () => {
+    const shown = (role: "agent" | "admin") =>
+      linkTo(renderToStaticMarkup(<AdminNav role={role} />), "/admin/jobs");
+    expect(shown("admin")).not.toBe("");
+    expect(shown("agent")).toBe("");
+  });
+
   it("highlights Assistant on /admin/assistant", () => {
     navigation.segment = "assistant";
     const html = renderToStaticMarkup(<AdminNav />);

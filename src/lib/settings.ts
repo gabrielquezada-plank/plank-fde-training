@@ -67,6 +67,8 @@ const RetentionDays = z.strictObject({
   senders: Days,
   /** What phones sent, and the replies to them. */
   messages: Days,
+  /** A run that gave up, from when it did. */
+  deadLetters: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */

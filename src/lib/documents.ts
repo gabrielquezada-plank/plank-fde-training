@@ -55,9 +55,11 @@ export async function classify(
   source: Source,
   model: LanguageModel,
   web: WebOptions = {},
+  maxRetries?: number,
 ): Promise<{ kind: Kind; usage: Usage }> {
   const result = await generateText({
     model,
+    maxRetries,
     system:
       "You sort incoming documents. Name the kind of the document the user sends, by its form and purpose.",
     messages: [{ role: "user", content: await content(source, web) }],
@@ -351,12 +353,13 @@ export async function read(
   kind: Kind,
   model: LanguageModel,
   web: WebOptions = {},
+  maxRetries?: number,
 ): Promise<Extraction<Record<string, unknown>>> {
   const { data, confidence, review, ...rest } = await extract(
     source,
     schemas[kind],
     model,
-    { web },
+    { web, maxRetries },
   );
   if (kind === "contract" && source.kind === "word") {
     return {
