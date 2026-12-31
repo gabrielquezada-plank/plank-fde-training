@@ -35,6 +35,7 @@
     "routes": "node --env-file-if-exists=.env.local --import tsx cli/routes.ts",
     "extract:eval": "node --env-file-if-exists=.env.local --import tsx cli/extract-eval.ts",
     "formats": "DATABASE_URL=memory:// node --env-file-if-exists=.env.local --import tsx cli/formats.ts",
+    "load": "node --env-file-if-exists=.env.local --import tsx cli/load.ts",
     "video": "node --env-file-if-exists=.env.local --import tsx cli/video.ts",
     "check": "turbo run generate:check lint format:check typecheck test build --output-logs=new-only"
   },

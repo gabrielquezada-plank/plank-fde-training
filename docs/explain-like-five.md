@@ -554,3 +554,10 @@ times, waiting longer each time. When trying again can't help, such as a torn pa
 once. Work that gives up isn't lost: it goes on a list called Jobs, with whose it was and what went wrong. An
 admin fixes the cause and presses "Send back", which works once. Once an hour, WorkBot tells the team in charge how
 many new ones arrived. Nobody can hide one from the list. Each disappears by itself after 30 days.
+
+**Testing the Queue (a fire drill).** Saying the line is fair isn't proof, so we tried it. A pretend customer dropped
+off 300 papers at once, 100 of them torn, and 4 others came in behind with 50 each. The 4 were done in about a
+minute, while the big pile took 5. Every torn paper landed on the list of problems, and nothing went missing. The
+drill can be run again at any time: it is free with a pretend reader, and about 20 cents with the real one. It also
+showed that one big pile on its own goes slower than it could, which we accept so that small senders wait less.
+And if papers ever sit unread for over 30 minutes, WorkBot now tells the team in charge.

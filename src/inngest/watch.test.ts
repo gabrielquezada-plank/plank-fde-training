@@ -10,6 +10,7 @@ beforeEach(async () => {
   await query("delete from traces");
   await query("delete from notifications");
   await query("delete from dead_letters");
+  await query("delete from inbox");
 });
 
 /** One traced call, made the given hours ago. */
@@ -95,6 +96,25 @@ describe("watch", () => {
         recipient: "operations",
         message: "2 jobs gave up in the last hour.",
         link: "/admin/jobs",
+      }),
+    ]);
+  });
+});
+
+describe("the queue", () => {
+  it("raises one alert for the documents unread for over 30 minutes", async () => {
+    await query(
+      `insert into inbox (name, media_type, bytes, uploader, status, updated_at)
+       select 'a.pdf', 'application/pdf', '', 'user:1', status,
+         now() - make_interval(mins => mins)
+       from (values ('received', 29), ('received', 31), ('received', 90),
+         ('awaiting_review', 90)) as rows (status, mins)`,
+    );
+    expect((await run()).result).toEqual({ alerts: 1 });
+    expect(await listNotifications()).toEqual([
+      expect.objectContaining({
+        message: "2 documents have waited over 30 minutes to be read.",
+        link: "/admin/inbox",
       }),
     ]);
   });

@@ -80,9 +80,50 @@ and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps
 - **An error the provider marks as final** (`failFast`), such as a malformed PDF, ends the run at once.
 - **A run that gives up leaves a dead letter** at `/admin/jobs`, for 30 days. An admin can send it back once. If
   it fails again it leaves a new letter. The hourly watch tells the alert team how many arrived.
+- **A queue that falls behind raises an alert.** The hourly watch tells the alert team how many documents have
+  waited over 30 minutes to be read. The watch runs on Inngest too, so it can't say that Inngest itself stopped.
 - **Inngest's plan has a limit of its own** for the whole account: 5 steps at once on the free plan and 100 on
   Pro ([pricing](https://www.inngest.com/pricing), read on 2026-12-31). Its docs don't say what happens to a
   function whose limit is higher than the plan's, so look at its dashboard after a deploy.
+
+### The load test
+
+`pnpm load` floods the document queue: one noisy sender queues 300 PDFs, 100 of them broken, and then 4 others
+queue 50 each. It builds the app and runs it with an Inngest dev server and a database of its own, and fails when a
+document is lost, unfinished or in the wrong place. Run once with Haiku on 2026-12-31, on an Apple M3:
+
+| Sender | Sent | Stored | For review | Failed | Dead letters | p50 s | p95 s | Last s |
+| ------ | ---- | ------ | ---------- | ------ | ------------ | ----- | ----- | ------ |
+| noisy  | 300  | 200    | 0          | 100    | 100          | 154.0 | 286.3 | 295.6  |
+| a      | 50   | 50     | 0          | 0      | 0            | 34.2  | 64.4  | 66.7   |
+| b      | 50   | 50     | 0          | 0      | 0            | 35.2  | 65.4  | 68.4   |
+| c      | 50   | 50     | 0          | 0      | 0            | 33.9  | 67.4  | 69.9   |
+| d      | 50   | 50     | 0          | 0      | 0            | 34.2  | 64.8  | 67.7   |
+
+All 500 were queued in 0.13 s. The 900 model calls cost $0.1962, and no rate limit refused one. The times run
+from a document's arrival to its last change of status, so they include the wait. A percentile is the nearest rank.
+
+**What it shows:** the others finished within 70 s, while the noisy sender's backlog took 296 s. The dead letters are
+exactly the broken PDFs, each after one call, and nothing was lost.
+
+**The limit of 2 for each sender stays.** We compared it with 5 on the free stand-in, one run each. The stand-in is
+faster than Haiku, so compare these times only with each other:
+
+| Limit for each sender | The others' p50 | The others' last | Everything |
+| --------------------- | --------------- | ---------------- | ---------- |
+| 2                     | 8 s             | 15 s             | 62 s       |
+| 5                     | 11 to 13 s      | 24 s             | 29 s       |
+
+With 5 the batch ends in half the time, and everybody else waits about half as long again. People who send a few
+documents matter more than a bulk run. The price is that 8 of the 10 places stay empty once the others are done.
+
+**What it doesn't show:**
+
+- Fairness in general. It is one mix of senders, and Inngest orders the work under one key on a best-effort basis.
+- Inngest Cloud, where the plan's own limit applies. This was its dev server.
+- `POST /api/documents`. The documents go in through the functions it calls, because 500 posts would meet each
+  caller's hourly limit.
+- Real documents. These are one-page typed invoices, so none needed a reviewer.
 
 ### Workflows
 

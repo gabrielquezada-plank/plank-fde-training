@@ -844,3 +844,21 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Date:** 2026-12-31. [`src/lib/dead-letters.ts`](../../src/lib/dead-letters.ts),
   [`src/inngest/fail-fast.ts`](../../src/inngest/fail-fast.ts),
   [`docs/execution.md`](../../docs/execution.md)
+
+## D44
+
+**A sender keeps 2 places in the document queue, even when the others are empty.**
+
+- **Why:** measured with 500 documents. With 2, the 4 small senders finished within 70 s of a 296 s backlog. On a
+  free stand-in for the model, 5 places cut the batch from 62 s to 29 s, but the others' last document went from
+  15 s to 24 s. People who send a few documents matter more than one bulk upload.
+- **What it costs:** once the others are done, a bulk sender uses 2 of the 10 places, so its batch takes longer
+  than it has to. Lending the empty places, or a lower priority for bulk work, would fix that. Neither is built.
+- **The test is free unless asked:** `pnpm load` uses a stand-in, and only `--paid` spends money (about $0.20).
+- **A slow queue raises an alert:** a failure left a dead letter, but a backlog was silent. The hourly watch now says
+  how many documents have waited over 30 minutes to be read. It runs on Inngest, so it is silent when Inngest is
+  down.
+- **Not known:** how Inngest Cloud shares the places. The measurement is from its dev server.
+- **To reverse:** change the limit in [`src/inngest/document-approval.ts`](../../src/inngest/document-approval.ts) and
+  run `pnpm load` again.
+- **Date:** 2026-12-31. [`docs/execution.md`](../../docs/execution.md#the-load-test)
