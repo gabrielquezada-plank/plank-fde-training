@@ -45,10 +45,15 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 
 ### Streams
 
-| Operation       | Why it is a stream                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| `/api/chat`     | The person reads the reply as it is written, over server-sent events. It has up to 60 seconds |
-| `/api/generate` | A dashboard is drawn as its lines arrive. It has up to 60 seconds                             |
+| Operation               | Why it is a stream                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/api/chat`             | The person reads the reply as it is written, over server-sent events. It has up to 60 seconds                    |
+| `/api/chat/[id]/stream` | A page that lost a chat reply reads it again from its start, and follows it to its end. `DELETE` stops the reply |
+| `/api/generate`         | A dashboard is drawn as its lines arrive. It has up to 60 seconds                                                |
+
+A chat reply outlives its page ([how](architecture.md#three-flows)). Closing the page doesn't stop it: it is finished
+and saved, within the same 60 seconds, and paid for. Stop does, by taking the reply's copy away, which its writer notices
+within about a second.
 
 ### Jobs
 

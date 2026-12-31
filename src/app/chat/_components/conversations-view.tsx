@@ -28,12 +28,15 @@ import { cn } from "cn";
 export function ConversationsView({
   assistant,
   newId,
+  underWay,
   owner,
   numbers = {},
 }: {
   /** The assistant's name, from the customer's file. */
   assistant: string;
   newId: string;
+  /** The conversation whose reply is still being written, to go back to. */
+  underWay?: string;
   /** The signed-in user's id, whose own list this is. */
   owner?: string;
   /** The assistant's phone numbers, for the links that open an app. */
@@ -44,7 +47,10 @@ export function ConversationsView({
     () => getConversations(owner),
     getServerConversations,
   );
-  const [activeId, setActiveId] = useState(newId);
+  const [chosen, setActiveId] = useState<string>();
+  // Only one this browser started: it may be another device's.
+  const resumes = conversations.some((c) => c.id === underWay);
+  const activeId = chosen ?? (underWay && resumes ? underWay : newId);
   const active = conversations.find((c) => c.id === activeId);
 
   // A chat deleted during a reply still reports its messages as it closes.
@@ -156,6 +162,7 @@ export function ConversationsView({
           id={activeId}
           initialMessages={active?.messages}
           onMessages={onMessages}
+          resume
           className="min-h-0 flex-1 rounded-lg border"
         />
         {active && (

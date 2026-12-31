@@ -6,6 +6,7 @@ import { CONSUMERS, retentionRequested } from "@/inngest/events";
 import { keepLetter } from "@/lib/dead-letters";
 import { settings } from "@/lib/customer";
 import { query } from "@/lib/db";
+import { DELETE_LEFTOVERS } from "@/lib/resumable";
 
 /** Runs a delete or an update, and returns how many rows it touched. */
 async function count(statement: string, params: unknown[] = []) {
@@ -111,6 +112,7 @@ export const retention = inngest.createFunction(
           [events, CONSUMERS.join(), CONSUMERS.length],
         ),
       ),
+      replyParts: await step.run("reply-parts", () => count(DELETE_LEFTOVERS)),
       linkCodes: await step.run("link-codes", () =>
         count("delete from link_codes where expires_at < now()"),
       ),

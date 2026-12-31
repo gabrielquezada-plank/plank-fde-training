@@ -42,4 +42,22 @@ describe("ConversationsView", () => {
     expect(markup).toContain('aria-label="Delete conversation: Leave policy"');
     expect(markup).not.toContain("No saved chats yet.");
   });
+
+  it("opens the chat whose reply is under way, when this browser has it", () => {
+    list.length = 0;
+    list.push({ id: "c1", title: "Leave policy", messages: [] });
+    const open = (underWay?: string) =>
+      renderToStaticMarkup(
+        <ConversationsView
+          assistant="WorkBot"
+          newId="new"
+          underWay={underWay}
+        />,
+      ).includes('aria-current="page"');
+
+    expect(open("c1")).toBe(true);
+    // Started on another device, or no reply at all: a new chat.
+    expect(open("c2")).toBe(false);
+    expect(open()).toBe(false);
+  });
 });

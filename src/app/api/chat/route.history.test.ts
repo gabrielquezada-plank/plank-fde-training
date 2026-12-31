@@ -21,11 +21,15 @@ vi.mock("@/lib/visitor", async (original) => ({
   visitorId: async () => visitor.id,
 }));
 vi.mock("next/server", () => ({
-  after: (callback: () => Promise<unknown>) => pending.push(callback()),
+  after: (work: Promise<unknown>) => pending.push(work),
 }));
 vi.mock("@/lib/memory", async (original) => ({
   ...(await original<typeof import("@/lib/memory")>()),
   extractMemories: async () => [],
+}));
+// An ended reply's copy waits a second for its readers; there are none here.
+vi.mock("node:timers/promises", () => ({
+  setTimeout: () => new Promise((resolve) => setTimeout(resolve, 5)),
 }));
 vi.mock("@/lib/routing", async (original) => ({
   ...(await original<typeof import("@/lib/routing")>()),
@@ -145,23 +149,27 @@ describe("POST /api/chat over the server's copy", () => {
     expect(await stored()).toEqual(["q1", "r1", "q2", replyId]);
   });
 
-  it("saves nothing of a turn that failed, or that the person stopped", async () => {
+  it("saves nothing of a turn that failed", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await ask([q1], undefined, says("I can", true));
     expect(await stored()).toEqual([]);
 
-    model.current = says("I can");
-    const body = (await POST(request([q1]))).body!.getReader();
-    await body.read();
-    await body.cancel();
-    await Promise.all(pending.splice(0));
-    expect(await stored()).toEqual([]);
     error.mockRestore();
 
     // The half reply is in the browser, and comes with the next question.
     const half = message("half", "assistant", "I can");
     expect((await ask([q1, half, q2])).read).toContain("I can");
     expect(await stored()).toHaveLength(4);
+  });
+
+  it("saves the whole reply when the page closes in the middle of it", async () => {
+    model.current = says("I can.");
+    const body = (await POST(request([q1]))).body!.getReader();
+    await body.read();
+    await body.cancel();
+    await Promise.all(pending.splice(0));
+    const saved = await history.readConversation("c1", "ana");
+    expect(saved?.map(textOf)).toEqual([textOf(q1), "I can."]);
   });
 
   it("answers a question sent again after its reply was saved", async () => {

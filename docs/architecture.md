@@ -124,7 +124,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up), `events` (that a request was filed, written with it) with `event_offsets` (how far each consumer has read, D45, [`execution.md`](execution.md#events)) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `reply_parts` (a web reply while it is written, D46), `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up), `events` (that a request was filed, written with it) with `event_offsets` (how far each consumer has read, D45, [`execution.md`](execution.md#events)) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -175,7 +175,11 @@ up with their measurements in [`data-layer.md`](data-layer.md).
    message, cached. The memory note and summary are a second system message.
 6. **Answer:** the model streams, calling knowledge tools for up to 8 rounds. Every call is
    written to `traces` (`lib/tracing.ts`).
-7. **After:** once the reply has gone out, the turn is added to the server's copy, unless it failed or
+7. **Copy:** while the reply streams, `lib/resumable.ts` writes it to `reply_parts` about every tenth of a
+   second. A page that reloads gets `GET /api/chat/<id>/stream`: the parts from the first, then new ones every
+   200 ms until the end, or 204 when no reply is under way. The chat page goes back to that conversation by
+   itself. Stop deletes the parts, and the writer, which finds them gone, aborts the model.
+8. **After:** once the reply has ended, also when nobody is reading, the turn is added to the server's copy, unless it failed or
    was stopped. Haiku extracts new facts from the turn into
    `memories`, for the next conversation.
 

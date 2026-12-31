@@ -13,7 +13,7 @@ const models = vi.hoisted(() => ({
   reply: undefined as unknown,
   small: undefined as unknown,
 }));
-// after() runs its callback once the response is sent; here, straight away.
+// after() keeps the function alive for this work; here, the test waits for it.
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 
 vi.mock("@/lib/visitor", async (importOriginal) => ({
@@ -21,7 +21,11 @@ vi.mock("@/lib/visitor", async (importOriginal) => ({
   visitorId: async () => visitor.id,
 }));
 vi.mock("next/server", () => ({
-  after: (callback: () => Promise<unknown>) => pending.push(callback()),
+  after: (work: Promise<unknown>) => pending.push(work),
+}));
+// An ended reply's copy waits a second for its readers; there are none here.
+vi.mock("node:timers/promises", () => ({
+  setTimeout: () => new Promise((resolve) => setTimeout(resolve, 5)),
 }));
 vi.mock("@/lib/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/routing")>()),

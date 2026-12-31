@@ -75,20 +75,26 @@ export async function addMessages(
   );
 }
 
-/** Deletes one of the person's conversations. */
+/** Deletes one of the person's conversations, and stops its reply. */
 export async function deleteConversation(
   id: string,
   person: string,
 ): Promise<void> {
-  await query("delete from conversations where id = $1 and person = $2", [
-    id,
-    person,
-  ]);
+  await query(
+    `with replies as (
+       delete from reply_parts where conversation = $1 and person = $2)
+     delete from conversations where id = $1 and person = $2`,
+    [id, person],
+  );
 }
 
 /** Deletes every conversation of the person, whatever browser it's in. */
 export async function deleteConversations(person: string): Promise<void> {
-  await query("delete from conversations where person = $1", [person]);
+  await query(
+    `with replies as (delete from reply_parts where person = $1)
+     delete from conversations where person = $1`,
+    [person],
+  );
 }
 
 /*

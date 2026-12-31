@@ -531,6 +531,8 @@ How long each kind of row is kept, in days, is `retentionDays` in `content/defau
 | `deadLetters`   | A background run that gave up, from when it did                                                | 30      |
 | `events`        | A request's event, once both consumers have read it                                            | 30      |
 
+The copy of a chat reply while it is written (`reply_parts`) has no field: it goes a second after the reply is saved.
+
 **When a contract asks for less,** put the windows that differ in the customer's file, build and
 deploy. The others keep the defaults. Harbor Dental keeps traces for 30 days:
 

@@ -40,6 +40,7 @@ const NOTHING = {
   outbound: 0,
   deadLetters: 0,
   events: 0,
+  replyParts: 0,
   linkCodes: 0,
   chatState: 0,
   sessions: 0,
@@ -158,6 +159,7 @@ beforeEach(async () => {
     "dead_letters",
     "events",
     "event_offsets",
+    "reply_parts",
     "link_codes",
     "chat_state",
     "users",
@@ -197,6 +199,11 @@ describe("retention", () => {
          ('old', '1', now() - interval '1 second'),
          ('new', '1', now() + interval '1 minute')`,
     );
+    await query(
+      `insert into reply_parts (reply, n, conversation, person, body, created_at)
+       values ('cut', 0, 'c1', 'v1', '', now() - interval '61 seconds'),
+         ('new', 0, 'c1', 'v1', '', now())`,
+    );
     for (const days of aged(measurements)) {
       await read(days);
       await synced(days);
@@ -231,6 +238,7 @@ describe("retention", () => {
       outbound: 1,
       deadLetters: 1,
       events: 1,
+      replyParts: 1,
       linkCodes: 1,
       chatState: 1,
       sessions: 1,
@@ -246,6 +254,7 @@ describe("retention", () => {
       "outbound",
       "dead_letters",
       "events",
+      "reply_parts",
       "link_codes",
       "chat_state",
       "sessions",

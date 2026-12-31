@@ -313,6 +313,18 @@ export const SCHEMA: readonly string[] = [
     updated_at timestamptz not null default now(),
     primary key (tenant, id)
   )`,
+  // A web reply while it is written (src/lib/resumable.ts), gone a second
+  // after it ends. No body marks the end.
+  `create table if not exists reply_parts (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    reply text not null,
+    n int not null,
+    conversation text not null,
+    person text not null,
+    body text,
+    created_at timestamptz not null default now(),
+    primary key (tenant, reply, n)
+  )`,
   // Each sender on each channel (src/lib/channels.ts): the person behind it
   // and the conversation it continues, its own until a code links it.
   `create table if not exists channels (

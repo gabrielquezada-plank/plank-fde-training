@@ -35,6 +35,11 @@ vi.mock("@/lib/visitor", async (original) => ({
   visitorId: async () => VISITOR,
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
+// Its own call to the model would take a line of the next turn's script.
+vi.mock("@/lib/memory", async (original) => ({
+  ...(await original<typeof import("@/lib/memory")>()),
+  extractMemories: async () => [],
+}));
 
 const { POST } = await import("@/app/api/chat/route");
 
