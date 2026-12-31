@@ -862,3 +862,25 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **To reverse:** change the limit in [`src/inngest/document-approval.ts`](../../src/inngest/document-approval.ts) and
   run `pnpm load` again.
 - **Date:** 2026-12-31. [`docs/execution.md`](../../docs/execution.md#the-load-test)
+
+## D45
+
+**A request and its event are one write, and whoever cares about it reads the event.**
+
+- **Why:** the code that filed a request also had to call the analytics, by hand in 5 places, and nobody told the
+  team. An event sent after the write can be lost, and one sent before it can be about nothing.
+- **How:** one SQL statement writes both rows. 2 consumers, notifications and analytics, each read the events in
+  order from their own position in Postgres.
+- **When:** right after a request is filed, and every 15 minutes. The course's every minute would pass Inngest's
+  free plan and never let the Neon database sleep. An event waits up to 15 minutes only when the first try missed it.
+- **Who hears:** the team, for every request, also one filed by someone on it, because WorkBot doesn't know who is on
+  which team. The notice is a row in the outbox: nothing sends mail yet.
+- **A deleted request is skipped,** by the notice and the analytics.
+- **Analytics keeps the browser's random id,** so a visit can still be tied to its request. The numbers rise from this
+  change on: `POST /api/requests` and hand-offs weren't counted before. The cost of a document filed from the page
+  is no longer sent; it is in the traces.
+- **Kept 30 days,** and never deleted before both consumers have read it.
+- **What it costs:** 2 tables, and a rule about transactions that a restore on another server has to respect.
+- **To reverse:** make `fileRequest` a plain insert and call `track` where requests are filed.
+- **Date:** 2026-12-31. [`src/lib/events.ts`](../../src/lib/events.ts),
+  [`docs/execution.md`](../../docs/execution.md#events)

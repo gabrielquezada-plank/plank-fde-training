@@ -5,7 +5,6 @@ import {
   type TriageFailed,
 } from "@/app/api/intake/types";
 import { logError } from "@/lib/redact";
-import { track } from "@/lib/analytics";
 import { intake } from "@/lib/intake";
 import { rateLimited } from "@/lib/rate-limit";
 import type { WorkRequest } from "@/lib/request-model";
@@ -64,12 +63,5 @@ export async function POST(request: Request) {
     );
   }
 
-  // The form's event, so the intake funnel counts both channels.
-  await track("request_submitted", {
-    requestId: created.id,
-    team: created.team,
-    priority: created.priority,
-    channel: "api",
-  });
   return Response.json(created satisfies PostResponse, { status: 201 });
 }

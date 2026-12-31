@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { z } from "zod";
 
 import { query } from "@/lib/db";
+import { fileRequest, type RequestChannel } from "@/lib/events";
 import { sortOf, type RequestFilters } from "@/lib/request-filters";
 import { customer } from "@/lib/customer";
 import {
@@ -31,14 +32,21 @@ const isId = (id: string) => z.uuid().safeParse(id).success;
 
 const parse = (rows: unknown[]) => rows.map((row) => WorkRequest.parse(row));
 
-/** Validates the input, stores the request and returns it as stored. */
-export async function createRequest(input: RequestInput): Promise<WorkRequest> {
+/**
+ * Validates the input, stores the request with its event, and returns it as
+ * stored. channel says how it came in.
+ */
+export async function createRequest(
+  input: RequestInput,
+  channel: RequestChannel = "other",
+): Promise<WorkRequest> {
   const { title, details, team, priority } = RequestInput.parse(input);
-  const rows = await query(
+  const rows = await fileRequest(
     `insert into requests (title, details, team, priority)
      values ($1, $2, $3, $4)
      returning ${COLUMNS}`,
     [title, details, team, priority],
+    channel,
   );
   return parse(rows)[0];
 }

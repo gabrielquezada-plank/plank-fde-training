@@ -16,7 +16,7 @@ import {
 } from "@/lib/dead-letters";
 
 // UTC so the server renders the same text wherever it runs.
-const time = new Intl.DateTimeFormat("en-GB", {
+export const time = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   hour: "2-digit",

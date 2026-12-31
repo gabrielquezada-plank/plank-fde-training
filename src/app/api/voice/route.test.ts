@@ -7,7 +7,6 @@ import {
   PostResponse,
   VoiceFailed,
 } from "@/app/api/voice/types";
-import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 
@@ -21,7 +20,6 @@ vi.mock("@/lib/routing", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/routing")>();
   return { ...actual, modelFor: () => model.current };
 });
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 
 const { POST } = await import("@/app/api/voice/route");
 
@@ -67,8 +65,8 @@ const REPORT = {
 
 beforeEach(async () => {
   await query("delete from requests");
+  await query("delete from events");
   await query("delete from rate_limits");
-  vi.mocked(track).mockClear();
 });
 
 describe("POST /api/voice", () => {
@@ -81,10 +79,10 @@ describe("POST /api/voice", () => {
     expect(PostResponse.parse(await response.json())).toEqual({
       say: "Who is affected?",
     });
-    expect(track).not.toHaveBeenCalled();
+    expect(await query("select 1 from events")).toEqual([]);
   });
 
-  it("answers 201 with the filing line and the request, and tracks it", async () => {
+  it("answers 201 with the filing line and the request, and writes its event", async () => {
     model.current = scripted(
       { say: "Thanks, I'm filing it.", done: true },
       {
@@ -104,12 +102,19 @@ describe("POST /api/voice", () => {
       team: "operations",
     });
     expect(body.say).toContain('the operations team as "Fix the warehouse');
-    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
-      requestId: body.request?.id,
-      team: "operations",
-      priority: "high",
-      channel: "voice",
-    });
+    expect(await query("select topic, version, data from events")).toEqual([
+      {
+        topic: "request.created",
+        version: 1,
+        data: {
+          requestId: body.request?.id,
+          team: "operations",
+          priority: "high",
+          channel: "voice",
+          visitor: null,
+        },
+      },
+    ]);
   });
 
   it("answers 400 for bad input, without calling the model", async () => {

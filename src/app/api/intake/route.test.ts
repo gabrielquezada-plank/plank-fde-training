@@ -7,7 +7,6 @@ import {
   PostResponse,
   TriageFailed,
 } from "@/app/api/intake/types";
-import { track } from "@/lib/analytics";
 import { query } from "@/lib/db";
 import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 import { listRequests } from "@/lib/requests";
@@ -22,7 +21,6 @@ vi.mock("@/lib/routing", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/routing")>();
   return { ...actual, modelFor: () => model.current };
 });
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 
 const { POST } = await import("@/app/api/intake/route");
 
@@ -59,8 +57,8 @@ const EMAIL =
 
 beforeEach(async () => {
   await query("delete from requests");
+  await query("delete from events");
   await query("delete from rate_limits");
-  vi.mocked(track).mockClear();
   model.current = triageModel({
     title: "Badge printer out of labels",
     body: "The lobby badge printer has had no labels since Monday.",
@@ -70,7 +68,7 @@ beforeEach(async () => {
 });
 
 describe("POST /api/intake", () => {
-  it("triages the message, answers 201 with the request and tracks it", async () => {
+  it("triages the message, answers 201 with the request and writes its event", async () => {
     const response = await post({ message: EMAIL });
 
     expect(response.status).toBe(201);
@@ -81,12 +79,19 @@ describe("POST /api/intake", () => {
       priority: "high",
     });
     expect((await listRequests()).map((r) => r.id)).toEqual([created.id]);
-    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
-      requestId: created.id,
-      team: "operations",
-      priority: "high",
-      channel: "api",
-    });
+    expect(await query("select topic, version, data from events")).toEqual([
+      {
+        topic: "request.created",
+        version: 1,
+        data: {
+          requestId: created.id,
+          team: "operations",
+          priority: "high",
+          channel: "api",
+          visitor: null,
+        },
+      },
+    ]);
   });
 
   it.each([
@@ -113,7 +118,7 @@ describe("POST /api/intake", () => {
       expect(issues[0].path).toEqual(path);
       expect(issues[0].message).toEqual(message);
       expect(await listRequests()).toEqual([]);
-      expect(track).not.toHaveBeenCalled();
+      expect(await query("select 1 from events")).toEqual([]);
     },
   );
 
@@ -138,7 +143,7 @@ describe("POST /api/intake", () => {
     );
     logged.mockRestore();
     expect(await listRequests()).toEqual([]);
-    expect(track).not.toHaveBeenCalled();
+    expect(await query("select 1 from events")).toEqual([]);
   });
 
   it("answers 429 with Retry-After, without calling the model, once the caller is over the limit", async () => {

@@ -16,6 +16,29 @@ export const METHOD_HEADER = "x-workbot-method";
 /** Event properties name records, such as requestId and team. */
 export type Properties = Record<string, string | number | boolean | null>;
 
+/** Sends one event to PostHog now, and returns its answer. */
+export function capture(
+  event: string,
+  visitor: string | null,
+  properties: Properties,
+  timestamp: Date,
+): Promise<Response> {
+  return fetch(`${POSTHOG_HOST}/i/v0/e/`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      api_key: POSTHOG_KEY,
+      event,
+      // PostHog needs a distinct id, so an unknown caller is "anonymous" here.
+      // Only analytics does this: visitorId() itself never invents an id.
+      distinct_id: visitor ?? "anonymous",
+      properties,
+      timestamp: timestamp.toISOString(),
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
 /**
  * Sends one event to PostHog, after the response has gone out, as the visitor
  * in the visitor cookie. Name events in snake_case, such as request_submitted.
@@ -43,25 +66,12 @@ export async function track(
   ) {
     return;
   }
-  const key = POSTHOG_KEY;
-  // PostHog needs a distinct id, so an unknown caller is "anonymous" here.
-  // Only analytics does this: visitorId() itself never invents an id.
-  const visitor = (await visitorId()) ?? "anonymous";
-  const timestamp = new Date().toISOString();
+  const visitor = (await visitorId()) ?? null;
+  const timestamp = new Date();
 
   after(async () => {
     try {
-      const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          api_key: key,
-          event,
-          distinct_id: visitor,
-          properties,
-          timestamp,
-        }),
-      });
+      const response = await capture(event, visitor, properties, timestamp);
       if (!response.ok) {
         console.error(`PostHog rejected ${event}: ${response.status}`);
       }

@@ -21,6 +21,6 @@ describe("GET /api/inngest", () => {
     expect(body.mode).toBe("dev");
     // Each of the 7, and its failure handler, which the engine runs as a
     // function of its own.
-    expect(body.function_count).toBe(14);
+    expect(body.function_count).toBe(16);
   });
 });

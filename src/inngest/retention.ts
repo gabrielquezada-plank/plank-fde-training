@@ -1,7 +1,8 @@
 import { cron } from "inngest";
 
 import { inngest } from "@/inngest/client";
-import { retentionRequested } from "@/inngest/events";
+import { CONSUMERS, retentionRequested } from "@/inngest/events";
+
 import { keepLetter } from "@/lib/dead-letters";
 import { settings } from "@/lib/customer";
 import { query } from "@/lib/db";
@@ -45,6 +46,7 @@ export const retention = inngest.createFunction(
       senders,
       messages,
       deadLetters,
+      events,
     } = settings.retentionDays;
     return {
       traces: await step.run("traces", () =>
@@ -98,6 +100,16 @@ export const retention = inngest.createFunction(
         count(`delete from dead_letters where ${older("created_at")}`, [
           deadLetters,
         ]),
+      ),
+      // Never one that a consumer still has to read, however old.
+      events: await step.run("events", () =>
+        count(
+          `delete from events where ${older("created_at")}
+             and (select count(*) from event_offsets o
+                  where o.consumer = any(string_to_array($2, ','))
+                    and (o.tx, o.id) >= (events.tx, events.id)) = $3`,
+          [events, CONSUMERS.join(), CONSUMERS.length],
+        ),
       ),
       linkCodes: await step.run("link-codes", () =>
         count("delete from link_codes where expires_at < now()"),

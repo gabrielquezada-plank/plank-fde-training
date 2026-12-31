@@ -26,9 +26,9 @@ flowchart LR
     Gen["Written by pnpm generate from<br>content/entities: tables, APIs, pages"]
   end
   subgraph Inngest["Inngest"]
-    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply"]
+    Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply, deliver-events"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, dead_letters, vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, dead_letters, events, event_offsets,<br>vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -88,6 +88,7 @@ WorkBot is a hybrid. Each part uses the simplest pattern that handles its task.
 | Rule proposal (`lib/rule-proposal.ts`, `pnpm rule`)   | One structured call, checked by a parser        | Haiku, on the `claude-cli` subscription unless `--provider anthropic`        | none                                                                                                | a valid rule, or 2 attempts; a person's `--approve` writes it |
 | Ticket sync (`inngest/sync.ts`)                       | Scheduled workflows                             | none                                                                         | none                                                                                                | one pull every 15 minutes, one full reconcile at 03:00 UTC    |
 | Retention (`inngest/retention.ts`)                    | Scheduled workflow                              | none                                                                         | none                                                                                                | one pass at 04:00 UTC                                         |
+| Event delivery (`inngest/deliver-events.ts`)          | Background job                                  | none                                                                         | none                                                                                                | every event read; one that fails 3 times is set aside         |
 | Phone replies (`inngest/channel-reply.ts`)            | Event-driven workflow around the chat assistant | the chat's                                                                   | the chat's, for the sender's role                                                                   | a reply accepted or failed, or silence                        |
 
 The chat's tools follow the caller's role (`toolsFor`, `lib/tools.ts`). The public gets those in
@@ -123,7 +124,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up), `events` (that a request was filed, written with it) with `event_offsets` (how far each consumer has read, D45, [`execution.md`](execution.md#events)) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per

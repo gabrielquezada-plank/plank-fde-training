@@ -5,6 +5,7 @@ import { type Conversation, currentTrace } from "@/lib/caller";
 import { CHANNEL_LABELS, channelOf } from "@/lib/channel-model";
 import { customer } from "@/lib/customer";
 import { query } from "@/lib/db";
+import { fileRequest } from "@/lib/events";
 import { hit } from "@/lib/rate-limit";
 import { MAX_TITLE_LENGTH } from "@/lib/request-model";
 import { fromOutside, tool } from "@/lib/tool";
@@ -188,10 +189,10 @@ export const handOff = tool({
       `Reason, in ${customer.assistant}'s words: ${reason}\n\nThe conversation:\n${transcriptOf(messages)}`,
     )}`;
     // The index lets one of 2 calls at once file it.
-    const [row] = await query<{ id: string }>(
+    const [row] = await fileRequest<{ id: string }>(
       `insert into requests (title, details, team, priority, handoff, handoff_last)
        values ($1, $2, $3, 'high', $4, $5)
-       on conflict (tenant, handoff) do nothing returning id`,
+       on conflict (tenant, handoff) do nothing returning id, team, priority`,
       [
         title.length > MAX_TITLE_LENGTH
           ? `${title
@@ -204,6 +205,7 @@ export const handOff = tool({
         key,
         messages.at(-1)?.id,
       ],
+      "hand_off",
     );
     if (!row) return addTo((await openHandOff(key))!, key, messages, reason);
     const where = email ?? `${CHANNEL_LABELS[channel]}, in this conversation`;

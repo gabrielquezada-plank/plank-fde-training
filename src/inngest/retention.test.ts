@@ -26,6 +26,7 @@ const {
   senders,
   messages,
   deadLetters,
+  events,
 } = settings.retentionDays;
 const NOTHING = {
   traces: 0,
@@ -38,6 +39,7 @@ const NOTHING = {
   inbound: 0,
   outbound: 0,
   deadLetters: 0,
+  events: 0,
   linkCodes: 0,
   chatState: 0,
   sessions: 0,
@@ -54,6 +56,20 @@ const run = async () =>
 const HOUR = 1 / 24;
 const aged = (days: number) => [days + HOUR, days - HOUR];
 const ago = (param: string) => `now() - ${param}::float8 * interval '1 day'`;
+
+const happened = (days: number) =>
+  query(
+    `insert into events (topic, version, data, created_at)
+     values ('request.created', 1, '{}', ${ago("$1")})`,
+    [days],
+  );
+/** Moves a consumer to the end of the events. */
+const readTo = (consumer: string) =>
+  query(
+    `insert into event_offsets (consumer, tx, id)
+     select $1, tx, id from events order by tx desc, id desc limit 1`,
+    [consumer],
+  );
 
 const trace = (days: number) =>
   query(
@@ -140,6 +156,8 @@ beforeEach(async () => {
     "inbound",
     "outbound",
     "dead_letters",
+    "events",
+    "event_offsets",
     "link_codes",
     "chat_state",
     "users",
@@ -150,6 +168,15 @@ beforeEach(async () => {
 });
 
 describe("retention", () => {
+  it("keeps an event until every consumer has read it, however old", async () => {
+    await happened(events + 1);
+    expect(await run()).toEqual(NOTHING);
+    await readTo("notifications");
+    expect(await run()).toEqual(NOTHING);
+    await readTo("analytics");
+    expect(await run()).toEqual({ ...NOTHING, events: 1 });
+  });
+
   it("deletes what outlived its window, keeps the rest, and a second run deletes nothing", async () => {
     for (const days of aged(traces)) await trace(days);
     for (const days of aged(sheets)) await sheet(days);
@@ -157,6 +184,9 @@ describe("retention", () => {
     for (const days of aged(senders)) await sender(days);
     for (const days of aged(messages)) await exchange(days);
     for (const days of aged(deadLetters)) await letter(days);
+    for (const days of aged(events)) await happened(days);
+    await readTo("notifications");
+    await readTo("analytics");
     await query(
       `insert into link_codes (person, hash, conversation, expires_at) values
          ('v1', 'a', 'c1', now() - interval '1 second'),
@@ -200,6 +230,7 @@ describe("retention", () => {
       inbound: 1,
       outbound: 1,
       deadLetters: 1,
+      events: 1,
       linkCodes: 1,
       chatState: 1,
       sessions: 1,
@@ -214,6 +245,7 @@ describe("retention", () => {
       "inbound",
       "outbound",
       "dead_letters",
+      "events",
       "link_codes",
       "chat_state",
       "sessions",

@@ -69,6 +69,7 @@ const RetentionDays = z.strictObject({
   messages: Days,
   /** A run that gave up, from when it did. */
   deadLetters: Days,
+  events: Days,
 });
 
 /** What the product starts from; a customer's file may override each field. */

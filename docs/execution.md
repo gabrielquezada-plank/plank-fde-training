@@ -34,7 +34,7 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 | `/api/intake` and `submitRequest`                                                                                                                                                                                                                                                                                                                    | Filing a request, with 1 model call at most                                                                         |
 | `/api/voice`                                                                                                                                                                                                                                                                                                                                         | One turn of a call, 1 or 2 model calls. The caller is listening                                                     |
 | `POST /api/documents` and `/api/documents/[id]`                                                                                                                                                                                                                                                                                                      | The first checks the document, keeps it and answers 202. The second says how the reading goes                       |
-| `uploadDocuments`, `review`, `runReminders`, `sendLetterBack`                                                                                                                                                                                                                                                                                        | They write to the inbox or send an event, and a run does the work                                                   |
+| `uploadDocuments`, `review`, `runReminders`, `sendLetterBack`, `dispatchEvents`                                                                                                                                                                                                                                                                      | They write to the inbox or send an event, and a run does the work                                                   |
 | `/api/webhooks/github`, `/api/webhooks/twilio`, `/api/webhooks/twilio/status`                                                                                                                                                                                                                                                                        | A signature check and a write. The sender expects an answer within seconds                                          |
 | `/api/webhooks/slack`                                                                                                                                                                                                                                                                                                                                | It answers Slack at once, and the turn runs [after the response](#after-the-response)                               |
 | `/api/inngest`                                                                                                                                                                                                                                                                                                                                       | How the engine calls each step                                                                                      |
@@ -52,25 +52,26 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 
 ### Jobs
 
-| Operation       | When                                  | Why it is a job                                                                                   |
-| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `channel-reply` | a phone sends a message               | Twilio's webhook can't wait for the model. Only a failed step runs again, so a send costs no turn |
-| `reminders`     | daily at 09:00 UTC, or from the inbox | Nobody waits. Each notice is a step, so a retry doesn't send it twice                             |
-| `watch`         | hourly                                | It reads the traces and alerts                                                                    |
-| `sync`          | every 15 minutes                      | It copies the tickets that changed                                                                |
-| `reconcile`     | daily at 03:00 UTC                    | It compares every ticket                                                                          |
-| `retention`     | daily at 04:00 UTC                    | It deletes what has outlived its window, a step for each table                                    |
+| Operation        | When                                           | Why it is a job                                                                                   |
+| ---------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `channel-reply`  | a phone sends a message                        | Twilio's webhook can't wait for the model. Only a failed step runs again, so a send costs no turn |
+| `reminders`      | daily at 09:00 UTC, or from the inbox          | Nobody waits. Each notice is a step, so a retry doesn't send it twice                             |
+| `watch`          | hourly                                         | It reads the traces and alerts                                                                    |
+| `sync`           | every 15 minutes                               | It copies the tickets that changed                                                                |
+| `reconcile`      | daily at 03:00 UTC                             | It compares every ticket                                                                          |
+| `retention`      | daily at 04:00 UTC                             | It deletes what has outlived its window, a step for each table                                    |
+| `deliver-events` | after a request is filed, and every 15 minutes | Whoever filed it doesn't wait for the notice or the analytics                                     |
 
 Reading a document is a job as well. One made-up invoice was filed 4.8 s after it was sent: 1.4 s to classify it
 and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps of the workflow below.
 
 ### Limits and failures
 
-| Function                                               | Steps at once                | Tries after the first |
-| ------------------------------------------------------ | ---------------------------- | --------------------- |
-| `document-approval`                                    | 2 for each sender, 10 in all | 3                     |
-| `channel-reply`                                        | 1 for each phone, 20 in all  | 3                     |
-| `sync`, `reconcile`, `reminders`, `watch`, `retention` | 1 each                       | 3                     |
+| Function                                                                 | Steps at once                | Tries after the first |
+| ------------------------------------------------------------------------ | ---------------------------- | --------------------- |
+| `document-approval`                                                      | 2 for each sender, 10 in all | 3                     |
+| `channel-reply`                                                          | 1 for each phone, 20 in all  | 3                     |
+| `sync`, `reconcile`, `reminders`, `watch`, `retention`, `deliver-events` | 1 each                       | 3                     |
 
 - **A sender is a user**, from the admin inbox or from the API, by the id of whose session or key it was.
 - **What a limit counts** is steps running, not runs. A document waiting for a reviewer holds no place.
@@ -145,6 +146,39 @@ when the server stops or the work fails, it is lost.
 ### In the terminal
 
 The `pnpm` commands run until they finish, with the person watching. None is part of the deployed app.
+
+## Events
+
+`fileRequest` (`src/lib/events.ts`) writes a request and its `request.created` event in one SQL statement, so there
+is never one without the other, however the request was filed. 2 consumers read the events, each in order and from
+a position of its own in `event_offsets`: **notifications** tells the team in the outbox, and **analytics** sends
+`request_submitted` to PostHog.
+
+- **When:** right after the response that filed the request, and every 15 minutes for what that missed, or with
+  **Dispatch now** at `/admin/jobs`. The course checks every minute. That is 43,200 runs a month, each counted
+  again for every step, where Inngest's free plan includes
+  [50,000 executions](https://www.inngest.com/pricing), and it would keep a
+  [Neon database](https://neon.com/docs/introduction/scale-to-zero) from sleeping after its 5 idle minutes. Both
+  were read on 2026-12-31. Ours is 2,880 runs a month, at the ticket sync's own minutes, and one for each request.
+- **Twice is harmless.** A unique key on `notifications` holds one notice for each event. Analytics can count one
+  twice, if the server stops between the call and the move of its position.
+- **An event that fails 3 times**, 10 seconds apart, becomes a dead letter and the ones after it go on. Sending the
+  letter back runs that consumer alone. A version with no reader fails this way.
+- **A service that is out isn't a failure.** When PostHog can't be reached, or answers anything but a 400 or a 413,
+  its events wait, and "Behind" at `/admin/jobs` grows. Nothing alerts on that.
+- **A request deleted before its event is read** is skipped by both.
+- **Versions:** an event's shape is an API. A reader ignores fields it doesn't know. A change that would break one
+  is a new version, with a reader of its own beside the old one.
+
+**Never read events by id alone.** Ids are given out before a commit, so event 2 can appear before event 1. Each event
+keeps the transaction that wrote it, and a consumer reads only those older than every transaction still running
+(`pg_snapshot_xmin`). `src/lib/events.postgres.test.ts` holds one open and shows it, on the Postgres of this
+machine; it skips where there is none, as in CI. Two things follow:
+
+- A transaction left open anywhere on the server holds every event back until it ends.
+- After a dump is restored on **another server**, its transaction numbers start again, and new events would look
+  already read. Before the app starts there, run `update events set tx = '0'; update event_offsets set tx = '0';`
+  as the owner. Restore a dump taken when neither consumer was behind.
 
 ## Following a document
 

@@ -379,6 +379,31 @@ export const SCHEMA: readonly string[] = [
     sent_by text,
     primary key (tenant, run_id)
   )`,
+  // What happened, for whoever acts on it (src/lib/events.ts). tx is the
+  // transaction that wrote it: events are read in the order of tx, then id.
+  `create table if not exists events (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    id bigint generated always as identity,
+    tx xid8 not null default pg_current_xact_id(),
+    topic text not null,
+    version int not null,
+    data jsonb not null,
+    created_at timestamptz not null default now(),
+    primary key (tenant, id)
+  )`,
+  `create index if not exists events_order_idx on events (tenant, tx, id)`,
+  // The last event each consumer read, and how often the next one has failed.
+  `create table if not exists event_offsets (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    consumer text not null,
+    tx xid8 not null default '0',
+    id bigint not null default 0,
+    failures int not null default 0,
+    updated_at timestamptz not null default now(),
+    primary key (tenant, consumer)
+  )`,
+  // The event a notice came from, so reading it again makes no second one.
+  `alter table notifications add column if not exists event bigint`,
   // What the Chat SDK keeps between requests (src/lib/chat-state.ts): the
   // threads it follows, its locks, queues and caches. No end means no expiry.
   `create table if not exists chat_state (
@@ -509,6 +534,8 @@ export const SCHEMA: readonly string[] = [
   // model. After the tenant column, which an older table gets above.
   `create unique index if not exists requests_handoff_idx
     on requests (tenant, handoff)`,
+  `create unique index if not exists notifications_event_idx
+    on notifications (tenant, event)`,
 ];
 
 /**

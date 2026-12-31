@@ -40,6 +40,19 @@ export const messageReceived = eventType("channel/message-received", {
   }),
 });
 
+/** Who reads the domain events (src/lib/events.ts). */
+export const CONSUMERS = ["notifications", "analytics"] as const;
+export type Consumer = (typeof CONSUMERS)[number];
+
+/** Deliver the domain events now, or give one consumer one event again. */
+export const eventsRequested = eventType("events/requested", {
+  schema: z.object({
+    consumer: z.enum(CONSUMERS).optional(),
+    /** The event's id in the events table. */
+    id: z.string().regex(/^\d+$/).optional(),
+  }),
+});
+
 /** Run the reminders now, as the morning schedule would. */
 export const remindersRequested = eventType("reminders/requested", {
   schema: z.object({

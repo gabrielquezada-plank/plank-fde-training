@@ -68,7 +68,7 @@ export async function voiceTurn(
     .filter((turn) => turn.role === "caller")
     .map((turn) => turn.text)
     .join("\n");
-  const request = await intake(said, model);
+  const request = await intake(said, model, "voice");
   const filed = `It is with the ${request.team} team as "${request.title}".`;
   // The model's closing line, then the filing, when both fit in a line; the
   // filing alone otherwise (a title can be up to 120 characters), or when
