@@ -185,6 +185,21 @@ export async function giveUp(inbound: string, reason: string): Promise<void> {
   );
 }
 
+/**
+ * Undoes giveUp, for the run to start again: a reply that was written waits to
+ * be sent, and a row that only says none was written goes. One that Twilio
+ * took stays as it is.
+ */
+export async function reopenReply(inbound: string): Promise<void> {
+  const given = "reply_to = $1 and sid is null and status = 'failed'";
+  await query(`delete from outbound where ${given} and body = ''`, [inbound]);
+  await query(
+    `update outbound set status = 'queued', rank = 0, error = null,
+       updated_at = now() where ${given}`,
+    [inbound],
+  );
+}
+
 /** The newest replies first. */
 export async function listOutbound(limit = 100): Promise<Outbound[]> {
   const rows = await query(

@@ -547,3 +547,10 @@ check something, or done. If WorkBot isn't sure what a document says, it asks a 
 gives up after 3 days without an answer. There is also a list of everything WorkBot does, sorted by how long it
 takes and who is waiting. A few things are still done at the counter that shouldn't be, such as investigating
 a request, and the list says so.
+
+**A Fair Queue (one scoop each until everyone has had some).** If one person drops off 500 documents, WorkBot now
+reads only 2 of theirs at a time, so everyone else still gets a turn. When something goes wrong it tries 3 more
+times, waiting longer each time. When trying again can't help, such as a torn page nobody could read, it stops at
+once. Work that gives up isn't lost: it goes on a list called Jobs, with whose it was and what went wrong. An
+admin fixes the cause and presses "Send back", which works once. Once an hour, WorkBot tells the team in charge how
+many new ones arrived. Nobody can hide one from the list. Each disappears by itself after 30 days.

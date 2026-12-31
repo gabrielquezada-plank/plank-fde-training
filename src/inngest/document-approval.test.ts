@@ -6,14 +6,19 @@ import {
   attach,
   corrected,
   documentApproval,
-  markFailed,
 } from "@/inngest/document-approval";
 import type { Invoice } from "@/lib/document-model";
 import { listDocuments } from "@/lib/documents";
 import { WORD } from "@/lib/files";
 import { AGREEMENT, docxFrom } from "@/lib/fixtures/docx";
 import { query } from "@/lib/db";
-import { getItem, receive, updateItem, waitingSince } from "@/lib/inbox";
+import {
+  getItem,
+  markFailed,
+  receive,
+  updateItem,
+  waitingSince,
+} from "@/lib/inbox";
 import { listNotifications } from "@/lib/notify";
 import { createRequest, getRequest } from "@/lib/requests";
 

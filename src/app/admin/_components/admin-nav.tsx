@@ -24,6 +24,12 @@ const links = [
     role: "admin" as const,
   },
   {
+    href: "/admin/jobs",
+    label: "Jobs",
+    segment: "jobs",
+    role: "admin" as const,
+  },
+  {
     href: "/admin/users",
     label: "Users",
     segment: "users",

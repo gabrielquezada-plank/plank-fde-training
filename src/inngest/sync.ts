@@ -5,6 +5,7 @@ import {
   ticketsReconcileRequested,
   ticketsSyncRequested,
 } from "@/inngest/events";
+import { keepLetter } from "@/lib/dead-letters";
 import { everyDocument } from "@/lib/documents";
 import { GITHUB_REPO } from "@/lib/env";
 import { githubConnect, githubEnabled } from "@/lib/github";
@@ -37,7 +38,12 @@ function pull(full: boolean) {
  * fails the pull, and searches go on reading the copy.
  */
 export const sync = inngest.createFunction(
-  { id: "sync", triggers: [cron("*/15 * * * *"), ticketsSyncRequested] },
+  {
+    id: "sync",
+    concurrency: 1,
+    onFailure: (failure) => keepLetter("sync", failure),
+    triggers: [cron("*/15 * * * *"), ticketsSyncRequested],
+  },
   async ({ step }) => {
     const pulled = await step.run("pull", () => pull(false));
     const requests = await step.run("requests", async () => {
@@ -68,6 +74,8 @@ export const sync = inngest.createFunction(
 export const reconcile = inngest.createFunction(
   {
     id: "reconcile",
+    concurrency: 1,
+    onFailure: (failure) => keepLetter("reconcile", failure),
     triggers: [cron("0 3 * * *"), ticketsReconcileRequested],
   },
   async ({ step }) => step.run("reconcile", () => pull(true)),

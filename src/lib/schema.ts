@@ -365,6 +365,20 @@ export const SCHEMA: readonly string[] = [
     primary key (tenant, id),
     unique (tenant, reply_to)
   )`,
+  // The runs that gave up (src/lib/dead-letters.ts), under the run's id. event
+  // is what starts the work again: ids, not what a person wrote.
+  `create table if not exists dead_letters (
+    tenant text not null default nullif(current_setting('app.tenant', true), ''),
+    run_id text not null,
+    source text not null,
+    event jsonb not null,
+    owner text,
+    error text not null,
+    created_at timestamptz not null default now(),
+    sent_at timestamptz,
+    sent_by text,
+    primary key (tenant, run_id)
+  )`,
   // What the Chat SDK keeps between requests (src/lib/chat-state.ts): the
   // threads it follows, its locks, queues and caches. No end means no expiry.
   `create table if not exists chat_state (

@@ -28,7 +28,7 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply"]
   end
-  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, vendors, locations,<br>users, keys, sessions, credentials")]
+  DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, dead_letters, vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
@@ -123,7 +123,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state` and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -309,8 +309,9 @@ of 2 prompt versions cost $0.0389 for 137 calls.
 - **Retries:** the web app's model calls go through the AI SDK, which retries a failed call
   twice. The terminal's own Anthropic client retries 3 times (`MAX_RETRIES`,
   `lib/providers.ts`). Extraction retries 3
-  times with feedback. The approval workflow retries each step 3 times, then `onFailure`
-  marks the row failed.
+  times with feedback. In the approval workflow and the phone replies only Inngest retries, 3
+  times for each step, and an error the provider marks as final ends the run at once. A run that
+  gives up leaves a dead letter at `/admin/jobs` (D43, [`execution.md`](execution.md#limits-and-failures)).
 - **Model fallback chain:** each task's routes form a chain (`chain` in `lib/routing.ts`):
   a call that fails with a retryable error (408, 429, 5xx, an overload, a lost connection)
   before its stream starts goes to the next model, with the same params. Today every
@@ -368,9 +369,9 @@ has a partial one; Voyage and Brave degrade:
   an instruction hidden in what it reads could make it try. Only the model's judgment stops it.
 - **The 5-minute limit's message:** its 429 says "this hour's limit"
   (`TOO_MANY_REQUESTS`, `lib/rate-limit.ts`).
-- **An alert on a stale ticket copy:** `sync` runs its pull in one step that Inngest retries,
-  but a token that stays expired leaves the copy stale with no alert; only `/admin/tickets`
-  shows its age and the median lags.
+- **An alert on the ticket copy's age:** a `sync` that fails for good leaves a dead letter, and the watch
+  says so within the hour. The alert counts failures, not how old the copy is, which only
+  `/admin/tickets` shows.
 
 ## Scored against the principles
 

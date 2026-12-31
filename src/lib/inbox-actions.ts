@@ -10,7 +10,6 @@ import { MAX_FILE_BYTES } from "@/lib/extract";
 import { checkUpload } from "@/lib/files";
 import { discard, getItem, receive, start } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
-import { visitorId } from "@/lib/visitor";
 
 /** The most files one upload takes. */
 const MAX_FILES = 10;
@@ -47,7 +46,7 @@ export async function uploadDocuments(
     }
   }
 
-  const uploader = (await visitorId()) ?? "uploader";
+  const uploader = userKey(user);
   const documents: Parameters<typeof receive>[0][] = [];
   for (const file of files) {
     const bytes = new Uint8Array(await file.arrayBuffer());

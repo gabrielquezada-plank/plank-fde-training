@@ -6,7 +6,7 @@ import { documentReceived } from "@/inngest/events";
 import { query } from "@/lib/db";
 import { KINDS, type Kind } from "@/lib/document-model";
 import { UPLOAD_TYPES } from "@/lib/files";
-import { logError } from "@/lib/redact";
+import { logError, redact } from "@/lib/redact";
 
 /**
  * The inbox: documents on their way to becoming requests, one row per run of
@@ -193,6 +193,30 @@ export async function updateItem(
     [id, ...values],
   );
   return rows[0] ? InboxItem.parse(rows[0]) : undefined;
+}
+
+/**
+ * Marks a document failed once its run has spent its retries, so it never
+ * sits at received. A document already filed stays stored: only a step after
+ * filing, such as the uploader's notice, can fail then. The message can quote
+ * the document, so it is redacted.
+ */
+export async function markFailed(id: string, message: string): Promise<void> {
+  const item = await getItem(id);
+  if (!item || item.status === "stored") return;
+  await updateItem(id, { status: "failed", error: redact(message) });
+}
+
+/**
+ * Puts a failed document back at received, for its run to start again. The
+ * time restarts too, so retention doesn't clear the file under it.
+ */
+export async function reopen(id: string): Promise<void> {
+  await query(
+    `update inbox set status = 'received', error = null, updated_at = now()
+     where id = $1 and status = 'failed' and bytes is not null`,
+    [id],
+  );
 }
 
 /** The newest documents first. */

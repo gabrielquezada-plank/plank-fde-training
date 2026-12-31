@@ -1,5 +1,6 @@
 import { cron } from "inngest";
 
+import { keepLetter, newLetters } from "@/lib/dead-letters";
 import { customer } from "@/lib/customer";
 import { inngest } from "@/inngest/client";
 import { watchRequested } from "@/inngest/events";
@@ -50,23 +51,37 @@ export function alertsOf(
 export const watch = inngest.createFunction(
   {
     id: "watch",
+    concurrency: 1,
+    onFailure: (failure) => keepLetter("watch", failure),
     // On the hour, in UTC: Inngest reads a cron in UTC unless it starts with
     // TZ=. watch/requested runs it on demand.
     triggers: [cron("0 * * * *"), watchRequested],
   },
   async ({ step }) => {
     const alerts = await step.run("check", async () => {
-      const [hour, day] = await Promise.all([
+      const [hour, day, letters] = await Promise.all([
         traceSummary(FAILURE_WINDOW, 0),
         traceSummary(SPEND_WINDOW, 0),
+        newLetters(FAILURE_WINDOW),
       ]);
-      return alertsOf(hour, day);
+      const found = alertsOf(hour, day).map((message) => ({
+        message,
+        link: "/admin/traces",
+      }));
+      // One message however many there are.
+      if (letters > 0) {
+        found.push({
+          message: `${letters} ${letters === 1 ? "job" : "jobs"} gave up in the last hour.`,
+          link: "/admin/jobs",
+        });
+      }
+      return found;
     });
-    for (const [i, alert] of alerts.entries()) {
+    for (const [i, { message, link }] of alerts.entries()) {
       await step.run(`alert-${i + 1}`, async () => {
         // The team the customer names for alerts: the outbox labels it,
         // and a mail integration would map it to the on-call addresses.
-        await notify(customer.alerts, alert, "/admin/traces");
+        await notify(customer.alerts, message, link);
       });
     }
     return { alerts: alerts.length };

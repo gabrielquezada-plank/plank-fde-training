@@ -9,6 +9,7 @@ import { recordTrace } from "@/lib/tracing";
 beforeEach(async () => {
   await query("delete from traces");
   await query("delete from notifications");
+  await query("delete from dead_letters");
 });
 
 /** One traced call, made the given hours ago. */
@@ -80,6 +81,22 @@ describe("watch", () => {
     expect(result).toEqual({ alerts: 0 });
     expect(ctx.step.run.mock.calls.map(([id]) => id)).toEqual(["check"]);
     expect(await listNotifications()).toHaveLength(0);
+  });
+
+  it("sends one message about the hour's dead letters, however many", async () => {
+    await query(
+      `insert into dead_letters (run_id, source, event, error, created_at)
+       select i::text, 'sync', '{}', 'x', now() - i * interval '25 minutes'
+       from generate_series(1, 3) i`,
+    );
+    expect((await run()).result).toEqual({ alerts: 1 });
+    expect(await listNotifications()).toEqual([
+      expect.objectContaining({
+        recipient: "operations",
+        message: "2 jobs gave up in the last hour.",
+        link: "/admin/jobs",
+      }),
+    ]);
   });
 });
 

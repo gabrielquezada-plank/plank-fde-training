@@ -134,6 +134,8 @@ export async function takeTurn(id: string): Promise<Turn | null> {
     user,
     replyTo: `${CHANNEL_LABELS[from.channel]}, ${from.address}`,
     from: `${from.channel}:${from.address}`,
+    // The workflow runs the turn again.
+    maxRetries: 0,
   });
   return { by: "assistant" };
 }
