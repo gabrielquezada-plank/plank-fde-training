@@ -67,9 +67,20 @@ const inUse = (port: number) =>
     socket.once("error", () => resolve(false));
   });
 
-async function until(what: string, ready: () => Promise<boolean>) {
-  for (let i = 0; i < 120 && !stopped; i++) {
-    if (await ready().catch(() => false)) return;
+/** Waits for a page to answer as it should. A request that hangs counts as no. */
+async function until(
+  what: string,
+  url: string,
+  ready: (page: Response) => boolean | Promise<boolean>,
+) {
+  const end = Date.now() + 60_000;
+  while (Date.now() < end && !stopped) {
+    try {
+      const page = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+      if (await ready(page)) return;
+    } catch {
+      // Not up yet.
+    }
     await sleep(500);
   }
   throw new Error(`${what} didn't start in a minute.`);
@@ -173,7 +184,7 @@ async function run(paid: boolean, scale: number) {
       ...(["node", next, "start", "-p", String(PORTS.app)] as const),
     );
     const app = `http://localhost:${PORTS.app}`;
-    await until("The app", async () => (await fetch(`${app}/api/health`)).ok);
+    await until("The app", `${app}/api/health`, (page) => page.ok);
     start(
       join(logs, "inngest.log"),
       "node_modules/.bin/inngest-cli",
@@ -182,10 +193,12 @@ async function run(paid: boolean, scale: number) {
       ...["--connect-gateway-grpc-port", "50062"],
       ...["--connect-executor-grpc-port", "50063"],
     );
-    await until("Inngest", async () => {
-      const dev = await fetch(`http://localhost:${PORTS.inngest}/dev`);
-      return ((await dev.json()) as { functions: [] }).functions.length > 0;
-    });
+    await until(
+      "Inngest",
+      `http://localhost:${PORTS.inngest}/dev`,
+      async (page) =>
+        ((await page.json()) as { functions: [] }).functions.length > 0,
+    );
     return await flood(id, plan(scale), paid);
   } finally {
     stopAll();
