@@ -10,6 +10,8 @@ export const MAX_TURN_LENGTH = 2_000;
 
 /** POST /api/voice: the call so far, ending with what the caller said. */
 export const PostRequest = z.object({
+  /** The call's id, made up by its page, so that the team can follow it. */
+  call: z.uuid().optional(),
   turns: z
     .array(
       z.object({

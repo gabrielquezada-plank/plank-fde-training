@@ -26,6 +26,7 @@ Commits are read to verify each course day, so keep them small and their message
 | `pnpm generate`       | Write the files of each entity in `content/entities/`; `--check` |
 | `pnpm channels:send`  | A signed SMS or WhatsApp message to this machine (paid)          |
 | `pnpm load`           | Load-test the document queue; free, or on Haiku with `--paid`    |
+| `pnpm realtime`       | The WebSocket server of live calls, beside `pnpm dev`            |
 | `pnpm users`          | Add people and services, issue and revoke their keys             |
 | `pnpm check`          | Every check, in parallel and cached; `--force` reruns all        |
 

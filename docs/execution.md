@@ -29,6 +29,7 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 | Operation                                                                                                                                                                                                                                                                                                                                            | Why it is a request                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Pages, `/api/health`, `/api/requests` and the entities' `/api/admin/vendors` and `/api/admin/locations`                                                                                                                                                                                                                                              | Reads and single writes to Postgres                                                                                 |
+| `/api/realtime`                                                                                                                                                                                                                                                                                                                                      | A one-time pass to the live calls: two statements                                                                   |
 | Writes from the pages: `setStatus`, `removeRequest`, `addVendor`, `addLocation`, `saveSplit`, `addPromptVersion`, `forgetMemory`, `forgetAllMemories`, `forgetConversation`, `forgetAllConversations`, `signIn`, `signOut`, `addUser`, `addKey`, `endKey`, `disconnectGitHub`, `revokeConnection`, `makePhoneCode`, `makeSlackCode`, `unlinkChannel` | One or a few statements                                                                                             |
 | `connectGitHub`                                                                                                                                                                                                                                                                                                                                      | One check of the token with GitHub, and the person waits to know if it works                                        |
 | `/api/intake` and `submitRequest`                                                                                                                                                                                                                                                                                                                    | Filing a request, with 1 model call at most                                                                         |
@@ -54,6 +55,11 @@ read on 2026-12-31. They come from few calls. The rest are estimates, or the lim
 A chat reply outlives its page ([how](architecture.md#three-flows)). Closing the page doesn't stop it: it is finished
 and saved, within the same 60 seconds, and paid for. Stop does, by taking the reply's copy away, which its writer notices
 within about a second.
+
+### Connections that last
+
+`pnpm realtime` is a WebSocket server of its own, for [live calls](#live-calls). It isn't a function: a call can
+outlast one, and its listener has to stay up.
 
 ### Jobs
 
@@ -211,6 +217,58 @@ machine; it skips where there is none, as in CI. Two things follow:
 - A web page is read once, when the run starts, and its text is kept. The address is checked both when it
   is sent and when it is read.
 
+## Live calls
+
+Staff follow the voice calls at `/admin/calls`, and an agent can write to the caller. No audio goes through this,
+only text.
+
+1. The voice page makes up an id for its call and sends it with each turn to `/api/voice`. That stays a request.
+2. The app publishes the caller's words and WorkBot's answer with Postgres's `NOTIFY` (`src/lib/calls.ts`). The page
+   doesn't: it could make up a line that WorkBot never said.
+3. Every `pnpm realtime` process listens on the customer's channel and gives each frame to its own sockets
+   (`src/lib/realtime.ts`). So a caller on one and a supervisor on another hear each other.
+4. An agent's note goes to that server, which publishes it the same way. The caller reads it on the page. It isn't
+   spoken, and the model doesn't see it.
+
+`NOTIFY` keeps nothing. Someone who opens the page late sees what is said from then on, and a server that lost its
+listener misses what was sent meanwhile. If that ever matters, store the frames and publish their ids.
+
+**Try it here:** `pnpm dev`, and `pnpm realtime` beside it. It needs a `postgres://` `DATABASE_URL`: the embedded
+database opens in one process. A second one, `pnpm realtime --port 3302`, shows 2 instances at work.
+
+## What runs where
+
+| Part                               | Where                                   | Why                                                                          |
+| ---------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------- |
+| Pages, routes, Server Actions      | Vercel functions                        | Each ends within its limit, and nothing is lost when an instance goes        |
+| Jobs and workflows                 | Inngest calls `/api/inngest`, on Vercel | Inngest waits and retries; each step is one short call                       |
+| Live calls (`pnpm realtime`)       | A process that stays up, in a container | A call outlasts a function, and `LISTEN` needs one connection for good       |
+| Data, and the channel between them | Postgres, on Neon                       | One database holds the state, so any number of functions and servers can run |
+
+**The realtime server has no host yet,** so the deployed site has no live calls: `/admin/calls` says so, and the voice
+line works without it. Any host that keeps a Node process up will do. It needs:
+
+- `pnpm realtime --host 0.0.0.0 --port <port>`, behind the host's TLS.
+- The app's `CUSTOMER`, and `REALTIME_ORIGINS` with the app's address.
+- `DATABASE_URL`, and `REALTIME_DATABASE_URL` with Neon's direct address. `LISTEN`
+  [doesn't work through its pooler](https://neon.com/docs/connect/connection-pooling). A database that scales to
+  zero ends the listener too; it reconnects, and misses what was said meanwhile.
+- `REALTIME_URL` in the app's own settings, as `wss://`.
+
+This is not proven on Neon: every check so far ran on a local Postgres.
+
+### The limits of a function
+
+Read from Vercel's pages on 2026-12-31 ([limits](https://vercel.com/docs/functions/limitations),
+[WebSockets](https://vercel.com/docs/functions/websockets)):
+
+| Limit        | Vercel                                                                | What it means here                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time         | 300 s by default, and at most on Hobby. 800 s on Pro, 1,800 s in beta | An investigation can run past it, with no progress shown: it should be a job                                                                                                                            |
+| Request body | 4.5 MB. 20 MiB in public beta                                         | Documents take up to 10 MB and recordings up to 50 MB, so a larger file works on your machine and is refused there before our code runs. They must go to storage directly. Sheets stop at 4 MB for this |
+| Connections  | A WebSocket closes at the function's time limit                       | Live calls run in a process of their own                                                                                                                                                                |
+| Memory       | An instance keeps nothing for the next                                | Rate limits, reply copies and events are in Postgres                                                                                                                                                    |
+
 ## In the wrong place
 
 - **Investigating a request is the next to move** (`investigateRequest`). It runs for up to 300 seconds inside a
@@ -222,4 +280,6 @@ machine; it skips where there is none, as in CI. Two things follow:
 - **"File it from a document" on the new-request page** (`submitDocument`). It reads the document inside a Server
   Action, 2 model calls or more (2.7 s each, measured over 8), and files it at once with its doubtful fields
   marked. It stays because the person is waiting to land on the request.
+- **Large uploads.** Documents over 4.5 MB and most recordings need to go straight to storage
+  ([the limits](#the-limits-of-a-function)).
 - **A Slack turn** runs after the response instead of in a job, so a restart loses it (D39).

@@ -158,6 +158,19 @@ describe("Notice", () => {
 });
 
 describe("VoiceLine", () => {
+  it("tells the caller that the team can follow, only where it can", () => {
+    const html = (live: boolean) =>
+      renderToStaticMarkup(
+        <VoiceLine
+          assistant="WorkBot"
+          teamLabels={{ support: "Support" }}
+          live={live}
+        />,
+      );
+    expect(html(true)).toContain("Your team can follow this call");
+    expect(html(false)).not.toContain("Your team can follow this call");
+  });
+
   it("renders idle, with Start the call and the text field", () => {
     const html = renderToStaticMarkup(
       <VoiceLine assistant="WorkBot" teamLabels={{ support: "Support" }} />,

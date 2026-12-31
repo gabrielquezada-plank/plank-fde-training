@@ -28,12 +28,15 @@ flowchart LR
   subgraph Inngest["Inngest"]
     Fns["document-approval,<br>reminders, watch,<br>sync, reconcile, retention,<br>channel-reply, deliver-events"]
   end
+  Live["pnpm realtime (no host yet):<br>the WebSockets of live calls"]
   DB[("Postgres + pgvector<br>requests, chunks, memories, inbox,<br>documents, reports, recordings,<br>traces, prompts, notifications,<br>sheets, tickets, contacts, sync_log, cache,<br>conversations, channels, inbound, outbound,<br>chat_state, dead_letters, events, event_offsets,<br>vendors, locations,<br>users, keys, sessions, credentials")]
   Claude["Anthropic API<br>Haiku on every default route"]
   Outside["The web: guarded fetch,<br>Chrome via Playwright, ffmpeg,<br>Brave, Voyage, PostHog"]
   MCP["MCP servers for the coding CLIs:<br>database, PostHog (local, stdio,<br>not deployed)"]
   GH["GitHub issues, a sandbox repository,<br>through GitHub's MCP server"]
   Web -- "session cookie" --> Auth
+  Web -- "live calls, with a one-time pass" --> Live
+  Live -- "LISTEN and NOTIFY" --> DB
   Api -- "bearer key" --> Auth
   Auth -- "viewer, agent, admin" --> Routes
   Term --> Lib
@@ -124,7 +127,7 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 
 1. **Postgres with pgvector holds everything** (`lib/schema.ts`): `requests`, `notes`,
    `memories`, `rate_limits`, `chunks`, `reports`, `recordings`, `documents`, `inbox`,
-   `notifications`, `traces`, `prompts`, `conversations`, `reply_parts` (a web reply while it is written, D46), `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up), `events` (that a request was filed, written with it) with `event_offsets` (how far each consumer has read, D45, [`execution.md`](execution.md#events)) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
+   `notifications`, `traces`, `prompts`, `conversations`, `reply_parts` (a web reply while it is written, D46), `realtime_tickets` (passes to the live calls, D47), `channels`, `link_codes`, `inbound`, `outbound`, `chat_state`, `dead_letters` (runs that gave up), `events` (that a request was filed, written with it) with `event_offsets` (how far each consumer has read, D45, [`execution.md`](execution.md#events)) and `sheets`, plus `tickets` (tickets in one shape, from GitHub or WorkBot),
    `contacts` (logins on tickets and document senders, in one shape), `syncs` (each source's last
    pull), `sync_log` (each path's lag),
    `filings` (one write per key), and `cache` with `cache_reads` (web pages kept an hour per
@@ -182,6 +185,10 @@ up with their measurements in [`data-layer.md`](data-layer.md).
 8. **After:** once the reply has ended, also when nobody is reading, the turn is added to the server's copy, unless it failed or
    was stopped. Haiku extracts new facts from the turn into
    `memories`, for the next conversation.
+
+**A voice call that the team follows** ([how](execution.md#live-calls)): `/api/voice` answers each turn, and publishes
+it with `NOTIFY`. `pnpm realtime` (`lib/realtime.ts`), a process apart from the app, listens and passes it to
+`/admin/calls` over a WebSocket, and passes the team's notes to the caller. It has no host yet, so only local runs have it.
 
 **A message from a phone** (`app/api/webhooks/twilio/route.ts`), by SMS or WhatsApp:
 

@@ -145,6 +145,7 @@ describe("databaseServer", () => {
       "outbound",
       "prompts",
       "rate_limits",
+      "realtime_tickets",
       "recordings",
       "reply_parts",
       "reports",

@@ -576,3 +576,10 @@ come back, the friend reads you what you missed and carries on with the rest. It
 connection and you come back to the page. If you close the page for good, WorkBot still finishes the answer and keeps it
 in the chat. Pressing Stop now really makes it stop talking, instead of only covering your ears. The notes are thrown
 away a second after the answer is finished, and nobody but you can hear them read.
+
+**Live Calls (a glass wall and a sticky note).** When someone reports a problem on the voice line, the rest of the team can
+now watch the talk through a glass wall, on a page called Calls. Each sentence shows up as it is said. If a teammate knows
+something, they can stick a note on the glass, and the caller reads it, with the teammate's name on it. Some people may only
+watch. A sign on the caller's side says that the team can see and write. Nobody records the talk: if you come late, you see
+only what is said from then on. A phone line that stays open needs somebody sitting by it, so this part runs in a room of its
+own. That room exists only on our own computers for now, and the voice line works fine without it.
