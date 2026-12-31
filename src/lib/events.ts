@@ -273,6 +273,21 @@ export async function positions(): Promise<Position[]> {
   return rows.map((row) => Position.parse(row));
 }
 
+/** How many events each consumer has left unread for that many minutes. */
+export async function waiting(
+  minutes: number,
+): Promise<{ consumer: Consumer; count: number }[]> {
+  return query(
+    `select c.consumer, count(*)::int as count
+     from unnest(string_to_array($1, ',')) as c (consumer)
+     left join event_offsets o on o.consumer = c.consumer
+     join events e on o.consumer is null or (e.tx, e.id) > (o.tx, o.id)
+     where e.created_at < now() - make_interval(mins => $2)
+     group by c.consumer order by c.consumer`,
+    [CONSUMERS.join(), minutes],
+  );
+}
+
 /** The newest events first. */
 export async function listEvents(limit = 20): Promise<DomainEvent[]> {
   await io();

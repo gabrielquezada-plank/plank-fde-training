@@ -879,6 +879,8 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **Analytics keeps the browser's random id,** so a visit can still be tied to its request. The numbers rise from this
   change on: `POST /api/requests` and hand-offs weren't counted before. The cost of a document filed from the page
   is no longer sent; it is in the traces.
+- **A service that is out raises an alert:** its events wait instead of failing, which would be silent. The hourly watch
+  says how many have waited over 30 minutes, and for which consumer.
 - **Kept 30 days,** and never deleted before both consumers have read it.
 - **What it costs:** 2 tables, and a rule about transactions that a restore on another server has to respect.
 - **To reverse:** make `fileRequest` a plain insert and call `track` where requests are filed.

@@ -567,5 +567,5 @@ has to do it, and the counter that keeps the numbers. Before, whoever filed it h
 and nobody told the team. Now filing a request also drops a small card in a box, in the same motion, so there is
 never a request without a card. Two readers go through the cards in order, each with a bookmark of its own. One
 leaves a note for the team, once, and the other adds to the count. A card nobody can read is tried 3 times and then put on
-the Jobs list, so the cards behind it aren't stuck. If the counting service is closed, its cards simply wait. The
+the Jobs list, so the cards behind it aren't stuck. If the counting service is closed, its cards simply wait, and after 30 minutes the team in charge is told. The
 notes stay inside WorkBot for now: it doesn't send mail yet.

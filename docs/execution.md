@@ -165,7 +165,7 @@ a position of its own in `event_offsets`: **notifications** tells the team in th
 - **An event that fails 3 times**, 10 seconds apart, becomes a dead letter and the ones after it go on. Sending the
   letter back runs that consumer alone. A version with no reader fails this way.
 - **A service that is out isn't a failure.** When PostHog can't be reached, or answers anything but a 400 or a 413,
-  its events wait, and "Behind" at `/admin/jobs` grows. Nothing alerts on that.
+  its events wait, and "Behind" at `/admin/jobs` grows. After 30 minutes the hourly watch tells the alert team, once an hour until they are read.
 - **A request deleted before its event is read** is skipped by both.
 - **Versions:** an event's shape is an API. A reader ignores fields it doesn't know. A change that would break one
   is a new version, with a reader of its own beside the old one.

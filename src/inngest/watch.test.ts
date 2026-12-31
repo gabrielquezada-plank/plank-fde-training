@@ -11,6 +11,8 @@ beforeEach(async () => {
   await query("delete from notifications");
   await query("delete from dead_letters");
   await query("delete from inbox");
+  await query("delete from events");
+  await query("delete from event_offsets");
 });
 
 /** One traced call, made the given hours ago. */
@@ -115,6 +117,28 @@ describe("the queue", () => {
       expect.objectContaining({
         message: "2 documents have waited over 30 minutes to be read.",
         link: "/admin/inbox",
+      }),
+    ]);
+  });
+});
+
+describe("the events", () => {
+  it("raises an alert for the consumer that left some for over 30 minutes", async () => {
+    await query(
+      `insert into events (topic, version, data, created_at)
+       select 'request.created', 1, '{}', now() - make_interval(mins => mins)
+       from unnest(array[90, 31, 29]) as mins`,
+    );
+    // The notices are up to date, and the analytics never started.
+    await query(
+      `insert into event_offsets (consumer, tx, id)
+       select 'notifications', tx, id from events order by tx desc, id desc limit 1`,
+    );
+    expect((await run()).result).toEqual({ alerts: 1 });
+    expect(await listNotifications()).toEqual([
+      expect.objectContaining({
+        message: "2 events have waited over 30 minutes for Analytics.",
+        link: "/admin/jobs",
       }),
     ]);
   });
