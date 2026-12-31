@@ -1,72 +1,23 @@
-import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POST } from "@/app/api/documents/route";
 import {
   BadRequest,
-  DocumentFailed,
+  NotStarted,
   PostResponse,
 } from "@/app/api/documents/types";
-import { track } from "@/lib/analytics";
+import { inngest } from "@/inngest/client";
 import { query } from "@/lib/db";
+import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
 import { WORD } from "@/lib/files";
 import { docxOf } from "@/lib/fixtures/docx";
-import { RATE_LIMIT_PER_HOUR } from "@/lib/env";
+import { fileOf, getItem, listInbox } from "@/lib/inbox";
 
 vi.mock("@/lib/auth", async () =>
   (await import("@/lib/fixtures/signed-in")).signedIn(),
 );
 
-const model = vi.hoisted(() => ({ current: undefined as unknown }));
-vi.mock("@/lib/routing", async (original) => ({
-  ...(await original<typeof import("@/lib/routing")>()),
-  modelFor: () => model.current,
-}));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
-
-const { POST } = await import("@/app/api/documents/route");
-
-/** A model that answers each call with the next of the given JSON values. */
-function scripted(...replies: unknown[]) {
-  const calls: unknown[] = [];
-  let index = 0;
-  model.current = new MockLanguageModelV4({
-    doGenerate: async ({ prompt }) => {
-      calls.push(prompt);
-      return {
-        content: [{ type: "text", text: JSON.stringify(replies[index++]) }],
-        finishReason: { unified: "stop", raw: undefined },
-        usage: {
-          inputTokens: {
-            total: 5,
-            noCache: 5,
-            cacheRead: undefined,
-            cacheWrite: undefined,
-          },
-          outputTokens: { total: 5, text: 5, reasoning: undefined },
-        },
-        warnings: [],
-      };
-    },
-  });
-  return calls;
-}
-
-const EMAIL = {
-  from: "Priya Shah <priya@northwind.example>",
-  to: ["orders@acme-supplies.example"],
-  subject: "Order 5521 arrived damaged",
-  intent: "complaint",
-  actions: ["Send 3 replacements"],
-  urgency: "high",
-};
-const filing = () =>
-  scripted(
-    { kind: "email" },
-    {
-      data: EMAIL,
-      confidence: Object.keys(EMAIL).map((field) => ({ field, score: 0.9 })),
-    },
-  );
+const send = vi.spyOn(inngest, "send");
 
 const IP = "203.0.113.9";
 const postJson = (body: unknown) =>
@@ -109,68 +60,63 @@ const postFile = (
   );
 };
 
+/** The body of a 202, and what the inbox kept for it. */
+async function accepted(response: Response) {
+  expect(response.status).toBe(202);
+  const body = PostResponse.parse(await response.json());
+  const file = await fileOf(body.id);
+  return { body, file: file!, item: (await getItem(body.id))! };
+}
+
 beforeEach(async () => {
-  await query("delete from requests");
+  send.mockReset();
+  send.mockResolvedValue({ ids: [] } as never);
+  await query("delete from inbox");
   await query("delete from rate_limits");
-  vi.mocked(track).mockClear();
 });
 
 describe("POST /api/documents", () => {
-  it("files a document's text and answers 201 with the request and the record", async () => {
-    const calls = filing();
-
+  it("keeps a document's text, starts its run and answers 202 with the address to follow", async () => {
     const response = await postJson({ text: "From: Priya Shah ..." });
 
-    expect(response.status).toBe(201);
-    const body = PostResponse.parse(await response.json());
-    expect(body.request).toMatchObject({
-      title: "Complaint: Order 5521 arrived damaged",
-      team: "support",
-      priority: "high",
+    const { body, file, item } = await accepted(response);
+    expect(body).toEqual({
+      id: body.id,
+      status: "received",
+      url: `/api/documents/${body.id}`,
     });
-    expect(body.document).toMatchObject({
-      requestId: body.request.id,
-      type: "email",
-      name: "Pasted text",
-      review: [],
-    });
-    expect(calls).toHaveLength(2);
-    expect(track).toHaveBeenCalledWith(
-      "request_submitted",
-      expect.objectContaining({ channel: "document" }),
-    );
+    expect(response.headers.get("location")).toBe(body.url);
+    expect(item).toMatchObject({ name: "Pasted text", status: "received" });
+    expect(item.uploader).toMatch(/^user:/);
+    expect(file.mediaType).toBe("text/plain");
+    expect(new TextDecoder().decode(file.bytes)).toBe("From: Priya Shah ...");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toEqual([
+      expect.objectContaining({
+        name: "document/received",
+        data: { id: body.id, uploader: item.uploader },
+      }),
+    ]);
   });
 
-  it("files a PDF or image sent as form data", async () => {
-    filing();
-    const response = await postFile("image/png", "complaint.png");
-    expect(response.status).toBe(201);
-    const body = PostResponse.parse(await response.json());
-    expect(body.document.name).toBe("complaint.png");
+  it("keeps a page's address, and leaves reading it to the run", async () => {
+    // A public address needs no DNS, and nothing fetches it here.
+    const url = "https://93.184.215.14/invoice";
+    const { file, item } = await accepted(await postJson({ url }));
+    expect(item).toMatchObject({ name: url, mediaType: "text/uri-list" });
+    expect(new TextDecoder().decode(file.bytes)).toBe(url);
   });
 
-  it("files a PDF, PNG, JPEG or WebP by its bytes", async () => {
+  it("keeps a PDF, PNG, JPEG or WebP under the type its bytes show", async () => {
     for (const type of Object.keys(SIGNATURES)) {
-      filing();
-      const response = await postFile(type, `scan.${type.split("/")[1]}`);
-      expect(response.status).toBe(201);
-      PostResponse.parse(await response.json());
+      const response = await postFile("image/png", "scan.png", signed(type));
+      const { file } = await accepted(response);
+      expect(file).toMatchObject({ name: "scan.png", mediaType: type });
+      expect(file.bytes).toEqual(signed(type));
     }
   });
 
-  it("reads a PDF renamed .png as a PDF", async () => {
-    const calls = filing();
-    const response = await postFile(
-      "image/png",
-      "invoice.png",
-      signed("application/pdf"),
-    );
-    expect(response.status).toBe(201);
-    expect(JSON.stringify(calls[0])).toContain('"application/pdf"');
-  });
-
-  it("refuses any other file with the formats it takes, before the rate limit and any model call", async () => {
-    const calls = filing();
+  it("refuses any other file with the formats it takes, before the rate limit", async () => {
     const text = (value: string) => new Uint8Array(Buffer.from(value));
     const other = "isn't a PDF, PNG, JPEG, WebP, or Word file.";
 
@@ -192,12 +138,12 @@ describe("POST /api/documents", () => {
         },
       ]);
     }
-    expect(calls).toHaveLength(0);
+    expect(await listInbox()).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
     expect(await query("select * from rate_limits")).toHaveLength(0);
   });
 
-  it("answers 400 for bad input, before any model call", async () => {
-    const calls = scripted();
+  it("answers 400 for bad input, and keeps nothing", async () => {
     for (const response of [
       await postJson("{ not json"),
       await postJson({}),
@@ -210,21 +156,24 @@ describe("POST /api/documents", () => {
       expect(response.status).toBe(400);
       expect(BadRequest.parse(await response.json()).issues.length).toBe(1);
     }
-    expect(calls).toHaveLength(0);
+    expect(await listInbox()).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("answers 429 past the hourly limit, and 502 when the model fails", async () => {
-    const calls = scripted({ kind: "not-a-kind" }, "x", "x", "x");
-    const response = await postJson({ text: "Something" });
-    expect(response.status).toBe(502);
-    DocumentFailed.parse(await response.json());
-    expect(calls.length).toBeGreaterThan(0);
-
-    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
-    await query("update rate_limits set count = $1 where window_start = $2", [
-      RATE_LIMIT_PER_HOUR,
-      hour.toISOString(),
-    ]);
+  it("answers 429 past the hourly limit, and keeps nothing", async () => {
+    await accepted(await postJson({ text: "Something" }));
+    await query("update rate_limits set count = $1", [RATE_LIMIT_PER_HOUR]);
     expect((await postJson({ text: "Something" })).status).toBe(429);
+    expect(await listInbox()).toHaveLength(1);
+  });
+
+  it("answers 503 when the engine can't be reached, and marks the row failed", async () => {
+    send.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:8288"));
+    const response = await postJson({ text: "Something" });
+    expect(response.status).toBe(503);
+    NotStarted.parse(await response.json());
+    expect(await listInbox()).toEqual([
+      expect.objectContaining({ status: "failed" }),
+    ]);
   });
 });

@@ -256,6 +256,7 @@ describe("every way in is checked", () => {
             method,
             body: method === "GET" ? undefined : "{}",
           }),
+          { params: Promise.resolve({ id: crypto.randomUUID() }) },
         );
         if (response.status !== 401) open.push(`${method} ${name}`);
       }

@@ -57,7 +57,7 @@ runs.
 **Calendar:** no calendar account exists, so the Day 18 reminders (`inngest/reminders.ts`)
 stay on their own schedule, and this row is from documentation.
 
-**Mail:** documents arrive by upload today (`/api/documents`). Reading a mailbox would put a
+**Mail:** documents arrive by upload today (`/admin/inbox` and `/api/documents`). Reading a mailbox would put a
 document in the inbox when it arrives, but no mailbox exists, so this row is from
 documentation.
 

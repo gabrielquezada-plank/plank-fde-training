@@ -1,9 +1,12 @@
 import { io } from "next/cache";
 import { z } from "zod";
 
+import { inngest } from "@/inngest/client";
+import { documentReceived } from "@/inngest/events";
 import { query } from "@/lib/db";
 import { KINDS, type Kind } from "@/lib/document-model";
-import { UPLOAD_TYPES, type UploadType } from "@/lib/files";
+import { UPLOAD_TYPES } from "@/lib/files";
+import { logError } from "@/lib/redact";
 
 /**
  * The inbox: documents on their way to becoming requests, one row per run of
@@ -22,6 +25,14 @@ export const INBOX_STATUSES = [
 ] as const;
 export type InboxStatus = (typeof INBOX_STATUSES)[number];
 
+/** What a row holds: a file, plain text, or the address of a page to read. */
+export const INBOX_TYPES = [
+  ...UPLOAD_TYPES,
+  "text/plain",
+  "text/uri-list",
+] as const;
+export type InboxType = (typeof INBOX_TYPES)[number];
+
 const timestamp = z
   .union([z.iso.datetime(), z.date()])
   .transform((value) =>
@@ -32,7 +43,7 @@ const timestamp = z
 export const InboxItem = z.object({
   id: z.uuid(),
   name: z.string(),
-  mediaType: z.enum(UPLOAD_TYPES),
+  mediaType: z.enum(INBOX_TYPES),
   uploader: z.string(),
   status: z.enum(INBOX_STATUSES),
   kind: z.enum(KINDS).nullable(),
@@ -53,10 +64,10 @@ const COLUMNS = `id, name, media_type as "mediaType", uploader, status, kind,
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
-/** Keeps an uploaded file in the inbox, at received. */
+/** Keeps a document in the inbox, at received. */
 export async function receive(input: {
   name: string;
-  mediaType: UploadType;
+  mediaType: InboxType;
   bytes: Uint8Array;
   uploader: string;
 }): Promise<InboxItem> {
@@ -70,9 +81,35 @@ export async function receive(input: {
   return InboxItem.parse(rows[0]);
 }
 
+/** A row whose run may never have started: the send failed. */
+const NOT_STARTED =
+  "The workflow engine didn't confirm it took this document. Send it again.";
+
+/**
+ * Starts an approval run for each document, with one send, so the runs go in
+ * parallel. False when the engine couldn't be reached. It may have taken the
+ * events even though the call failed, so the rows stay: a run that started
+ * still finds its document and moves its row on. Each is marked failed, so
+ * none sits at received with no run behind it.
+ */
+export async function start(ids: string[], uploader: string): Promise<boolean> {
+  try {
+    await inngest.send(
+      ids.map((id) => documentReceived.create({ id, uploader })),
+    );
+    return true;
+  } catch (error) {
+    logError("Could not start the documents:", error);
+    await Promise.all(
+      ids.map((id) => updateItem(id, { status: "failed", error: NOT_STARTED })),
+    ).catch(() => {});
+    return false;
+  }
+}
+
 export type InboxFile = {
   name: string;
-  mediaType: UploadType;
+  mediaType: InboxType;
   bytes: Uint8Array;
 };
 
@@ -90,6 +127,18 @@ export async function fileOf(id: string): Promise<InboxFile | undefined> {
   if (!rows[0]) return undefined;
   // postgres.js returns a Buffer and PGlite a Uint8Array: hand on plain bytes.
   return { ...rows[0], bytes: new Uint8Array(rows[0].bytes) };
+}
+
+/**
+ * Keeps a page's text in place of its address, so every step after the first
+ * read sees the same page.
+ */
+export async function keepPage(id: string, text: string): Promise<void> {
+  await query(
+    `update inbox set media_type = 'text/plain', bytes = $2::bytea
+     where id = $1 and media_type = 'text/uri-list'`,
+    [id, new TextEncoder().encode(text)],
+  );
 }
 
 export async function getItem(id: string): Promise<InboxItem | undefined> {

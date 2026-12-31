@@ -136,6 +136,9 @@ states its age; `docs/data-layer.md` holds the measurements, and D21 is the rule
 **Channels:** `docs/channels.md` says how SMS, WhatsApp and Slack behave, how to try them without an
 account, what going live needs and what is still unproven. Update it when one of those changes.
 
+**Execution:** `docs/execution.md` says which operations are requests, streams, jobs or workflows. Give a
+new route, Server Action or Inngest function its row there; `scripts/execution-note.test.ts` fails without one.
+
 **Security note:** `docs/security.md` answers a customer's security reviewer. Update it in the same
 change as a role, a tool's access, a table, a provider or a retention window.
 `scripts/security-note.test.ts` fails on a missing file, quoted test or table, not on a claim that

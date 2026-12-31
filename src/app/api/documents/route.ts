@@ -1,22 +1,15 @@
 import {
   type BadRequest,
   DocumentBody,
-  type DocumentFailed,
+  type NotStarted,
   type PostResponse,
 } from "@/app/api/documents/types";
-import { logError } from "@/lib/redact";
-import { track } from "@/lib/analytics";
-import { ingest } from "@/lib/documents";
-import { MAX_FILE_BYTES, type Given } from "@/lib/extract";
-import { checkUpload } from "@/lib/files";
-import { rateLimited } from "@/lib/rate-limit";
-import { assertPublic, defaultLookup } from "@/lib/tools/web";
-import { modelFor } from "@/lib/routing";
-import { withTrace } from "@/lib/tracing";
 import { authorized } from "@/lib/auth";
-
-// Classifying and extracting are 2 model calls, more on a retry.
-export const maxDuration = 120;
+import { MAX_FILE_BYTES } from "@/lib/extract";
+import { checkUpload } from "@/lib/files";
+import { type InboxType, receive, start } from "@/lib/inbox";
+import { rateLimited, userKey } from "@/lib/rate-limit";
+import { assertPublic, defaultLookup } from "@/lib/tools/web";
 
 const badRequest = (issues: BadRequest["issues"]) =>
   Response.json({ issues } satisfies BadRequest, { status: 400 });
@@ -25,14 +18,16 @@ const issue = (code: string, path: string[], message: string) =>
   badRequest([{ code, path, message }]);
 
 /**
- * Files a document as a request: its text or a public page as JSON, or a
- * PDF or image as multipart form data under "document". 201 with the request
- * and the record kept on it.
+ * Takes a document to file as a request: its text or a public page as JSON,
+ * or a file as multipart form data under "document". It is checked and kept
+ * here, and read by the approval workflow. 202 with the address that says how
+ * that goes.
  */
 export async function POST(request: Request) {
   const user = await authorized(request, "agent");
   if (user instanceof Response) return user;
-  let source: Given;
+  let bytes: Uint8Array;
+  let mediaType: InboxType;
   let name: string;
 
   // One check tells the 2 shapes apart: a multipart body is a file.
@@ -50,8 +45,8 @@ export async function POST(request: Request) {
     if (file.size > MAX_FILE_BYTES) {
       return issue("too_big", ["document"], "Files can be at most 10 MB.");
     }
-    const data = new Uint8Array(await file.arrayBuffer());
-    const checked = checkUpload(data);
+    bytes = new Uint8Array(await file.arrayBuffer());
+    const checked = checkUpload(bytes);
     if ("problem" in checked) {
       return issue(
         "invalid_value",
@@ -59,7 +54,7 @@ export async function POST(request: Request) {
         `${file.name} ${checked.problem}.`,
       );
     }
-    source = { kind: "file", data, mediaType: checked.mediaType };
+    mediaType = checked.mediaType;
     name = file.name;
   } else {
     let input: unknown;
@@ -88,45 +83,40 @@ export async function POST(request: Request) {
           error instanceof Error ? error.message : "That address isn't public.",
         );
       }
-      source = { kind: "url", url: body.data.url };
+      // The page itself is fetched by the workflow, which checks it again.
+      mediaType = "text/uri-list";
       name = body.data.url;
+      bytes = new TextEncoder().encode(name);
     } else {
-      source = { kind: "text", text: body.data.text };
+      mediaType = "text/plain";
       name = "Pasted text";
+      bytes = new TextEncoder().encode(body.data.text);
     }
   }
 
-  // Checked before the model calls, so a refused request costs nothing.
+  // Checked before anything is kept, so a refused request costs nothing.
   const limited = await rateLimited(request);
   if (limited) return limited;
 
-  let filed;
-  try {
-    filed = await withTrace({ caller: "api", name: "document" }, () =>
-      ingest(source, name, modelFor("extract")),
-    );
-  } catch (error) {
-    logError("POST /api/documents:", error);
+  const uploader = userKey(user);
+  const { id } = await receive({
+    name: name.trim().slice(0, 200) || "document",
+    mediaType,
+    bytes,
+    uploader,
+  });
+  if (!(await start([id], uploader))) {
     return Response.json(
       {
-        error:
-          "WorkBot couldn't read that document. Try again, or file it by hand.",
-      } satisfies DocumentFailed,
-      { status: 502 },
+        error: "WorkBot couldn't start reading that document. Send it again.",
+      } satisfies NotStarted,
+      { status: 503 },
     );
   }
 
-  await track("request_submitted", {
-    requestId: filed.request.id,
-    team: filed.request.team,
-    priority: filed.request.priority,
-    channel: "document",
+  const url = `/api/documents/${id}`;
+  return Response.json({ id, status: "received", url } satisfies PostResponse, {
+    status: 202,
+    headers: { location: url, "retry-after": "2" },
   });
-  return Response.json(
-    {
-      request: filed.request,
-      document: filed.document,
-    } satisfies PostResponse,
-    { status: 201 },
-  );
 }

@@ -11,8 +11,9 @@ import {
   toRequest,
 } from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
-import { route } from "@/lib/extract";
-import { fileOf, getItem, updateItem } from "@/lib/inbox";
+import { track } from "@/lib/analytics";
+import { pageText, route } from "@/lib/extract";
+import { fileOf, getItem, keepPage, updateItem } from "@/lib/inbox";
 import { notify, REVIEWERS } from "@/lib/notify";
 import { createRequest, RequestInput } from "@/lib/requests";
 import { redact } from "@/lib/redact";
@@ -26,18 +27,24 @@ export const REVIEW_TIMEOUT = "3d";
 const INBOX_LINK = "/admin/inbox";
 
 /**
- * The file, read from the inbox by each step that sends it to the model, so
- * no step passes the bytes on and a replay finds the same ones. The same
- * bytes always take the same path.
+ * The document, read from the inbox by each step that sends it to the model,
+ * so no step passes the bytes on and a replay finds the same ones. The same
+ * bytes always take the same path. A page is fetched once: its address is
+ * checked again here, and its text is kept for the steps that follow.
  */
 async function sourceOf(id: string): ReturnType<typeof route> {
   const file = await fileOf(id);
   if (!file) throw new NonRetriableError(`No document ${id} in the inbox.`);
-  return route({
-    kind: "file",
-    data: file.bytes,
-    mediaType: file.mediaType,
-  });
+  const { bytes, mediaType } = file;
+  if (mediaType === "text/uri-list") {
+    const text = await pageText(new TextDecoder().decode(bytes));
+    await keepPage(id, text);
+    return route({ kind: "text", text });
+  }
+  if (mediaType === "text/plain") {
+    return route({ kind: "text", text: new TextDecoder().decode(bytes) });
+  }
+  return route({ kind: "file", data: bytes, mediaType });
 }
 
 /**
@@ -204,14 +211,15 @@ export const documentApproval = inngest.createFunction(
       review = [];
     }
 
-    // Returns the request's id, title and team, not the request with its Date.
+    // Returns what the next steps use, not the request with its Date.
     const filed = await step.run("file", async () => {
       const request = await createRequest(
         RequestInput.parse(
           toRequest({ type: kind, data } as ExtractedDocument),
         ),
       );
-      return { id: request.id, title: request.title, team: request.team };
+      const { id, title, team, priority } = request;
+      return { id, title, team, priority };
     });
 
     await step.run("attach", () =>
@@ -234,6 +242,16 @@ export const documentApproval = inngest.createFunction(
         `/requests/${filed.id}`,
       );
     });
+
+    // A step of its own: counting again must not file or notify again.
+    await step.run("count", () =>
+      track("request_submitted", {
+        requestId: filed.id,
+        team: filed.team,
+        priority: filed.priority,
+        channel: "document",
+      }),
+    );
 
     return { status: "stored" as const, requestId: filed.id };
   },

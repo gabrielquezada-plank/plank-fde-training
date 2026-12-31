@@ -1,0 +1,121 @@
+# How each operation runs
+
+Every operation of WorkBot, by the kind of work it is. Before you add one, find its kind here. The
+decision is D42 in [`brain/architecture/decisions.md`](../brain/architecture/decisions.md).
+
+## The 4 kinds
+
+| Kind         | How long           | Is someone waiting?        | When it fails halfway                        |
+| ------------ | ------------------ | -------------------------- | -------------------------------------------- |
+| **Request**  | a few seconds      | yes, for the answer        | the caller is told, and tries again          |
+| **Stream**   | seconds to minutes | yes, and reads as it comes | what arrived stays, and the person retries   |
+| **Job**      | seconds to minutes | no                         | the engine runs the failed step again        |
+| **Workflow** | minutes to days    | no, it waits for people    | it goes on from the last step that completed |
+
+To place an operation, ask how long it takes, whether someone is waiting, and what happens when it fails
+halfway. A caller who needs the result of a job gets a 202 with an address to follow.
+
+Requests and streams run in a Vercel function. Jobs and workflows are Inngest functions, and each of their
+steps is a call to `/api/inngest`, so it runs in a Vercel function too. A function here stops after 300
+seconds, or sooner where a page or a route sets its own limit (`maxDuration`).
+
+## Every operation
+
+Times marked "measured" are the median of one model call in the development database's traces, on Haiku,
+read on 2026-12-31. They come from few calls. The rest are estimates, or the limit the code sets.
+
+### Requests
+
+| Operation                                                                                                                                                                                                                                                                                                                                            | Why it is a request                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Pages, `/api/health`, `/api/requests` and the entities' `/api/admin/vendors` and `/api/admin/locations`                                                                                                                                                                                                                                              | Reads and single writes to Postgres                                                                                 |
+| Writes from the pages: `setStatus`, `removeRequest`, `addVendor`, `addLocation`, `saveSplit`, `addPromptVersion`, `forgetMemory`, `forgetAllMemories`, `forgetConversation`, `forgetAllConversations`, `signIn`, `signOut`, `addUser`, `addKey`, `endKey`, `disconnectGitHub`, `revokeConnection`, `makePhoneCode`, `makeSlackCode`, `unlinkChannel` | One or a few statements                                                                                             |
+| `connectGitHub`                                                                                                                                                                                                                                                                                                                                      | One check of the token with GitHub, and the person waits to know if it works                                        |
+| `/api/intake` and `submitRequest`                                                                                                                                                                                                                                                                                                                    | Filing a request, with 1 model call at most                                                                         |
+| `/api/voice`                                                                                                                                                                                                                                                                                                                                         | One turn of a call, 1 or 2 model calls. The caller is listening                                                     |
+| `POST /api/documents` and `/api/documents/[id]`                                                                                                                                                                                                                                                                                                      | The first checks the document, keeps it and answers 202. The second says how the reading goes                       |
+| `uploadDocuments`, `review`, `runReminders`                                                                                                                                                                                                                                                                                                          | They write to the inbox or send an event, and a run does the work                                                   |
+| `/api/webhooks/github`, `/api/webhooks/twilio`, `/api/webhooks/twilio/status`                                                                                                                                                                                                                                                                        | A signature check and a write. The sender expects an answer within seconds                                          |
+| `/api/webhooks/slack`                                                                                                                                                                                                                                                                                                                                | It answers Slack at once, and the turn runs [after the response](#after-the-response)                               |
+| `/api/inngest`                                                                                                                                                                                                                                                                                                                                       | How the engine calls each step                                                                                      |
+| `uploadSheet`, `askSheet`                                                                                                                                                                                                                                                                                                                            | Reading a sheet makes no model call. A question stops at 45 seconds                                                 |
+| `askAboutRecording`                                                                                                                                                                                                                                                                                                                                  | 1 model call, over notes already kept                                                                               |
+| `syncNow`, `reconcileNow`                                                                                                                                                                                                                                                                                                                            | The person pressed a button and waits for the count. The jobs `sync` and `reconcile` do the same work on a schedule |
+| `submitDocument`, `attachRecording`, `investigateRequest`                                                                                                                                                                                                                                                                                            | [In the wrong place](#in-the-wrong-place)                                                                           |
+
+### Streams
+
+| Operation       | Why it is a stream                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `/api/chat`     | The person reads the reply as it is written, over server-sent events. It has up to 60 seconds |
+| `/api/generate` | A dashboard is drawn as its lines arrive. It has up to 60 seconds                             |
+
+### Jobs
+
+| Operation       | When                                  | Why it is a job                                                                                   |
+| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `channel-reply` | a phone sends a message               | Twilio's webhook can't wait for the model. Only a failed step runs again, so a send costs no turn |
+| `reminders`     | daily at 09:00 UTC, or from the inbox | Nobody waits. Each notice is a step, so a retry doesn't send it twice                             |
+| `watch`         | hourly                                | It reads the traces and alerts                                                                    |
+| `sync`          | every 15 minutes                      | It copies the tickets that changed                                                                |
+| `reconcile`     | daily at 03:00 UTC                    | It compares every ticket                                                                          |
+| `retention`     | daily at 04:00 UTC                    | It deletes what has outlived its window, a step for each table                                    |
+
+Reading a document is a job as well. One made-up invoice was filed 4.8 s after it was sent: 1.4 s to classify it
+and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps of the workflow below.
+
+### Workflows
+
+| Operation           | When               | Why it is a workflow                                                                               |
+| ------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
+| `document-approval` | a document arrives | It may wait 3 days for a reviewer, and has to survive a deploy meanwhile, without reading it again |
+
+### After the response
+
+Work that Next runs once the answer has gone out (`after`). It looks like a job, but **nothing retries it**:
+when the server stops or the work fails, it is lost.
+
+| Operation                                                      | What is lost when it fails                                        |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A Slack turn                                                   | the reply. The person has to ask again                            |
+| Saving a web chat turn, and the facts it told about the person | the facts. The browser sends the turn again with the next message |
+| Analytics events, and the cache's measurements                 | one count                                                         |
+
+### In the terminal
+
+The `pnpm` commands run until they finish, with the person watching. None is part of the deployed app.
+
+## Following a document
+
+`POST /api/documents` answers 202 with the document's `id` and `url`, and the same address in the
+`Location` header. `GET` that address until the status is final:
+
+| Status            | Final | Meaning                                                            |
+| ----------------- | ----- | ------------------------------------------------------------------ |
+| `received`        | no    | kept, and waiting to be read                                       |
+| `extracted`       | no    | read, and about to be filed                                        |
+| `awaiting_review` | no    | a person has to check the fields in `review`, at `/admin/inbox`    |
+| `stored`          | yes   | filed. `request` and `document` hold the request and what was read |
+| `rejected`        | yes   | a reviewer refused it, so nothing was filed                        |
+| `expired`         | yes   | nobody reviewed it within 3 days, so nothing was filed             |
+| `failed`          | yes   | it couldn't be read, and `error` says why                          |
+
+- While it isn't final, `Retry-After` says how many seconds to wait: 2, or 60 while a person decides.
+- The 202 came in 12 to 94 ms, for a small file and for one of 9.5 MB, on a built app and a database on the same
+  machine. Vercel refuses a body over 4.5 MB, so a larger file doesn't reach the app there.
+- Sending the same document twice files it twice. Nothing tells them apart yet.
+- A web page is read once, when the run starts, and its text is kept. The address is checked both when it
+  is sent and when it is read.
+
+## In the wrong place
+
+- **Investigating a request is the next to move** (`investigateRequest`). It runs for up to 300 seconds inside a
+  Server Action, and the page's limit is the same 300, so Vercel can stop it before it saves its report. The
+  person sees no progress, and a failure loses all the work and its cost. It should be a job with its state on
+  the request.
+- **Attaching a recording** (`attachRecording`). It is an upload of up to 50 MB, then a model call for each group
+  of frames, inside a Server Action. It has the same problems.
+- **"File it from a document" on the new-request page** (`submitDocument`). It reads the document inside a Server
+  Action, 2 model calls or more (2.7 s each, measured over 8), and files it at once with its doubtful fields
+  marked. It stays because the person is waiting to land on the request.
+- **A Slack turn** runs after the response instead of in a job, so a restart loses it (D39).

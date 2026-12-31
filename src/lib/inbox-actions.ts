@@ -4,15 +4,11 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { inngest } from "@/inngest/client";
-import {
-  documentReceived,
-  documentReviewed,
-  remindersRequested,
-} from "@/inngest/events";
+import { documentReviewed, remindersRequested } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { MAX_FILE_BYTES } from "@/lib/extract";
 import { checkUpload } from "@/lib/files";
-import { discard, getItem, receive, updateItem } from "@/lib/inbox";
+import { discard, getItem, receive, start } from "@/lib/inbox";
 import { hit, TOO_MANY_REQUESTS, userKey } from "@/lib/rate-limit";
 import { visitorId } from "@/lib/visitor";
 
@@ -21,10 +17,6 @@ const MAX_FILES = 10;
 
 /** What an inbox action returns for its form: an error, or nothing. */
 export type InboxState = { error?: string };
-
-/** A row whose run may never have started: the send failed. */
-const NOT_STARTED =
-  "The workflow engine didn't confirm it took this document. Upload it again.";
 
 /** The engine couldn't be reached, so nothing was started. */
 const ENGINE_DOWN =
@@ -86,20 +78,7 @@ export async function uploadDocuments(
     return { error: "WorkBot couldn't keep the documents. Upload them again." };
   }
 
-  try {
-    await inngest.send(
-      ids.map((id) => documentReceived.create({ id, uploader })),
-    );
-  } catch (error) {
-    // The engine may have taken the events even though the call failed, so
-    // the rows stay: a run that started still finds its file and moves its
-    // row on. Each is marked failed, so none sits at received with no run.
-    console.error("uploadDocuments:", error);
-    await Promise.all(
-      ids.map((id) => updateItem(id, { status: "failed", error: NOT_STARTED })),
-    ).catch(() => {});
-    return { error: ENGINE_DOWN };
-  }
+  if (!(await start(ids, uploader))) return { error: ENGINE_DOWN };
   refresh();
   return {};
 }

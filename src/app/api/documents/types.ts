@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-import { StoredDocument } from "@/lib/documents";
-import { WorkRequest } from "@/lib/request-model";
-
 /** The longest text a JSON body may carry; the engine reads 20,000 of it. */
 export const MAX_TEXT_BODY = 100_000;
 
@@ -17,10 +14,11 @@ export const DocumentBody = z.union([
 ]);
 export type DocumentBody = z.infer<typeof DocumentBody>;
 
-/** 201: the request the document filed, and the record kept on it. */
+/** 202: the document is kept, and url says how its reading goes. */
 export const PostResponse = z.object({
-  request: WorkRequest,
-  document: StoredDocument,
+  id: z.uuid(),
+  status: z.literal("received"),
+  url: z.string(),
 });
 export type PostResponse = z.infer<typeof PostResponse>;
 
@@ -36,6 +34,6 @@ export const BadRequest = z.object({
 });
 export type BadRequest = z.infer<typeof BadRequest>;
 
-/** 502 when the document couldn't be read. */
-export const DocumentFailed = z.object({ error: z.string() });
-export type DocumentFailed = z.infer<typeof DocumentFailed>;
+/** 503 when the workflow engine couldn't be reached. */
+export const NotStarted = z.object({ error: z.string() });
+export type NotStarted = z.infer<typeof NotStarted>;

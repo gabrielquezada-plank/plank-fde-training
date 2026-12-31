@@ -102,6 +102,16 @@ export async function route(
   return { source: { kind: "text", text }, path: "text" };
 }
 
+/** A public page as the model reads it: its address, title and text. */
+export async function pageText(
+  address: string,
+  web: WebOptions = {},
+): Promise<string> {
+  const { url, html } = await fetchPage(address, web);
+  const { title, text } = extractText(html, MAX_TEXT);
+  return `Page: ${url}\nTitle: ${title}\n\n${text}`;
+}
+
 /**
  * Turns a source into message parts. A page is read through Day 14's
  * fetchPage (public addresses only, each redirect checked, 512 KB at most)
@@ -114,13 +124,8 @@ export async function content(
   switch (source.kind) {
     case "text":
       return [{ type: "text", text: cut(source.text) }];
-    case "url": {
-      const { url, html } = await fetchPage(source.url, web);
-      const { title, text } = extractText(html, MAX_TEXT);
-      return [
-        { type: "text", text: `Page: ${url}\nTitle: ${title}\n\n${text}` },
-      ];
-    }
+    case "url":
+      return [{ type: "text", text: await pageText(source.url, web) }];
     case "word":
       if (source.text.length > MAX_WORD_TEXT) {
         throw new Error("The Word document has too much text.");
