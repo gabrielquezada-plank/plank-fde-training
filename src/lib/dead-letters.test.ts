@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { inngest } from "@/inngest/client";
 import { documentApproval } from "@/inngest/document-approval";
+import { CONSUMERS } from "@/inngest/events";
 import { functions } from "@/inngest/functions";
 import { createUser } from "@/lib/auth";
 import { senderOf } from "@/lib/channels";
@@ -89,13 +90,17 @@ describe("the functions", () => {
         return [id, concurrency];
       }),
     );
-    expect(Object.keys(caps).sort()).toEqual(Object.keys(SOURCES).sort());
+    // Each event consumer is a source too: its letters are for one event.
+    expect([...Object.keys(caps), ...CONSUMERS].sort()).toEqual(
+      Object.keys(SOURCES).sort(),
+    );
+    expect(caps["deliver-events"]).toBe(1);
     expect(caps).toMatchObject({
       "document-approval": [
         { key: "event.data.uploader", limit: 2 },
-        { limit: 10 },
+        { limit: 5 },
       ],
-      "channel-reply": [{ key: "event.data.sender", limit: 1 }, { limit: 20 }],
+      "channel-reply": [{ key: "event.data.sender", limit: 1 }, { limit: 5 }],
       reminders: 1,
       retention: 1,
     });

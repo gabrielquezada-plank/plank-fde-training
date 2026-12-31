@@ -44,6 +44,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const body: PostResponse = await createRequest(result.data);
+  const body: PostResponse = await createRequest(result.data, "requests_api");
   return Response.json(body, { status: 201 });
 }

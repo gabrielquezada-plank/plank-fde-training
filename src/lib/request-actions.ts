@@ -74,13 +74,7 @@ export async function submitRequest(
     return { errors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
-  const request = await createRequest(parsed.data);
-  await track("request_submitted", {
-    requestId: request.id,
-    team: request.team,
-    priority: request.priority,
-    channel: "form",
-  });
+  await createRequest(parsed.data, "form");
   redirect("/requests");
 }
 
@@ -369,17 +363,10 @@ export async function submitDocument(
   let id: string;
   try {
     const model = modelFor("extract");
-    const { request, usage } = await asUser(user, "document", () =>
+    const { request } = await asUser(user, "document", () =>
       ingest({ kind: "file", data, mediaType }, file.name, model),
     );
     id = request.id;
-    await track("request_submitted", {
-      requestId: request.id,
-      team: request.team,
-      priority: request.priority,
-      channel: "document",
-      dollars: dollars(model, usage),
-    });
   } catch (error) {
     logError("submitDocument:", error);
     return { error: UNREADABLE };

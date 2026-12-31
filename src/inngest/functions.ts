@@ -1,6 +1,7 @@
 import type { InngestFunction } from "inngest";
 
 import { channelReply } from "@/inngest/channel-reply";
+import { deliverEvents } from "@/inngest/deliver-events";
 import { documentApproval } from "@/inngest/document-approval";
 import { reminders } from "@/inngest/reminders";
 import { retention } from "@/inngest/retention";
@@ -13,6 +14,7 @@ import { watch } from "@/inngest/watch";
  */
 export const functions: InngestFunction.Any[] = [
   channelReply,
+  deliverEvents,
   documentApproval,
   reminders,
   reconcile,

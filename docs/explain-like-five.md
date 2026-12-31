@@ -561,3 +561,11 @@ minute, while the big pile took 5. Every torn paper landed on the list of proble
 drill can be run again at any time: it is free with a pretend reader, and about 20 cents with the real one. It also
 showed that one big pile on its own goes slower than it could, which we accept so that small senders wait less.
 And if papers ever sit unread for over 30 minutes, WorkBot now tells the team in charge.
+
+**Telling Everyone Who Needs to Know (a bell on the mailbox).** When a request is filed, two others care: the team that
+has to do it, and the counter that keeps the numbers. Before, whoever filed it had to remember to tell the counter,
+and nobody told the team. Now filing a request also drops a small card in a box, in the same motion, so there is
+never a request without a card. Two readers go through the cards in order, each with a bookmark of its own. One
+leaves a note for the team, once, and the other adds to the count. A card nobody can read is tried 3 times and then put on
+the Jobs list, so the cards behind it aren't stuck. If the counting service is closed, its cards simply wait, and after 30 minutes the team in charge is told. The
+notes stay inside WorkBot for now: it doesn't send mail yet.

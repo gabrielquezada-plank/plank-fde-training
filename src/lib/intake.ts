@@ -7,6 +7,7 @@ import {
   PRIORITIES,
   type WorkRequest,
 } from "@/lib/request-model";
+import type { RequestChannel } from "@/lib/events";
 import { createRequest, TEAMS } from "@/lib/requests";
 
 /**
@@ -62,8 +63,9 @@ export async function triage(
 export async function intake(
   message: string,
   model: LanguageModel,
+  channel: RequestChannel = "api",
 ): Promise<WorkRequest> {
   const { title, body, team, priority } = await triage(message, model);
   // createRequest parses its input with RequestInput, the form's schema.
-  return createRequest({ title, details: body, team, priority });
+  return createRequest({ title, details: body, team, priority }, channel);
 }

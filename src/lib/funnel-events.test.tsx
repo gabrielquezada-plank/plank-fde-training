@@ -26,6 +26,7 @@ const snakeCase = /^[a-z]+(_[a-z]+)*$/;
 
 beforeEach(async () => {
   await query("delete from requests");
+  await query("delete from events");
   vi.mocked(track).mockClear();
 });
 
@@ -36,7 +37,7 @@ describe("the intake funnel", () => {
     );
   });
 
-  it("submitting sends request_submitted with the request's id and team", async () => {
+  it("submitting writes request.created with the request's id and team", async () => {
     const data = new FormData();
     for (const [k, v] of Object.entries({
       title: "Badge printer out of labels",
@@ -47,12 +48,21 @@ describe("the intake funnel", () => {
       data.set(k, v);
     await expect(submitRequest({}, data)).rejects.toThrow("NEXT_REDIRECT");
     const [{ id }] = await query<{ id: string }>("select id from requests");
-    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
-      requestId: id,
-      team: "operations",
-      priority: "high",
-      channel: "form",
-    });
+    expect(await query("select topic, version, data from events")).toEqual([
+      {
+        topic: "request.created",
+        version: 1,
+        data: {
+          requestId: id,
+          team: "operations",
+          priority: "high",
+          channel: "form",
+          visitor: null,
+        },
+      },
+    ]);
+    // The analytics consumer sends it, so the action must not.
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("an invalid submission sends nothing", async () => {

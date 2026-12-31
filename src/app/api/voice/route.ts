@@ -4,7 +4,6 @@ import {
   type PostResponse,
   type VoiceFailed,
 } from "@/app/api/voice/types";
-import { track } from "@/lib/analytics";
 import { rateLimited } from "@/lib/rate-limit";
 import { modelFor } from "@/lib/routing";
 import { withTrace } from "@/lib/tracing";
@@ -67,13 +66,6 @@ export async function POST(request: Request) {
   const { say, request: filed } = reply;
   if (!filed) return Response.json({ say } satisfies PostResponse);
 
-  // The form's event, so the intake funnel counts the voice line too.
-  await track("request_submitted", {
-    requestId: filed.id,
-    team: filed.team,
-    priority: filed.priority,
-    channel: "voice",
-  });
   // 201: this turn created the request.
   return Response.json(
     {

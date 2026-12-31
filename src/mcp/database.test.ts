@@ -131,6 +131,8 @@ describe("databaseServer", () => {
       "credentials",
       "dead_letters",
       "documents",
+      "event_offsets",
+      "events",
       "filings",
       "inbound",
       "inbox",

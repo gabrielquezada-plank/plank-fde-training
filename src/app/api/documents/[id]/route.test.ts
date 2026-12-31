@@ -2,13 +2,13 @@ import { InngestTestEngine } from "@inngest/test";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { query } from "@/lib/db";
 import { GET } from "@/app/api/documents/[id]/route";
 import { GetResponse, NotFound } from "@/app/api/documents/[id]/types";
 import { POST } from "@/app/api/documents/route";
 import { PostResponse } from "@/app/api/documents/types";
 import { inngest } from "@/inngest/client";
 import { documentApproval } from "@/inngest/document-approval";
-import { track } from "@/lib/analytics";
 import { fileOf, updateItem } from "@/lib/inbox";
 import { fetchPage } from "@/lib/tools/web";
 
@@ -20,7 +20,6 @@ vi.mock("@/lib/routing", async (original) => ({
   ...(await original<typeof import("@/lib/routing")>()),
   modelFor: () => model.current,
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(async () => {}) }));
 vi.mock("@/lib/tools/web", async (original) => ({
   ...(await original<typeof import("@/lib/tools/web")>()),
   fetchPage: vi.fn(),
@@ -98,7 +97,6 @@ const send = vi.spyOn(inngest, "send");
 beforeEach(() => {
   send.mockReset();
   send.mockResolvedValue({ ids: [] } as never);
-  vi.mocked(track).mockClear();
 });
 
 describe("GET /api/documents/[id]", () => {
@@ -143,12 +141,19 @@ describe("GET /api/documents/[id]", () => {
       type: "email",
       name: "Pasted text",
     });
-    expect(track).toHaveBeenCalledExactlyOnceWith("request_submitted", {
-      requestId: body.request!.id,
-      team: "support",
-      priority: "high",
-      channel: "document",
-    });
+    expect(await query("select topic, version, data from events")).toEqual([
+      {
+        topic: "request.created",
+        version: 1,
+        data: {
+          requestId: body.request!.id,
+          team: "support",
+          priority: "high",
+          channel: "document",
+          visitor: null,
+        },
+      },
+    ]);
   });
 
   it("says which fields wait for a reviewer, and files nothing yet", async () => {

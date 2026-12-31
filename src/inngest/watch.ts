@@ -1,10 +1,11 @@
 import { cron } from "inngest";
 
-import { keepLetter, newLetters } from "@/lib/dead-letters";
+import { keepLetter, newLetters, SOURCES } from "@/lib/dead-letters";
 import { customer } from "@/lib/customer";
 import { inngest } from "@/inngest/client";
 import { watchRequested } from "@/inngest/events";
 import { ALERT_DAILY_DOLLARS } from "@/lib/env";
+import { waiting } from "@/lib/events";
 import { unreadSince } from "@/lib/inbox";
 import { notify } from "@/lib/notify";
 import { traceSummary } from "@/lib/tracing";
@@ -16,7 +17,7 @@ const MIN_CALLS = 10;
 /** The windows the watch reads, in hours. */
 const FAILURE_WINDOW = 1;
 const SPEND_WINDOW = 24;
-/** A document unread for longer, in minutes, says the queue is behind. */
+/** A document or an event unread for longer, in minutes, is worth an alert. */
 const QUEUE_MINUTES = 30;
 
 /** What the watch reads from a window of traces. */
@@ -62,11 +63,12 @@ export const watch = inngest.createFunction(
   },
   async ({ step }) => {
     const alerts = await step.run("check", async () => {
-      const [hour, day, letters, unread] = await Promise.all([
+      const [hour, day, letters, unread, events] = await Promise.all([
         traceSummary(FAILURE_WINDOW, 0),
         traceSummary(SPEND_WINDOW, 0),
         newLetters(FAILURE_WINDOW),
         unreadSince(QUEUE_MINUTES),
+        waiting(QUEUE_MINUTES),
       ]);
       const found = alertsOf(hour, day).map((message) => ({
         message,
@@ -83,6 +85,12 @@ export const watch = inngest.createFunction(
         found.push({
           message: `${unread} ${unread === 1 ? "document has" : "documents have"} waited over ${QUEUE_MINUTES} minutes to be read.`,
           link: "/admin/inbox",
+        });
+      }
+      for (const { consumer, count } of events) {
+        found.push({
+          message: `${count} ${count === 1 ? "event has" : "events have"} waited over ${QUEUE_MINUTES} minutes for ${SOURCES[consumer].label}.`,
+          link: "/admin/jobs",
         });
       }
       return found;

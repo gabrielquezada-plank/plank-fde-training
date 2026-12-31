@@ -52,6 +52,7 @@ describe("resolve, level by level", () => {
       senders: 90,
       messages: 30,
       deadLetters: 30,
+      events: 30,
     });
     expect(defaults.retentionDays.traces).toBe(90);
   });

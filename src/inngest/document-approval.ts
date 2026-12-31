@@ -12,7 +12,6 @@ import {
   toRequest,
 } from "@/lib/documents";
 import type { ExtractedDocument } from "@/lib/documents";
-import { track } from "@/lib/analytics";
 import { pageText, route } from "@/lib/extract";
 import { keepLetter } from "@/lib/dead-letters";
 import { fileOf, getItem, keepPage, markFailed, updateItem } from "@/lib/inbox";
@@ -108,7 +107,7 @@ export const documentApproval = inngest.createFunction(
     retries: 3,
     triggers: [documentReceived],
     // Steps running at once. A run waiting for a reviewer holds no place.
-    concurrency: [{ key: "event.data.uploader", limit: 2 }, { limit: 10 }],
+    concurrency: [{ key: "event.data.uploader", limit: 2 }, { limit: 5 }],
     // The run gave up: keep it, and mark the row, so it never sits at received.
     onFailure: async (failure) => {
       const { id, uploader } = failure.event.data.event.data;
@@ -221,6 +220,7 @@ export const documentApproval = inngest.createFunction(
           RequestInput.parse(
             toRequest({ type: kind, data } as ExtractedDocument),
           ),
+          "document",
         ));
       await updateItem(id, { requestId: request.id });
       const { title, team, priority } = request;
@@ -247,16 +247,6 @@ export const documentApproval = inngest.createFunction(
         `/requests/${filed.id}`,
       );
     });
-
-    // A step of its own: counting again must not file or notify again.
-    await step.run("count", () =>
-      track("request_submitted", {
-        requestId: filed.id,
-        team: filed.team,
-        priority: filed.priority,
-        channel: "document",
-      }),
-    );
 
     return { status: "stored" as const, requestId: filed.id };
   },

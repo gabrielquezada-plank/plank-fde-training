@@ -468,9 +468,12 @@ describe("submitDocument", () => {
     const [filed] = await query<{ id: string }>("select id from requests");
     expect(redirect).toContain(`/requests/${filed.id}`);
     expect(await listDocuments(filed.id)).toHaveLength(1);
-    expect(track).toHaveBeenCalledWith(
-      "request_submitted",
-      expect.objectContaining({ channel: "document", team: "finance" }),
-    );
+    expect(await query("select data from events")).toContainEqual({
+      data: expect.objectContaining({
+        requestId: filed.id,
+        channel: "document",
+        team: "finance",
+      }),
+    });
   });
 });

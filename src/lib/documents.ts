@@ -398,7 +398,7 @@ export async function ingest(
       data: extraction.data,
     } as unknown as ExtractedDocument),
   );
-  const request = await createRequest(input);
+  const request = await createRequest(input, "document");
   let document: StoredDocument;
   try {
     document = await saveDocument({

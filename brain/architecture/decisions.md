@@ -839,7 +839,9 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **What it costs:** a phone reply that fails in the middle of its tool calls starts over, so its calls are paid
   again, and a note it had already saved is saved twice. Tickets and hand-offs aren't repeated. A reminder
   sent back repeats the notices the first run sent.
-- **Not known:** what Inngest does with a cap above the plan's own (5 steps at once on the free one).
+- **Lowered the same day** to 5 in all for each of the 2, the most that Inngest's free plan gives the whole account.
+  Its docs say the plan sets the highest cap a function may ask for. Small senders wait longer for it: 40 s
+  instead of 15 s for the last document in a free load test. Raise both with the plan.
 - **To reverse:** take the `concurrency` out of a function, and `maxRetries` out of its calls. The table can stay.
 - **Date:** 2026-12-31. [`src/lib/dead-letters.ts`](../../src/lib/dead-letters.ts),
   [`src/inngest/fail-fast.ts`](../../src/inngest/fail-fast.ts),
@@ -862,3 +864,27 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **To reverse:** change the limit in [`src/inngest/document-approval.ts`](../../src/inngest/document-approval.ts) and
   run `pnpm load` again.
 - **Date:** 2026-12-31. [`docs/execution.md`](../../docs/execution.md#the-load-test)
+
+## D45
+
+**A request and its event are one write, and whoever cares about it reads the event.**
+
+- **Why:** the code that filed a request also had to call the analytics, by hand in 5 places, and nobody told the
+  team. An event sent after the write can be lost, and one sent before it can be about nothing.
+- **How:** one SQL statement writes both rows. 2 consumers, notifications and analytics, each read the events in
+  order from their own position in Postgres.
+- **When:** right after a request is filed, and every 15 minutes. The course's every minute would pass Inngest's
+  free plan and never let the Neon database sleep. An event waits up to 15 minutes only when the first try missed it.
+- **Who hears:** the team, for every request, also one filed by someone on it, because WorkBot doesn't know who is on
+  which team. The notice is a row in the outbox: nothing sends mail yet.
+- **A deleted request is skipped,** by the notice and the analytics.
+- **Analytics keeps the browser's random id,** so a visit can still be tied to its request. The numbers rise from this
+  change on: `POST /api/requests` and hand-offs weren't counted before. The cost of a document filed from the page
+  is no longer sent; it is in the traces.
+- **A service that is out raises an alert:** its events wait instead of failing, which would be silent. The hourly watch
+  says how many have waited over 30 minutes, and for which consumer.
+- **Kept 30 days,** and never deleted before both consumers have read it.
+- **What it costs:** 2 tables, and a rule about transactions that a restore on another server has to respect.
+- **To reverse:** make `fileRequest` a plain insert and call `track` where requests are filed.
+- **Date:** 2026-12-31. [`src/lib/events.ts`](../../src/lib/events.ts),
+  [`docs/execution.md`](../../docs/execution.md#events)

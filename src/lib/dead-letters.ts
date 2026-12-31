@@ -3,7 +3,10 @@ import { z } from "zod";
 
 import { inngest } from "@/inngest/client";
 import {
+  type Consumer,
+  CONSUMERS,
   documentReceived,
+  eventsRequested,
   messageReceived,
   remindersRequested,
   retentionRequested,
@@ -25,6 +28,9 @@ import { redact } from "@/lib/redact";
 export const SOURCES = {
   "document-approval": { label: "Documents", event: documentReceived.name },
   "channel-reply": { label: "Phone replies", event: messageReceived.name },
+  notifications: { label: "Team notices", event: eventsRequested.name },
+  analytics: { label: "Analytics", event: eventsRequested.name },
+  "deliver-events": { label: "Event delivery", event: eventsRequested.name },
   reminders: { label: "Reminders", event: remindersRequested.name },
   watch: { label: "Hourly watch", event: watchRequested.name },
   sync: { label: "Ticket sync", event: ticketsSyncRequested.name },
@@ -62,7 +68,11 @@ export async function keepLetter(
       event.data.run_id,
       source,
       // A schedule's own event can't be sent, and holds nothing.
-      JSON.stringify(owner ? event.data.event.data : {}),
+      JSON.stringify(
+        owner || CONSUMERS.includes(source as Consumer)
+          ? event.data.event.data
+          : {},
+      ),
       owner ?? null,
       redact(error.message).slice(0, 2000),
     ],
@@ -105,12 +115,15 @@ const LETTERS = `select l.run_id as id, l.source, l.event, ${OWNER} as owner,
       when 'channel-reply' then case
         when m.id is null then 'Its message was deleted'
         when o.sid is not null then 'The reply was already sent' end
+      else case when l.event->>'consumer' is not null and e.id is null
+        then 'Its event was deleted' end
     end as blocked
   ${FROM}
   left join users s on 'user:' || s.id = l.sent_by
   left join inbox i on i.id::text = l.event->>'id'
   left join inbound m on m.id = l.event->>'id'
-  left join outbound o on o.reply_to = l.event->>'id'`;
+  left join outbound o on o.reply_to = l.event->>'id'
+  left join events e on e.id::text = l.event->>'id'`;
 
 /** The newest letters first. */
 export async function listLetters(limit = 100): Promise<Letter[]> {
