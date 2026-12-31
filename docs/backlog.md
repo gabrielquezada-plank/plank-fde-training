@@ -2083,3 +2083,92 @@ The run was 3 turns on Haiku, 10 model calls, $0.0026. Each reply is marked fail
 is configured", as expected. An admin reads only the conversations that a phone or Slack took part in
 (D41). `pnpm channels:send` was added to repeat the run by hand. A hand-off request stops growing at
 60,000 characters. Nothing ran on a real Twilio account, a real Slack workspace or Inngest Cloud.
+
+## WB-140: Classify every operation
+
+`docs/execution.md` says what kind of work each operation is, and a document sent to the API is read in
+the background. (PR #321)
+
+- [x] `docs/execution.md` has every operation in a table: a request, a stream, a job or a workflow, where it runs, and why
+- [x] `POST /api/documents` stores the document, hands it to the workflow, and answers 202 with an address to follow
+- [x] That address reports the document's state until it is done
+- [x] Investigating a request stays a request, and is named as the next to move
+
+The API's contract changed: it used to answer 201 with the request. A document with a doubtful field now
+waits for a person, for up to 3 days (D42). The 202 came in 12 to 94 ms on this machine. Sending the same
+document twice still files it twice.
+
+## WB-141: A fair queue with dead letters
+
+One sender can't take every place in the queue, and work that gives up is kept at `/admin/jobs`. (PR #322)
+
+- [x] Each Inngest function has a cap. Documents run 2 at a time per sender, and 5 in all
+- [x] Replies run one at a time per phone number, and 5 in all
+- [x] `failFast`: an error the provider marks as final ends the run at once. Anything else is retried 3 times
+- [x] A run that gives up is kept in `dead_letters` with its event, its owner and the error
+- [x] `/admin/jobs` lists them by source and owner, and an admin can send one back once
+- [x] The documents API keeps text and page addresses in the inbox beside files, under the sender's id
+
+The course's totals are 10 and 20. They were lowered to 5 in PR #324, because Inngest's free plan runs 5
+steps at once (D43). A phone reply that fails in the middle of its tool calls starts over, and can save a
+note twice.
+
+## WB-142: Load-test the queue
+
+`pnpm load` sends 500 documents, 300 of them from one noisy sender, and fails if anyone is stuck or
+anything is lost. (PR #323)
+
+- [x] A noisy sender's 300 documents go first, 100 of them broken PDFs, then 50 each from 4 others
+- [x] It counts, per sender, what was sent, read and failed, the dead letters, and the time to done
+- [x] The results are written down, with what they show and what they don't
+
+On Haiku the others finished within 70 s of a 296 s backlog, with exactly 100 dead letters and nothing
+lost, for $0.20. It is free with a stand-in for the model. The watch also tells the alert team when
+documents have waited over 30 minutes (D44). It ran with 10 steps at once: with today's 5, small senders
+wait longer. Not tested on Inngest Cloud.
+
+## WB-143: Domain events on Postgres
+
+Filing a request writes an event in the same statement, and 2 consumers read it: one tells the team, the
+other counts it. (PR #324)
+
+- [x] `createRequest` writes the request and its `request.created` event in one SQL statement
+- [x] The consumers, notifications and analytics, each read after their own position, in order
+- [x] The notification is made once per event id
+- [x] Readers by topic and version. An event that fails 3 times is set aside, and the ones after it go on
+- [x] An Inngest function delivers the events right after a request is filed, on demand and every 15 minutes, one run at a time
+- [x] A consumer reads only events from transactions older than every one still running
+
+The course delivers every minute; ours starts at once, and the schedule only catches what was missed
+(D45). While PostHog is out, its events wait. The test with a transaction held open needs a real Postgres,
+so CI skips it. Not tested on Neon or with the real PostHog.
+
+## WB-144: Chat replies that survive a reload
+
+A reload in the middle of a reply no longer loses it: the page comes back to it and follows it to its
+end. (PR #325)
+
+- [x] `startReply` in `src/lib/resumable.ts` keeps a copy of each reply in parts, about a tenth of a second each
+- [x] `GET /api/chat/<id>/stream` replays the reply from its start and follows it, or answers 204
+- [x] The page asks for the reply under way when it loads
+- [x] The browser keeps the conversation as soon as a message is sent
+
+The parts are in Postgres and not Redis (D46). A reply now goes on when its page closes, so Stop got a way
+of its own to end the model's work. If the connection drops while the person watches, they still see an
+error, and Retry makes a second reply.
+
+## WB-145: WebSockets and serverless limits
+
+The team follows a voice call live at `/admin/calls`, and an agent can write to the caller. (PR #326)
+
+- [x] `pnpm realtime`, a WebSocket server: staff watch every call, and the agent role can write into one
+- [x] Postgres carries every frame between instances, with `LISTEN` and `NOTIFY` on the tenant's channel
+- [x] The voice line's turns are published, and it shows what the team writes
+- [x] `/admin/calls` follows every call
+- [x] `docs/execution.md` has the serverless limits, and says what runs where and why
+- [x] It names investigations and large uploads as what doesn't fit a function
+- [x] The schema is applied under a lock, so several processes can start at once on an empty database
+
+The app publishes what was said; in the course the page does. Nothing is stored, and the caller is told
+that the team can follow (D47). The server has no host yet, so the deployed site has no live calls, and it
+is not proven on Neon. Without the lock, 2 of 3 processes failed at start.
