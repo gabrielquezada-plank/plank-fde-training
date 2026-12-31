@@ -67,11 +67,11 @@ and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps
 
 ### Limits and failures
 
-| Function                                                                 | Steps at once                | Tries after the first |
-| ------------------------------------------------------------------------ | ---------------------------- | --------------------- |
-| `document-approval`                                                      | 2 for each sender, 10 in all | 3                     |
-| `channel-reply`                                                          | 1 for each phone, 20 in all  | 3                     |
-| `sync`, `reconcile`, `reminders`, `watch`, `retention`, `deliver-events` | 1 each                       | 3                     |
+| Function                                                                 | Steps at once               | Tries after the first |
+| ------------------------------------------------------------------------ | --------------------------- | --------------------- |
+| `document-approval`                                                      | 2 for each sender, 5 in all | 3                     |
+| `channel-reply`                                                          | 1 for each phone, 5 in all  | 3                     |
+| `sync`, `reconcile`, `reminders`, `watch`, `retention`, `deliver-events` | 1 each                      | 3                     |
 
 - **A sender is a user**, from the admin inbox or from the API, by the id of whose session or key it was.
 - **What a limit counts** is steps running, not runs. A document waiting for a reviewer holds no place.
@@ -84,8 +84,9 @@ and 2.9 s to extract it, measured once on 2026-12-31. It runs as the first steps
 - **A queue that falls behind raises an alert.** The hourly watch tells the alert team how many documents have
   waited over 30 minutes to be read. The watch runs on Inngest too, so it can't say that Inngest itself stopped.
 - **Inngest's plan has a limit of its own** for the whole account: 5 steps at once on the free plan and 100 on
-  Pro ([pricing](https://www.inngest.com/pricing), read on 2026-12-31). Its docs don't say what happens to a
-  function whose limit is higher than the plan's, so look at its dashboard after a deploy.
+  Pro ([pricing](https://www.inngest.com/pricing), read on 2026-12-31), shared by every function. It is also the
+  [highest limit a function may ask for](https://www.inngest.com/docs/functions/concurrency), so ours ask for 5 in
+  all. Raise them with the plan.
 
 ### The load test
 
@@ -103,6 +104,9 @@ document is lost, unfinished or in the wrong place. Run once with Haiku on 2026-
 
 All 500 were queued in 0.13 s. The 900 model calls cost $0.1962, and no rate limit refused one. The times run
 from a document's arrival to its last change of status, so they include the wait. A percentile is the nearest rank.
+
+These runs had 10 places in all. With the 5 of today, one free run gave the 4 others their last document after 20 to
+40 s instead of 15 s, and everything after 63 s instead of 62 s.
 
 **What it shows:** the others finished within 70 s, while the noisy sender's backlog took 296 s. The dead letters are
 exactly the broken PDFs, each after one call, and nothing was lost.

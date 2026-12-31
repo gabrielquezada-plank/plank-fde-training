@@ -98,9 +98,9 @@ describe("the functions", () => {
     expect(caps).toMatchObject({
       "document-approval": [
         { key: "event.data.uploader", limit: 2 },
-        { limit: 10 },
+        { limit: 5 },
       ],
-      "channel-reply": [{ key: "event.data.sender", limit: 1 }, { limit: 20 }],
+      "channel-reply": [{ key: "event.data.sender", limit: 1 }, { limit: 5 }],
       reminders: 1,
       retention: 1,
     });

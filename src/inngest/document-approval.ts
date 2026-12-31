@@ -107,7 +107,7 @@ export const documentApproval = inngest.createFunction(
     retries: 3,
     triggers: [documentReceived],
     // Steps running at once. A run waiting for a reviewer holds no place.
-    concurrency: [{ key: "event.data.uploader", limit: 2 }, { limit: 10 }],
+    concurrency: [{ key: "event.data.uploader", limit: 2 }, { limit: 5 }],
     // The run gave up: keep it, and mark the row, so it never sits at received.
     onFailure: async (failure) => {
       const { id, uploader } = failure.event.data.event.data;

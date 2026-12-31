@@ -839,7 +839,9 @@ a scan or an image as the file, Word as text with its changes marked, a spreadsh
 - **What it costs:** a phone reply that fails in the middle of its tool calls starts over, so its calls are paid
   again, and a note it had already saved is saved twice. Tickets and hand-offs aren't repeated. A reminder
   sent back repeats the notices the first run sent.
-- **Not known:** what Inngest does with a cap above the plan's own (5 steps at once on the free one).
+- **Lowered the same day** to 5 in all for each of the 2, the most that Inngest's free plan gives the whole account.
+  Its docs say the plan sets the highest cap a function may ask for. Small senders wait longer for it: 40 s
+  instead of 15 s for the last document in a free load test. Raise both with the plan.
 - **To reverse:** take the `concurrency` out of a function, and `maxRetries` out of its calls. The table can stay.
 - **Date:** 2026-12-31. [`src/lib/dead-letters.ts`](../../src/lib/dead-letters.ts),
   [`src/inngest/fail-fast.ts`](../../src/inngest/fail-fast.ts),

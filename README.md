@@ -99,7 +99,10 @@ WorkBot runs on three services, and each environment gets its own set:
 - **Inngest Cloud** runs the workflows (the document approval, the morning
   reminders, the hourly watch and the nightly deletion of old data). Its Vercel integration sets
   `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` for production and preview,
-  and syncs the functions from `/api/inngest` on every deploy. Leave both
+  and syncs the functions from `/api/inngest` on every deploy. Set `INNGEST_SERVE_ORIGIN` in
+  production to the public address, such as `https://example.vercel.app`: otherwise Inngest calls
+  the deployment's own address, which Vercel's login protects, and nothing ever runs. After the first deploy,
+  check that `workbot` is under Apps in its dashboard. Leave both
   keys out of `.env.local`: without a signing key, local runs use the dev
   server (`pnpm inngest`).
 
